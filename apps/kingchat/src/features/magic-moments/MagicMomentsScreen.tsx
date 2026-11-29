@@ -46,6 +46,10 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  const [birthdayInviteBusy,setBirthdayInviteBusy]=useState(false);
  const [birthdayPhotoAsset,setBirthdayPhotoAsset]=useState<any>(null);
  const [birthdayCardDesign,setBirthdayCardDesign]=useState('confetti');
+ const [capsuleIntroOpen,setCapsuleIntroOpen]=useState(false);
+ const [capsuleInviteUsername,setCapsuleInviteUsername]=useState('');
+ const [capsuleInvitees,setCapsuleInvitees]=useState<any[]>([]);
+ const [capsuleInviteBusy,setCapsuleInviteBusy]=useState(false);
  const [kind,setKind]=useState<MomentKind>('birthday');
  const [title,setTitle]=useState('');
  const [description,setDescription]=useState('');
@@ -168,6 +172,21 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   finally{setBirthdayInviteBusy(false);}
  };
 
+ const addCapsuleInvitee=async()=>{
+  const normalized=capsuleInviteUsername.trim().toLowerCase().replace(/^@/,'');
+  if(!normalized||capsuleInviteBusy)return;
+  setCapsuleInviteBusy(true);
+  try{
+   const {data:profile,error}=await supabase.from('kc_profiles').select('id,username,display_name,avatar_url').eq('username',normalized).maybeSingle();
+   if(error)throw error;
+   if(!profile)throw new Error('No Guftin account was found for that username.');
+   if(profile.id===userId)throw new Error('You are already the capsule owner.');
+   if(capsuleInvitees.some((item:any)=>item.id===profile.id))throw new Error('This friend has already been added.');
+   setCapsuleInvitees(current=>[...current,profile]);setCapsuleInviteUsername('');
+  }catch(error:any){Alert.alert('Could not add friend',error?.message||'Please try again.');}
+  finally{setCapsuleInviteBusy(false);}
+ };
+
  const createMoment=async(mode:'send'|'draft'='send')=>{
   if(kind==='birthday'&&!birthdayName.trim())return Alert.alert('Birthday name required','Enter the name of the person this surprise is for.');
   if(kind==='birthday'&&!birthdayPhotoAsset?.uri)return Alert.alert('Birthday photo required','Choose a photo for the birthday card.');
@@ -214,15 +233,15 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     if(coverSaveError){await supabase.storage.from('magic-moments').remove([coverPath]);throw coverSaveError;}
     data.cover_object_path=coverPath;
    }
-   const inviteTargets=kind==='birthday'?birthdayInvitees:(recipientId?[{id:recipientId}]:[]);
+   const inviteTargets=kind==='birthday'?birthdayInvitees:kind==='capsule'?capsuleInvitees:(recipientId?[{id:recipientId}]:[]);
    if(mode==='send'){
     for(const invitee of inviteTargets){
-     const {error:memberError}=await supabase.from('magic_moment_members').insert({moment_id:data.id,user_id:invitee.id,role:kind==='birthday'?'contributor':'recipient',invited_by:userId});
+     const {error:memberError}=await supabase.from('magic_moment_members').insert({moment_id:data.id,user_id:invitee.id,role:kind==='birthday'||kind==='capsule'?'contributor':'recipient',invited_by:userId});
      if(memberError&&memberError.code!=='23505')throw memberError;
-     await writeMomentNotification({recipient_id:invitee.id,moment_id:data.id,notification_type:'invite',title:kind==='birthday'?'A Birthday Surprise invitation':'A Magic Moment invitation',body:kind==='birthday'?'You have been invited to add a birthday wish or memory.':'You have been invited to share a memory in Guftin.',safe_payload:{moment_id:data.id}});
+     await writeMomentNotification({recipient_id:invitee.id,moment_id:data.id,notification_type:'invite',title:kind==='birthday'?'A Birthday Surprise invitation':kind==='capsule'?'A Memory Capsule invitation':'A Magic Moment invitation',body:kind==='birthday'?'You have been invited to add a birthday wish or memory.':kind==='capsule'?'You have been invited to add photos, videos and written memories to a shared capsule.':'You have been invited to share a memory in Guftin.',safe_payload:{moment_id:data.id}});
     }
    }
-   setCreateOpen(false);setBirthdayIntroOpen(false);setBirthdayPreviewOpen(false);setTitle('');setDescription('');setRevealAt('');setRecipient('');setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayInvitees([]);setBirthdayInviteUsername('');
+   setCreateOpen(false);setBirthdayIntroOpen(false);setBirthdayPreviewOpen(false);setTitle('');setDescription('');setRevealAt('');setRecipient('');setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayInvitees([]);setBirthdayInviteUsername('');setCapsuleInvitees([]);setCapsuleInviteUsername('');setCapsuleIntroOpen(false);
    await load();await openMoment(data);
    if(kind==='birthday'&&mode==='draft')Alert.alert('Draft saved','Your Birthday Surprise is saved privately. No friends have been notified.');
    else if(kind==='birthday'&&mode==='send')Alert.alert('Surprise sent','Your Birthday Surprise is saved and invitations have been sent.');
@@ -369,9 +388,9 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  return <View style={{flex:1,backgroundColor:colors.bg}}>
   <StatusBar barStyle="dark-content" backgroundColor={colors.bg}/>
   <View style={{paddingHorizontal:16,paddingTop:9,paddingBottom:12,minHeight:66,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:colors.line,backgroundColor:colors.panel,elevation:3,shadowColor:'#17633f',shadowOpacity:0.06,shadowRadius:5,shadowOffset:{width:0,height:2}}}>
-   <TouchableOpacity accessibilityRole="button" accessibilityLabel={selected?'Back to Magic Moments':birthdayPreviewOpen?'Back to Birthday Editor':birthdayIntroOpen?'Back to occasions':'Back to chats'} onPress={selected?closeMoment:birthdayPreviewOpen?()=>{setBirthdayPreviewOpen(false);setCreateOpen(true);}:birthdayIntroOpen?()=>setBirthdayIntroOpen(false):onBack} style={{width:42,height:42,borderRadius:15,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:27,fontWeight:'700'}}>‹</Text></TouchableOpacity>
-   <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:colors.white,fontSize:21,fontWeight:'900'}}>{birthdayPreviewOpen?'Preview & Invite':birthdayIntroOpen?'Birthday Surprise':'Magic Moments'}</Text><Text numberOfLines={1} style={{color:colors.muted,fontSize:11,marginTop:2}}>{birthdayPreviewOpen?'Review the card and invite friends':birthdayIntroOpen?'Make their birthday unforgettable':'Make memories that last'}</Text></View>
-   {!selected&&!birthdayIntroOpen&&!birthdayPreviewOpen?<Button onPress={()=>setCreateOpen(true)} style={{backgroundColor:colors.purple,paddingHorizontal:14,marginLeft:9}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Button>:null}
+   <TouchableOpacity accessibilityRole="button" accessibilityLabel={selected?'Back to Magic Moments':birthdayPreviewOpen?'Back to Birthday Editor':birthdayIntroOpen||capsuleIntroOpen?'Back to occasions':'Back to chats'} onPress={selected?closeMoment:birthdayPreviewOpen?()=>{setBirthdayPreviewOpen(false);setCreateOpen(true);}:birthdayIntroOpen?()=>setBirthdayIntroOpen(false):capsuleIntroOpen?()=>setCapsuleIntroOpen(false):onBack} style={{width:42,height:42,borderRadius:15,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:27,fontWeight:'700'}}>‹</Text></TouchableOpacity>
+   <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:colors.white,fontSize:21,fontWeight:'900'}}>{birthdayPreviewOpen?'Preview & Invite':birthdayIntroOpen?'Birthday Surprise':capsuleIntroOpen?'Memory Capsule':'Magic Moments'}</Text><Text numberOfLines={1} style={{color:colors.muted,fontSize:11,marginTop:2}}>{birthdayPreviewOpen?'Review the card and invite friends':birthdayIntroOpen?'Make their birthday unforgettable':capsuleIntroOpen?'Create a shared album of memories':'Make memories that last'}</Text></View>
+   {!selected&&!birthdayIntroOpen&&!birthdayPreviewOpen&&!capsuleIntroOpen?<Button onPress={()=>setCreateOpen(true)} style={{backgroundColor:colors.purple,paddingHorizontal:14,marginLeft:9}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Button>:null}
   </View>
   {selected?<ScrollView contentContainerStyle={{padding:16,paddingBottom:40}}>
    <View style={{backgroundColor:colors.panel,borderRadius:20,padding:18,borderWidth:1,borderColor:colors.line}}>
@@ -456,6 +475,22 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     <Text style={{color:'#fff',fontSize:15,fontWeight:'900'}}>🎂  Create Birthday Surprise</Text>
    </Button>
    <Text style={{color:colors.muted,fontSize:10,textAlign:'center',marginTop:9}}>You can invite contributors and add more birthday memories after creating it.</Text>
+  </ScrollView>:capsuleIntroOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:35}}>
+   <View style={{backgroundColor:'#eaf7ef',borderRadius:22,padding:19,alignItems:'center',borderWidth:1,borderColor:colors.line}}>
+    <View style={{width:92,height:92,borderRadius:28,backgroundColor:'#d5f0df',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:48}}>🕰️</Text></View>
+    <Text style={{fontSize:23,fontWeight:'900',color:colors.white,marginTop:14}}>Memory Capsule</Text>
+    <Text style={{fontSize:12,color:colors.muted,textAlign:'center',lineHeight:19,marginTop:7}}>Create a shared album where your favourite moments stay together. Invite friends to add photos, videos and written memories.</Text>
+   </View>
+   <View style={{backgroundColor:colors.panel,borderRadius:18,padding:16,marginTop:14,borderWidth:1,borderColor:colors.line}}>
+    {[['📸','Photos','Collect favourite pictures in one album'],['🎬','Videos','Keep memorable clips together'],['✍️','Written memories','Add stories, notes and messages'],['👥','Invite friends','Let invited friends contribute to the capsule']].map(([emoji,title,detail])=><View key={title} style={{flexDirection:'row',alignItems:'center',gap:12,marginBottom:14}}>
+     <View style={{width:42,height:42,borderRadius:14,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:21}}>{emoji}</Text></View>
+     <View style={{flex:1}}><Text style={{fontSize:13,color:colors.white,fontWeight:'900'}}>{title}</Text><Text style={{fontSize:11,color:colors.muted,marginTop:3}}>{detail}</Text></View>
+    </View>)}
+   </View>
+   <Button onPress={()=>{setKind('capsule');setTitle('');setDescription('');setRevealAt('');setRecipient('');setCapsuleInvitees([]);setCapsuleInviteUsername('');setCreateOpen(true);}} style={{backgroundColor:'#087e55',paddingVertical:17,borderRadius:16,marginTop:15}}>
+    <Text style={{color:'#fff',fontSize:15,fontWeight:'900'}}>＋  Create Capsule</Text>
+   </Button>
+   <Text style={{color:colors.muted,fontSize:10,textAlign:'center',marginTop:9}}>After creating the capsule, add your first memory or invite friends to contribute.</Text>
   </ScrollView>:birthdayPreviewOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:38}}>
    <View style={{backgroundColor:colors.panel,borderRadius:20,padding:14,borderWidth:1,borderColor:colors.line,marginBottom:14}}>
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:10}}>
@@ -510,7 +545,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     <Text style={{color:colors.gold,fontSize:14,fontWeight:'900'}}>🌌  Open HoloSpace Memory Timeline</Text>
    </Button>
    <Text style={{color:colors.white,fontSize:18,fontWeight:'900',marginBottom:4}}>Create a moment worth keeping</Text><Text style={{color:colors.muted,fontSize:12,lineHeight:18,marginBottom:15}}>Choose a memory space, invite the people involved, then add words, photos or videos.</Text>
-   {KINDS.map(k=><TouchableOpacity key={k.id} onPress={()=>{setKind(k.id);setTitle('');setDescription('');setRevealAt('');setRecipient('');if(k.id==='birthday'){setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayIntroOpen(true);}else{setBirthdayIntroOpen(false);setCreateOpen(true);}}} style={{backgroundColor:colors.panel,borderWidth:1,borderColor:colors.line,borderRadius:17,padding:15,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12}}>
+   {KINDS.map(k=><TouchableOpacity key={k.id} onPress={()=>{setKind(k.id);setTitle('');setDescription('');setRevealAt('');setRecipient('');if(k.id==='birthday'){setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayIntroOpen(true);setCapsuleIntroOpen(false);}else if(k.id==='capsule'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(true);setCapsuleInvitees([]);setCapsuleInviteUsername('');}else{setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setCreateOpen(true);}}} style={{backgroundColor:colors.panel,borderWidth:1,borderColor:colors.line,borderRadius:17,padding:15,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12}}>
     <View style={{width:48,height:48,borderRadius:15,backgroundColor:'#d9f2e2',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:25}}>{k.emoji}</Text></View><View style={{flex:1}}><Text style={{color:colors.white,fontSize:14,fontWeight:'900'}}>{k.title}</Text><Text style={{color:colors.muted,fontSize:11,marginTop:4,lineHeight:16}}>{k.subtitle}</Text></View><Text style={{color:colors.gold,fontSize:20}}>›</Text>
    </TouchableOpacity>)}
    <Text style={{color:colors.white,fontWeight:'900',fontSize:17,marginTop:14,marginBottom:9}}>My Memories & Shared With Me</Text>
@@ -551,9 +586,23 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
       <View style={{height:14}}/><Label>TITLE</Label><Field value={title} onChangeText={setTitle} placeholder="Give this moment a title"/>
       <Label>DESCRIPTION / MESSAGE</Label><Field value={description} onChangeText={setDescription} placeholder="Add a description…" multiline/>
       {['capsule','secret_surprise','anniversary'].includes(kind)?<><Label>OPTIONAL REVEAL DATE & TIME</Label><Field value={revealAt} onChangeText={setRevealAt} placeholder="2027-01-01T09:00:00+05:00"/></>:null}
-      <Label>RECIPIENT USERNAME (OPTIONAL)</Label><Field value={recipient} onChangeText={setRecipient} placeholder="@username"/>
+      {kind==='capsule'?<>
+       <View style={{backgroundColor:colors.panel2,borderRadius:14,padding:12,marginBottom:14}}><Text style={{fontSize:13,color:colors.white,fontWeight:'900'}}>🕰️ Your shared memory album</Text><Text style={{fontSize:11,color:colors.muted,lineHeight:16,marginTop:4}}>Give your capsule a name and invite friends. You can add photos, videos and written memories after it is created.</Text></View>
+       <Label>CAPSULE NAME</Label><Field value={title} onChangeText={setTitle} placeholder="e.g. Our School Memories"/>
+       <Label>ALBUM DESCRIPTION</Label><Field value={description} onChangeText={setDescription} placeholder="What memories will this album hold?" multiline/>
+       <Label>INVITE FRIENDS TO CONTRIBUTE</Label>
+       <View style={{flexDirection:'row',gap:8,alignItems:'center',marginBottom:10}}>
+        <View style={{flex:1}}><TextInput value={capsuleInviteUsername} onChangeText={setCapsuleInviteUsername} placeholder="@username" placeholderTextColor="#91a79a" autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={()=>void addCapsuleInvitee()} style={{backgroundColor:'#f6fbf7',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white}}/></View>
+        <Button disabled={capsuleInviteBusy||!capsuleInviteUsername.trim()} onPress={()=>void addCapsuleInvitee()} style={{backgroundColor:colors.purple,paddingHorizontal:15}}><Text style={{color:'#fff',fontWeight:'900'}}>{capsuleInviteBusy?'…':'＋ Add'}</Text></Button>
+       </View>
+       {capsuleInvitees.length?capsuleInvitees.map((friend:any)=><View key={friend.id} style={{flexDirection:'row',alignItems:'center',paddingVertical:8,borderBottomWidth:1,borderColor:colors.line}}>
+        <View style={{flex:1}}><Text style={{fontSize:12,color:colors.white,fontWeight:'900'}}>{friend.display_name||friend.username}</Text><Text style={{fontSize:10,color:colors.muted}}> @{friend.username}</Text></View>
+        <TouchableOpacity onPress={()=>setCapsuleInvitees(current=>current.filter((item:any)=>item.id!==friend.id))}><Text style={{fontSize:11,color:'#b34d55',fontWeight:'900'}}>Remove</Text></TouchableOpacity>
+       </View>):<Text style={{fontSize:10,color:colors.muted,marginBottom:12}}>No friends invited yet. You can invite them now or later.</Text>}
+       <View style={{backgroundColor:colors.panel2,borderRadius:12,padding:11,marginTop:8}}><Text style={{fontSize:11,color:colors.white,fontWeight:'800'}}>📁 Your capsule is ready for memories</Text><Text style={{fontSize:10,color:colors.muted,marginTop:3}}>After creation, add photos/videos or write a memory. Invited friends can contribute after accepting.</Text></View>
+      </>:<><Label>RECIPIENT USERNAME (OPTIONAL)</Label><Field value={recipient} onChangeText={setRecipient} placeholder="@username"/></>}
      </>}
-     <Button disabled={busy||(kind==='birthday'?(!birthdayName.trim()||!birthdayDate.trim()||!birthdayPhotoAsset?.uri):!title.trim())} onPress={()=>kind==='birthday'?(setCreateOpen(false),setBirthdayPreviewOpen(true)):void createMoment()} style={{backgroundColor:colors.purple,marginTop:5}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Saving…':kind==='birthday'?'Next':'Create Magic Moment'}</Text></Button>
+     <Button disabled={busy||(kind==='birthday'?(!birthdayName.trim()||!birthdayDate.trim()||!birthdayPhotoAsset?.uri):!title.trim())} onPress={()=>kind==='birthday'?(setCreateOpen(false),setBirthdayPreviewOpen(true)):void createMoment()} style={{backgroundColor:colors.purple,marginTop:5}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Saving…':kind==='birthday'?'Next':kind==='capsule'?'Create Capsule':'Create Magic Moment'}</Text></Button>
     </ScrollView>
    </View></View>
   </Modal>
