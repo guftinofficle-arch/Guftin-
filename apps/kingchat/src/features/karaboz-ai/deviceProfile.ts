@@ -13,11 +13,10 @@ import type { KarabozCapability, KarabozModelManifest, KarabozModelSelection } f
 const BYTES_PER_MB = 1024 * 1024;
 
 /**
- * Expo SDK 54 exposes total physical RAM, but not portable live free RAM or
- * thermal state. Never relabel total RAM or Android VM heap limit as free RAM.
- *
- * The model budget is deliberately a small fraction of physical RAM and is a
- * screening estimate only. Runtime load failures must still be handled.
+ * Expo modules provide stable identity/OS/RAM/power facts. A small local Expo
+ * native module supplies live memory pressure, thermal state and accelerator
+ * capability where the platform exposes them. The total-RAM budget is only a
+ * fallback when that native module is unavailable.
  */
 export function estimateKarabozModelMemoryBudgetMB(
   totalMemoryMB: number | null,
@@ -75,14 +74,14 @@ export class ExpoKarabozDeviceProfileProvider implements KarabozDeviceProfilePro
       getKarabozNativeRuntimeInfo(),
     ]);
 
-    const architectures = Device.supportedCpuArchitectures;
+    const architectures = nativeInfo?.supportedAbis?.length
+      ? nativeInfo.supportedAbis
+      : Device.supportedCpuArchitectures;
     const architecture =
       architectures && architectures.length > 0
         ? architectures.join(', ')
         : null;
 
-    // Expo SDK 54 has no cross-platform thermal-state API. Keep it unknown
-    // rather than inventing a "normal" reading and allowing the largest model.
     const thermalState: KarabozThermalState = nativeInfo?.thermalState ?? 'unknown';
     const availableMemoryMB =
       nativeInfo?.availableMemoryMB != null && Number.isFinite(nativeInfo.availableMemoryMB)
@@ -110,7 +109,7 @@ export class ExpoKarabozDeviceProfileProvider implements KarabozDeviceProfilePro
       // probe. Android uses CPU and iOS acceleration remains opt-in.
       lowMemory: nativeInfo?.lowMemory ?? null,
       isLowRamDevice: nativeInfo?.isLowRamDevice ?? null,
-      acceleratedInferenceAvailable: false,
+      acceleratedInferenceAvailable: nativeInfo?.acceleratedInferenceAvailable ?? false,
     };
   }
 }
@@ -149,11 +148,15 @@ export const karabozDeviceProfileMonitor: KarabozDeviceProfileMonitor = {
     const powerSubscription = Battery.addLowPowerModeListener(() => {
       void refresh();
     });
+    const refreshInterval = setInterval(() => {
+      void refresh();
+    }, 30_000);
 
     return () => {
       stopped = true;
       appStateSubscription.remove();
       powerSubscription.remove();
+      clearInterval(refreshInterval);
     };
   },
 };
