@@ -4,7 +4,7 @@ import {
 } from './conversationStore';
 import { buildKarabozMultilingualPrompt } from './languageIntelligence';
 import { karabozMemoryStore } from './memoryStore';
-import type { KarabozLocalInferenceRuntime } from './runtime/contracts';
+import type { KarabozLocalInferenceRuntime } from './runtime/contracts';\nimport { karabozLocalKnowledge } from './localKnowledge';\nimport { karabozTools, type KarabozToolName, type KarabozToolResult } from './aiTools';\nimport { karabozVoice } from './voiceService';
 
 export interface AskKarabozInput {
   conversationId?: string;
@@ -45,11 +45,11 @@ export class KarabozAssistantService {
 
     const priorMessages = conversation.messages.slice(-8);
     await karabozConversationStore.appendMessage(conversation.id, 'user', message);
-    const memoryContext = await karabozMemoryStore.buildContext();
+    const memoryContext = await karabozMemoryStore.buildContext();\n    const knowledgeMatches = await karabozLocalKnowledge.search(message, 4);\n    const knowledgeContext = knowledgeMatches.length\n      ? `Relevant user-imported local knowledge (cite document names; if no match, do not invent):\\n${knowledgeMatches.map((item) => `[${item.documentName}] ${item.excerpt}`).join('\\n')}`\n      : '';
     const prompt = buildKarabozMultilingualPrompt({
       userMessage: message,
       recentMessages: priorMessages,
-      memoryContext,
+      memoryContext: [memoryContext, knowledgeContext].filter(Boolean).join('\\n\\n'),
       maxHistoryMessages: 8,
     });
 
@@ -78,7 +78,7 @@ export class KarabozAssistantService {
     return { conversation, answer };
   }
 
-  stop(): Promise<void> {
+  runTool(name: KarabozToolName, input: Record<string, unknown>): Promise<KarabozToolResult> {\n    return karabozTools.execute(name, input);\n  }\n\n  speakAnswer(text: string, locale?: string): Promise<void> {\n    return karabozVoice.speak(text, locale);\n  }\n\n  stop(): Promise<void> {
     return this.runtime.stopGeneration();
   }
 }
