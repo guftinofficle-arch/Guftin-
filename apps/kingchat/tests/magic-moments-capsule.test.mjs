@@ -24,7 +24,7 @@ describe('Magic Moments Memory Capsule', () => {
 
   it('stores invitees as contributors and sends them an invitation notification', () => {
     assert.match(screen, /kind==='capsule'\?capsuleInvitees/);
-    assert.match(screen, /role:kind==='birthday'\?'contributor'/);
+    assert.match(screen, /role:kind==='birthday'\|\|kind==='capsule'\?'contributor':'recipient'/);
     assert.match(screen, /A Memory Capsule invitation/);
     assert.match(screen, /add photos, videos and written memories/);
   });
