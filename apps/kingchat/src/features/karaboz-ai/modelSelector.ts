@@ -31,13 +31,19 @@ export interface RankKarabozModelsResult {
 /** Reject malformed or untrusted catalogue entries before they reach a downloader/runtime. */
 export function validateKarabozModelManifest(model: KarabozModelManifest): boolean {
   if (!model || typeof model !== 'object') return false;
-  if (!model.id?.trim() || !model.version?.trim() || !model.fileName?.trim()) return false;
-  if (model.fileName.includes('/') || model.fileName.includes('\\\\') || model.fileName === '.' || model.fileName === '..') return false;
+  if (typeof model.id !== 'string' || !model.id.trim()) return false;
+  if (typeof model.version !== 'string' || !model.version.trim()) return false;
+  if (typeof model.fileName !== 'string' || !model.fileName.trim()) return false;
+  if (/[\\\\/]/.test(model.fileName) || model.fileName === '.' || model.fileName === '..') return false;
+  if (typeof model.sha256 !== 'string') return false;
+  if (typeof model.licenceUrl !== 'string' || typeof model.downloadUrl !== 'string') return false;
   if (!Number.isSafeInteger(model.fileSizeBytes) || model.fileSizeBytes <= 0) return false;
   if (!/^[a-f0-9]{64}$/i.test(model.sha256)) return false;
   if (!isHttpsUrl(model.licenceUrl) || !isHttpsUrl(model.downloadUrl)) return false;
   if (!['lite', 'standard', 'advanced'].includes(model.tier)) return false;
+  const allowedCapabilities: KarabozCapability[] = ['chat', 'vision', 'speech-to-text', 'text-to-speech', 'embeddings'];
   if (!Array.isArray(model.capabilities) || model.capabilities.length === 0) return false;
+  if (!model.capabilities.every((capability) => allowedCapabilities.includes(capability))) return false;
   if (!Array.isArray(model.supportedPlatforms) || model.supportedPlatforms.length === 0) return false;
   if (!model.supportedPlatforms.every((p) => p === 'android' || p === 'ios')) return false;
   if (!Number.isFinite(model.minimumAvailableMemoryMB) || model.minimumAvailableMemoryMB <= 0) return false;
