@@ -5187,7 +5187,7 @@ function GuftinApp() {
       }));
       const groupPhotoSigned=conversation.photo_url?await getSignedMediaUrl(conversation.photo_url):null;
       setGroupEditTitle(conversation.title||'');
-      setChatDetails({conversation:{...conversation,photo_signed_url:groupPhotoSigned},members:details.map((m:any)=>({...m,role:m.user_id===conversation.created_by?'owner':m.role}))});
+      setChatDetails({conversation:{...conversation,photo_signed_url:groupPhotoSigned},canViewRoster:canViewGroupRoster,members:details.map((m:any)=>({...m,role:m.user_id===conversation.created_by?'owner':m.role}))});
       setChatDetailsOpen(true);
     }catch(e:any){
       Alert.alert('Details could not load',e?.message||'Please try again.');
@@ -5695,7 +5695,7 @@ function GuftinApp() {
             <Avatar label={initials(chatDetails.conversation.kind==='group'?chatDetails.conversation.title:(chatDetails.members.find((member:any)=>member.user_id!==session.user.id)?.display_name||active.name||'G'))}
               color={C.green} size={112} uri={chatDetails.conversation.kind==='group'?(chatDetails.conversation.photo_signed_url||undefined):(chatDetails.members.find((member:any)=>member.user_id!==session.user.id)?.avatar_signed_url||undefined)}/>
             <Text style={{fontSize:22,fontWeight:'900',color:C.ink,marginTop:15}}>{chatDetails.conversation.kind==='group'?chatDetails.conversation.title:(chatDetails.members.find((member:any)=>member.user_id!==session.user.id)?.display_name||active.name)}</Text>
-            {chatDetails.conversation.kind==='group'?<Text style={{fontSize:12,color:C.muted,marginTop:5}}>Group conversation · {chatDetails.members.length} participants</Text>:(()=>{
+            {chatDetails.conversation.kind==='group'?<Text style={{fontSize:12,color:C.muted,marginTop:5}}>{chatDetails.canViewRoster===false?'Community group · Members private':'Group conversation · '+chatDetails.members.length+' participants'}</Text>:(()=>{
               const person=chatDetails.members.find((member:any)=>member.user_id!==session.user.id)||{};
               return <><Text style={{fontSize:13,color:C.green,fontWeight:'800',marginTop:5}}>@{person.username||'—'}</Text><Text style={{fontSize:12,color:C.muted,marginTop:5}}>{person.is_online?'● Online now':person.last_seen_at?'Last seen '+timeLabel(person.last_seen_at):'Offline'}</Text></>;
             })()}
@@ -5703,9 +5703,9 @@ function GuftinApp() {
           {chatDetails.conversation.kind==='group'?<>
             <View style={{backgroundColor:C.white,borderRadius:18,padding:16,marginBottom:12}}>
               <Text style={{fontSize:14,fontWeight:'900',color:C.ink,marginBottom:10}}>Group management</Text>
-              {(chatDetails.conversation.created_by===session.user.id||chatDetails.members.some((m:any)=>m.is_me&&m.role==='admin'))?<><TextInput value={groupEditTitle} onChangeText={setGroupEditTitle} maxLength={60} placeholder="Group name" style={{backgroundColor:C.paper,borderRadius:12,padding:12,color:C.ink}}/><Btn disabled={groupAdminBusy} onPress={()=>void saveGroupDetails()} style={{backgroundColor:C.green,padding:11,borderRadius:11,marginTop:8,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'900'}}>Save group name</Text></Btn><Btn disabled={groupAdminBusy} onPress={()=>void chooseGroupPhoto()} style={{backgroundColor:C.mint,padding:11,borderRadius:11,marginTop:8,alignItems:'center'}}><Text style={{color:C.green,fontWeight:'900'}}>Change group logo / photo</Text></Btn></>:null}
+              <TextInput value={groupEditTitle} onChangeText={setGroupEditTitle} maxLength={60} placeholder="Group name" style={{backgroundColor:C.paper,borderRadius:12,padding:12,color:C.ink}}/><Btn disabled={groupAdminBusy} onPress={()=>void saveGroupDetails()} style={{backgroundColor:C.green,padding:11,borderRadius:11,marginTop:8,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'900'}}>Save group name</Text></Btn><Btn disabled={groupAdminBusy} onPress={()=>void chooseGroupPhoto()} style={{backgroundColor:C.mint,padding:11,borderRadius:11,marginTop:8,alignItems:'center'}}><Text style={{color:C.green,fontWeight:'900'}}>Change group logo / photo</Text></Btn>
             </View>
-            <View style={{backgroundColor:C.white,borderRadius:18,padding:16}}>
+            {chatDetails.canViewRoster===false?<View style={{backgroundColor:C.white,borderRadius:18,padding:16}}><Text style={{fontSize:12,color:C.muted}}>This community group’s member list is private and can only be viewed by the community owner.</Text></View>:<View style={{backgroundColor:C.white,borderRadius:18,padding:16}}>
               <Text style={{fontSize:14,fontWeight:'900',color:C.ink,marginBottom:8}}>Participants · {chatDetails.members.length}</Text>
               {chatDetails.members.map((member:any)=><View key={member.user_id} style={{flexDirection:'row',alignItems:'center',gap:11,paddingVertical:11,borderBottomWidth:1,borderColor:C.line}}>
                 <Avatar label={initials(member.display_name||member.username||'G')} color={colorFor(member.user_id)} size={44} uri={member.avatar_signed_url}/>
@@ -5715,7 +5715,7 @@ function GuftinApp() {
                   {chatDetails.conversation.created_by===session.user.id&&!member.is_me&&member.role!=='owner'?<><Btn disabled={groupAdminBusy} onPress={()=>void setGroupMemberAdmin(member,member.role!=='admin')} style={{paddingHorizontal:9,paddingVertical:6,borderRadius:9,backgroundColor:C.mint}}><Text style={{fontSize:9,color:C.green,fontWeight:'900'}}>{member.role==='admin'?'Remove admin':'Make admin'}</Text></Btn><Btn disabled={groupAdminBusy} onPress={()=>Alert.alert('Transfer group ownership?', 'You can keep your admin role or transfer ownership and become a regular member.',[{text:'Cancel',style:'cancel'},{text:'Transfer and remain admin',onPress:()=>void transferGroupOwnership(member,true)},{text:'Transfer and become member',style:'destructive',onPress:()=>void transferGroupOwnership(member,false)}])} style={{paddingHorizontal:9,paddingVertical:6,borderRadius:9,backgroundColor:C.paper}}><Text style={{fontSize:9,color:C.ink,fontWeight:'900'}}>Make owner</Text></Btn></>:null}
                 </View>
               </View>)}
-            </View>
+            </View>}
           </>:(()=>{
             const person=chatDetails.members.find((member:any)=>member.user_id!==session.user.id)||{};
             return <View style={{gap:12}}>
