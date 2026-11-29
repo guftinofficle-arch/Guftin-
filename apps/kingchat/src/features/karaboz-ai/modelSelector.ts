@@ -79,7 +79,6 @@ export function selectKarabozModel({
     return {
       model: null,
       reason: 'No installed or approved local model fits the current device conditions. Try again later or choose a smaller model.',
-      requiresDownloadConsent: false,
     };
   }
 
