@@ -584,8 +584,8 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
        </View>
 </>:<>
       <Label>MOMENT TYPE</Label><ScrollView horizontal showsHorizontalScrollIndicator={false}>{KINDS.filter(k=>k.id!=='birthday').map(k=><Button key={k.id} onPress={()=>setKind(k.id)} style={{marginRight:7,backgroundColor:kind===k.id?colors.purple:colors.panel2}}><Text style={{color:'#fff',fontSize:11}}>{k.emoji} {k.title}</Text></Button>)}</ScrollView>
-      <View style={{height:14}}/><Label>TITLE</Label><Field value={title} onChangeText={setTitle} placeholder="Give this moment a title"/>
-      <Label>DESCRIPTION / MESSAGE</Label><Field value={description} onChangeText={setDescription} placeholder="Add a description…" multiline/>
+      <View style={{height:14}}/>{kind!=='capsule'?<><Label>TITLE</Label><Field value={title} onChangeText={setTitle} placeholder="Give this moment a title"/></>:null}
+      {kind!=='capsule'?<><Label>DESCRIPTION / MESSAGE</Label><Field value={description} onChangeText={setDescription} placeholder="Add a description…" multiline/></>:null}
       {['capsule','secret_surprise','anniversary'].includes(kind)?<><Label>OPTIONAL REVEAL DATE & TIME</Label><Field value={revealAt} onChangeText={setRevealAt} placeholder="2027-01-01T09:00:00+05:00"/></>:null}
       {kind==='capsule'?<>
        <View style={{backgroundColor:colors.panel2,borderRadius:14,padding:12,marginBottom:14}}><Text style={{fontSize:13,color:colors.white,fontWeight:'900'}}>🕰️ Your shared memory album</Text><Text style={{fontSize:11,color:colors.muted,lineHeight:16,marginTop:4}}>Give your capsule a name and invite friends. You can add photos, videos and written memories after it is created.</Text></View>
