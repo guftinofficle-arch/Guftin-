@@ -53,7 +53,7 @@ describe('Magic Moments Birthday Surprise flow', () => {
   it('sends contributor invitations only when Send Surprise is selected', () => {
     assert.match(screen, /createMoment\('send'\)/);
     assert.match(screen, /if\(mode==='send'\)/);
-    assert.match(screen, /role:kind==='birthday'\?'contributor':'recipient'/);
+    assert.match(screen, /role:kind==='birthday'\|\|kind==='capsule'\?'contributor':'recipient'/);
     assert.match(screen, /notification_type:'invite'/);
   });
 
