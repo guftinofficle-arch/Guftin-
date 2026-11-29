@@ -20,7 +20,7 @@ describe('Chat attachment menu → Magic Moments integration', () => {
 
   it('opens the existing Magic Moments hub with all four requested creation flows', () => {
     assert.match(app, /tab==='Magic'\?<MagicMomentsScreen/);
-    assert.match(magicScreen, /id:'birthday',title:'Birthday Surprise'/);
+    assert.match(magicScreen, /id:'birthday',title:'Magic Birthday'/);
     assert.match(magicScreen, /id:'capsule',title:'Memory Capsule'/);
     assert.match(magicScreen, /id:'future_message',title:'Future Message'/);
     assert.match(magicScreen, /id:'secret_surprise',title:'Secret Surprise'/);

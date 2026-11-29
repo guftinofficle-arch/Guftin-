@@ -10,7 +10,7 @@ import { HolospaceTimelineScreen } from '../holospace/HolospaceTimelineScreen';
 type MomentKind='birthday'|'capsule'|'future_message'|'secret_surprise'|'together'|'anniversary';
 type Moment=any;
 const KINDS:{id:MomentKind;title:string;subtitle:string;emoji:string}[]=[
- {id:'birthday',title:'Birthday Surprise',subtitle:'Create a birthday surprise with wishes, photos and videos',emoji:'🎂'},
+ {id:'birthday',title:'Magic Birthday',subtitle:'Create a birthday surprise with wishes, photos and videos',emoji:'🎂'},
  {id:'capsule',title:'Memory Capsule',subtitle:'Keep a private collection of memories for later',emoji:'🕰️'},
  {id:'future_message',title:'Future Message',subtitle:'Send an encrypted message to a future date',emoji:'💌'},
  {id:'secret_surprise',title:'Secret Surprise',subtitle:'Hide a surprise until its reveal time',emoji:'🎁'},
@@ -29,7 +29,7 @@ const Button=({children,onPress,disabled,style}:any)=><TouchableOpacity disabled
 const Label=({children}:any)=><Text style={{fontSize:11,color:colors.gold,fontWeight:'900',letterSpacing:1,marginBottom:7}}>{children}</Text>;
 const Field=({value,onChangeText,placeholder,multiline=false}:any)=><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#91a79a" multiline={multiline} maxLength={multiline?8000:140} style={{backgroundColor:'#f6fbf7',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,minHeight:multiline?92:46,textAlignVertical:multiline?'top':'center',marginBottom:12}}/>;
 
-export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onOpenChat}:any){
+export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onOpenChat,onOpenProfile}:any){
  const [moments,setMoments]=useState<Moment[]>([]);
  const [loading,setLoading]=useState(true);
  const [refreshing,setRefreshing]=useState(false);
@@ -443,15 +443,15 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  };
  const closeMoment=()=>{setSelected(null);setItems([]);setComments([]);setMembers([]);setMyMembership(null);setScheduledMessageInfo(null);setBirthdayIntroOpen(false);};
  const statusColor=(s:string)=>s==='revealed'?'#087e55':s==='scheduled'?'#9a6b08':s==='cancelled'?'#c74768':colors.muted;
+ const isHomeScreen=!selected&&!futureMessageOpen&&!birthdayIntroOpen&&!birthdayPreviewOpen&&!capsuleIntroOpen;
 
  if(holospaceTimelineOpen)return <HolospaceTimelineScreen userId={userId} onClose={()=>setHolospaceTimelineOpen(false)}/>;
 
  return <View style={{flex:1,backgroundColor:colors.bg}}>
   <StatusBar barStyle="dark-content" backgroundColor={colors.bg}/>
-  <View style={{paddingHorizontal:16,paddingTop:9,paddingBottom:12,minHeight:66,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:colors.line,backgroundColor:colors.panel,elevation:3,shadowColor:'#17633f',shadowOpacity:0.06,shadowRadius:5,shadowOffset:{width:0,height:2}}}>
-   <TouchableOpacity accessibilityRole="button" accessibilityLabel={selected?'Back to Magic Moments':futureMessageOpen?'Back to occasions':birthdayPreviewOpen?'Back to Birthday Editor':birthdayIntroOpen||capsuleIntroOpen?'Back to occasions':'Back to chats'} onPress={selected?closeMoment:futureMessageOpen?()=>setFutureMessageOpen(false):birthdayPreviewOpen?()=>{setBirthdayPreviewOpen(false);setCreateOpen(true);}:birthdayIntroOpen?()=>setBirthdayIntroOpen(false):capsuleIntroOpen?()=>setCapsuleIntroOpen(false):onBack} style={{width:42,height:42,borderRadius:15,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:27,fontWeight:'700'}}>‹</Text></TouchableOpacity>
-   <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:colors.white,fontSize:21,fontWeight:'900'}}>{futureMessageOpen?'Future Message':birthdayPreviewOpen?'Preview & Invite':birthdayIntroOpen?'Birthday Surprise':capsuleIntroOpen?'Memory Capsule':'Magic Moments'}</Text><Text numberOfLines={1} style={{color:colors.muted,fontSize:11,marginTop:2}}>{futureMessageOpen?'Write now. Let your message arrive at the right time.':birthdayPreviewOpen?'Review the card and invite friends':birthdayIntroOpen?'Make their birthday unforgettable':capsuleIntroOpen?'Create a shared album of memories':'Make memories that last'}</Text></View>
-   {!selected&&!futureMessageOpen&&!birthdayIntroOpen&&!birthdayPreviewOpen&&!capsuleIntroOpen?<Button onPress={()=>setCreateOpen(true)} style={{backgroundColor:colors.purple,paddingHorizontal:14,marginLeft:9}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Button>:null}
+  <View style={{paddingHorizontal:16,paddingTop:5,paddingBottom:7,minHeight:54,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:colors.line,backgroundColor:colors.panel}}>
+   {isHomeScreen?<View style={{width:39,height:39,borderRadius:14,backgroundColor:'#e2f4e9',alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:22,fontWeight:'900'}}>✦</Text></View>:<TouchableOpacity accessibilityRole="button" accessibilityLabel={selected?'Back to Magic Moments':futureMessageOpen?'Back to occasions':birthdayPreviewOpen?'Back to Birthday Editor':birthdayIntroOpen||capsuleIntroOpen?'Back to occasions':'Back to chats'} onPress={selected?closeMoment:futureMessageOpen?()=>setFutureMessageOpen(false):birthdayPreviewOpen?()=>{setBirthdayPreviewOpen(false);setCreateOpen(true);}:birthdayIntroOpen?()=>setBirthdayIntroOpen(false):capsuleIntroOpen?()=>setCapsuleIntroOpen(false):onBack} style={{width:39,height:39,borderRadius:14,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:25,fontWeight:'700'}}>‹</Text></TouchableOpacity>}
+   <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:colors.white,fontSize:18,fontWeight:'900'}}>{futureMessageOpen?'Future Message':birthdayPreviewOpen?'Preview & Invite':birthdayIntroOpen?'Birthday Surprise':capsuleIntroOpen?'Memory Capsule':'Magic Moments'}</Text><Text numberOfLines={1} style={{color:colors.muted,fontSize:10,marginTop:1}}>{isHomeScreen?'Create, keep and share your favourite memories':futureMessageOpen?'Write now. Let your message arrive at the right time.':birthdayPreviewOpen?'Review the card and invite friends':birthdayIntroOpen?'Make their birthday unforgettable':'Create a shared album of memories'}</Text></View>
   </View>
   {selected?<ScrollView contentContainerStyle={{padding:16,paddingBottom:40}}>
    <View style={{backgroundColor:colors.panel,borderRadius:20,padding:18,borderWidth:1,borderColor:colors.line}}>
@@ -645,19 +645,50 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     <Text style={{color:colors.gold,fontSize:14,fontWeight:'900'}}>{busy?'Saving…':'Save as Draft'}</Text>
    </Button>
    <Text style={{fontSize:10,color:colors.muted,textAlign:'center',marginTop:9}}>Save as Draft keeps this card private and does not notify friends.</Text>
-  </ScrollView>:<ScrollView contentContainerStyle={{padding:16,paddingBottom:30}}>
-   {notifications.length?<View style={{backgroundColor:'#eaf7ef',borderRadius:15,padding:13,marginBottom:14}}><Label>NEW NOTIFICATIONS</Label>{notifications.map(n=><TouchableOpacity key={n.id} onPress={()=>{void markRead(n.id);const m=moments.find(x=>x.id===n.moment_id);if(m)void openMoment(m);}} style={{paddingVertical:8,borderBottomWidth:1,borderColor:'#554d7a'}}><Text style={{color:colors.white,fontWeight:'800'}}>{n.title}</Text><Text style={{color:colors.muted,fontSize:11,marginTop:3}}>{n.body}</Text></TouchableOpacity>)}</View>:null}
-   <Button onPress={()=>setHolospaceTimelineOpen(true)} style={{backgroundColor:'#eaf7ef',borderWidth:1,borderColor:colors.line,marginBottom:15,flexDirection:'row',gap:9}}>
-    <Text style={{color:colors.gold,fontSize:14,fontWeight:'900'}}>🌌  Open HoloSpace Memory Timeline</Text>
-   </Button>
-   <Text style={{color:colors.white,fontSize:18,fontWeight:'900',marginBottom:4}}>Create a moment worth keeping</Text><Text style={{color:colors.muted,fontSize:12,lineHeight:18,marginBottom:15}}>Choose a memory space, invite the people involved, then add words, photos or videos.</Text>
-   {KINDS.map(k=><TouchableOpacity key={k.id} onPress={()=>{setKind(k.id);setTitle('');setDescription('');setRevealAt('');setRecipient('');if(k.id==='birthday'){setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayIntroOpen(true);setCapsuleIntroOpen(false);}else if(k.id==='capsule'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(true);setFutureMessageOpen(false);setCapsuleInvitees([]);setCapsuleInviteUsername('');}else if(k.id==='future_message'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setFutureText('');setFutureChat('');setFutureDate('');setFutureTime('');setFutureMessageOpen(true);}else{setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setFutureMessageOpen(false);setCreateOpen(true);}}} style={{backgroundColor:colors.panel,borderWidth:1,borderColor:colors.line,borderRadius:17,padding:15,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12}}>
-    <View style={{width:48,height:48,borderRadius:15,backgroundColor:'#d9f2e2',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:25}}>{k.emoji}</Text></View><View style={{flex:1}}><Text style={{color:colors.white,fontSize:14,fontWeight:'900'}}>{k.title}</Text><Text style={{color:colors.muted,fontSize:11,marginTop:4,lineHeight:16}}>{k.subtitle}</Text></View><Text style={{color:colors.gold,fontSize:20}}>›</Text>
-   </TouchableOpacity>)}
-   <Text style={{color:colors.white,fontWeight:'900',fontSize:17,marginTop:14,marginBottom:9}}>My Memories & Shared With Me</Text>
+  </ScrollView>:<ScrollView style={{flex:1}} contentContainerStyle={{paddingHorizontal:16,paddingTop:13,paddingBottom:20}}>
+   <TouchableOpacity accessibilityRole="button" accessibilityLabel="Create a Moment" activeOpacity={0.88} onPress={()=>setCreateOpen(true)} style={{backgroundColor:'#087e55',borderRadius:19,paddingHorizontal:16,paddingVertical:17,marginBottom:19,flexDirection:'row',alignItems:'center',elevation:3,shadowColor:'#087e55',shadowOpacity:0.16,shadowRadius:9,shadowOffset:{width:0,height:4}}}>
+    <View style={{width:48,height:48,borderRadius:16,backgroundColor:'#ffffff24',alignItems:'center',justifyContent:'center',marginRight:12}}><Text style={{fontSize:27,color:'#fff',fontWeight:'700'}}>＋</Text></View>
+    <View style={{flex:1}}><Text style={{color:'#fff',fontSize:17,fontWeight:'900'}}>＋ Create a Moment</Text><Text style={{color:'#e2fff0',fontSize:10,marginTop:4}}>Turn a special day into a memory</Text></View>
+    <Text style={{color:'#fff',fontSize:27,fontWeight:'400'}}>›</Text>
+   </TouchableOpacity>
+   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:11}}>
+    <View><Text style={{color:colors.white,fontSize:16,fontWeight:'900'}}>Explore Magic Moments</Text><Text style={{color:colors.muted,fontSize:10,marginTop:3}}>Choose the moment you want to create</Text></View>
+    <Text style={{color:colors.gold,fontSize:10,fontWeight:'900'}}>6 MOMENTS</Text>
+   </View>
+   <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:11}}>
+    {KINDS.map((k,index)=><TouchableOpacity key={k.id} accessibilityRole="button" accessibilityLabel={k.title} onPress={()=>{setKind(k.id);setTitle('');setDescription('');setRevealAt('');setRecipient('');if(k.id==='birthday'){setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayIntroOpen(true);setCapsuleIntroOpen(false);}else if(k.id==='capsule'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(true);setFutureMessageOpen(false);setCapsuleInvitees([]);setCapsuleInviteUsername('');}else if(k.id==='future_message'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setFutureText('');setFutureChat('');setFutureDate('');setFutureTime('');setFutureMessageOpen(true);}else{setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setFutureMessageOpen(false);setCreateOpen(true);}}} activeOpacity={0.86} style={{width:'48.3%',minHeight:139,backgroundColor:colors.panel,borderWidth:1,borderColor:colors.line,borderRadius:18,padding:13,justifyContent:'space-between',elevation:1,shadowColor:'#174b32',shadowOpacity:0.045,shadowRadius:4,shadowOffset:{width:0,height:2}}}>
+     <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+      <View style={{width:47,height:47,borderRadius:16,backgroundColor:['#fff0d9','#e6f2ff','#fce9f1','#fff0df','#e9e6ff','#e8f5e9'][index],alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:25}}>{k.emoji}</Text></View>
+      <Text style={{color:colors.gold,fontSize:22,fontWeight:'700'}}>›</Text>
+     </View>
+     <View style={{marginTop:12}}>
+      <Text numberOfLines={2} style={{color:colors.white,fontSize:13,fontWeight:'900',lineHeight:17}}>{k.title}</Text>
+      <Text numberOfLines={2} style={{color:colors.muted,fontSize:10,lineHeight:14,marginTop:4}}>{k.subtitle}</Text>
+     </View>
+    </TouchableOpacity>)}
+   </View>
+   {notifications.length?<View style={{backgroundColor:'#eaf7ef',borderRadius:15,padding:13,marginTop:17,marginBottom:2}}><Label>NEW NOTIFICATIONS</Label>{notifications.map(n=><TouchableOpacity key={n.id} onPress={()=>{void markRead(n.id);const m=moments.find(x=>x.id===n.moment_id);if(m)void openMoment(m);}} style={{paddingVertical:8,borderBottomWidth:1,borderColor:colors.line}}><Text style={{color:colors.white,fontWeight:'800'}}>{n.title}</Text><Text style={{color:colors.muted,fontSize:11,marginTop:3}}>{n.body}</Text></TouchableOpacity>)}</View>:null}
+   <TouchableOpacity accessibilityRole="button" onPress={()=>setHolospaceTimelineOpen(true)} activeOpacity={0.85} style={{backgroundColor:'#f0f8f3',borderRadius:15,borderWidth:1,borderColor:colors.line,padding:14,marginTop:17,flexDirection:'row',alignItems:'center'}}>
+    <Text style={{fontSize:24,marginRight:11}}>🌌</Text><View style={{flex:1}}><Text style={{color:colors.white,fontSize:12,fontWeight:'900'}}>HoloSpace Memory Timeline</Text><Text style={{color:colors.muted,fontSize:10,marginTop:3}}>See your moments together in one place</Text></View><Text style={{color:colors.gold,fontSize:20}}>›</Text>
+   </TouchableOpacity>
+   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:21,marginBottom:10}}>
+    <View><Text style={{color:colors.white,fontWeight:'900',fontSize:16}}>My Memories & Shared With Me</Text><Text style={{color:colors.muted,fontSize:10,marginTop:3}}>Your created and invited moments</Text></View>
+    <TouchableOpacity onPress={()=>void load()} style={{padding:7}}><Text style={{color:colors.gold,fontSize:10,fontWeight:'900'}}>REFRESH</Text></TouchableOpacity>
+   </View>
    {loading?<ActivityIndicator color={colors.gold}/>:moments.length?moments.map(m=><TouchableOpacity key={m.id} onPress={()=>void openMoment(m)} style={{backgroundColor:colors.panel,borderRadius:15,padding:14,marginBottom:9,borderWidth:1,borderColor:colors.line}}><Text style={{color:colors.white,fontWeight:'900',fontSize:14}}>{KINDS.find(k=>k.id===m.kind)?.emoji} {m.title}</Text><Text style={{color:colors.muted,fontSize:11,marginTop:5}}>{KINDS.find(k=>k.id===m.kind)?.title} · {m.status} · {new Date(m.created_at).toLocaleDateString()}</Text></TouchableOpacity>):<Text style={{color:colors.muted,textAlign:'center',padding:25}}>Your Magic Moments will appear here.</Text>}
-   <Button onPress={()=>void load()} style={{marginTop:8}}><Text style={{color:colors.white}}>Refresh moments</Text></Button>
+   <View style={{height:5}}/>
   </ScrollView>}
+  {isHomeScreen?<View style={{minHeight:68,flexDirection:'row',alignItems:'center',backgroundColor:colors.panel,borderTopWidth:1,borderColor:colors.line,paddingHorizontal:17,paddingTop:7,paddingBottom:5}}>
+   <TouchableOpacity accessibilityRole="tab" accessibilityState={{selected:false}} onPress={onBack} style={{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:3}}>
+    <Text style={{fontSize:20}}>💬</Text><Text style={{fontSize:10,color:colors.muted,fontWeight:'700',marginTop:3}}>Chats</Text>
+   </TouchableOpacity>
+   <TouchableOpacity accessibilityRole="tab" accessibilityState={{selected:true}} onPress={()=>{}} style={{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:3}}>
+    <Text style={{fontSize:21,color:colors.gold}}>✦</Text><Text style={{fontSize:10,color:colors.gold,fontWeight:'900',marginTop:3}}>Magic</Text><View style={{position:'absolute',bottom:-7,width:18,height:3,borderRadius:3,backgroundColor:colors.gold}}/>
+   </TouchableOpacity>
+   <TouchableOpacity accessibilityRole="tab" accessibilityState={{selected:false}} onPress={onOpenProfile} style={{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:3}}>
+    <Text style={{fontSize:20}}>👤</Text><Text style={{fontSize:10,color:colors.muted,fontWeight:'700',marginTop:3}}>Profile</Text>
+   </TouchableOpacity>
+  </View>:null}
   <Modal visible={createOpen} transparent animationType="slide" onRequestClose={()=>setCreateOpen(false)}>
    <View style={{flex:1,backgroundColor:'#ffffff',justifyContent:'flex-end'}}><View style={{backgroundColor:colors.panel,borderTopLeftRadius:0,borderTopRightRadius:0,padding:20,height:'100%'}}>
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:colors.white,fontSize:20,fontWeight:'900'}}>{kind==='birthday'?'Birthday Editor':'Create '+kindInfo.title}</Text><TouchableOpacity onPress={()=>setCreateOpen(false)}><Text style={{color:colors.gold,fontSize:25}}>×</Text></TouchableOpacity></View>

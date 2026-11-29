@@ -5925,7 +5925,7 @@ function GuftinApp() {
       {hubCommunities.length?hubCommunities.map(x=><View key={x.id} style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink}}>{x.title}</Text><Text style={{fontSize:10,color:C.muted,marginTop:4}}>{x.role==='owner'?'Community owner':x.role==='admin'?'Community admin':'Community member'} · {timeLabel(x.created_at)}</Text></View>{x.owner_id==='44d4fbd7-fec0-4d68-9643-32d3e95da162'?<Text style={{fontSize:9,color:C.green,fontWeight:'900',marginRight:8}}>OFFICIAL</Text>:null}<Btn onPress={()=>void loadCommunityDetails(x)} style={{backgroundColor:C.green,padding:9,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>Open</Text></Btn></View></View>):<Text style={{fontSize:11,color:C.muted}}>Your joined communities will appear here.</Text>}
 
     </ScrollView>:null}
-    {tab==='Magic'?<MagicMomentsScreen userId={session.user.id} chats={chats} getDeviceIdentity={ensureDeviceIdentity} onBack={()=>setTab('Chats')} onOpenChat={(chat:any)=>openChat(chat)}/>:null}
+    {tab==='Magic'?<MagicMomentsScreen userId={session.user.id} chats={chats} getDeviceIdentity={ensureDeviceIdentity} onBack={()=>setTab('Chats')} onOpenProfile={()=>setTab('You')} onOpenChat={(chat:any)=>openChat(chat)}/>:null}
     {tab==='AI'?<View style={{flex:1,paddingHorizontal:14,paddingTop:14,paddingBottom:10}}>
       <View style={{backgroundColor:C.mint,borderRadius:18,padding:15,marginBottom:10}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
