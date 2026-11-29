@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ResizeMode, Video } from 'expo-av';
 import { supabase } from '../../lib/supabase';
 import { getMagicMomentCountdown } from './magicMomentCountdown.mjs';
+import { parseFutureMessageSchedule } from './futureMessageSchedule.mjs';
 import { HolospaceTimelineScreen } from '../holospace/HolospaceTimelineScreen';
 
 type MomentKind='birthday'|'capsule'|'future_message'|'secret_surprise'|'together'|'anniversary';
@@ -38,6 +39,8 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  const [comment,setComment]=useState('');
  const [busy,setBusy]=useState(false);
  const [createOpen,setCreateOpen]=useState(false);
+ const [futureMessageOpen,setFutureMessageOpen]=useState(false);
+ const [scheduledMessageInfo,setScheduledMessageInfo]=useState<any>(null);
  const [birthdayIntroOpen,setBirthdayIntroOpen]=useState(false);
  const [birthdayName,setBirthdayName]=useState('');
  const [birthdayDate,setBirthdayDate]=useState('');
@@ -61,6 +64,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  const [futureText,setFutureText]=useState('');
  const [futureChat,setFutureChat]=useState('');
  const [futureDate,setFutureDate]=useState('');
+ const [futureTime,setFutureTime]=useState('');
  const [mediaBusy,setMediaBusy]=useState(false);
  const [members,setMembers]=useState<any[]>([]);
  const [myMembership,setMyMembership]=useState<any>(null);
@@ -86,7 +90,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   if(memberError)throw memberError;
   const ids=(memberRows||[]).map((x:any)=>x.moment_id);
   if(!ids.length){setMoments([]);return;}
-  const {data,error}=await supabase.from('magic_moments').select('id,creator_id,kind,title,description,conversation_id,recipient_id,reveal_at,scheduled_at,timezone,status,cover_object_path,settings,created_at,revealed_at,magic_moment_members(user_id,role,accepted_at)').in('id',ids).order('created_at',{ascending:false}).limit(100);
+  const {data,error}=await supabase.from('magic_moments').select('id,creator_id,kind,title,description,conversation_id,recipient_id,reveal_at,scheduled_at,timezone,status,cover_object_path,settings,created_at,revealed_at,scheduled_message_id,magic_moment_members(user_id,role,accepted_at)').in('id',ids).order('created_at',{ascending:false}).limit(100);
   if(error)throw error;
   setMoments(data||[]);
   const {data:notes,error:noteError}=await supabase.from('magic_moment_notifications').select('id,moment_id,notification_type,title,body,created_at,read_at').eq('recipient_id',userId).is('read_at',null).order('created_at',{ascending:false}).limit(20);
@@ -99,6 +103,15 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   const timer=setInterval(()=>setCountdownNow(Date.now()),1000);
   return()=>clearInterval(timer);
  },[selected?.id,selected?.reveal_at,selected?.status]);
+
+ useEffect(()=>{
+  if(!selected?.scheduled_message_id||['sent','failed','cancelled'].includes(scheduledMessageInfo?.delivery_status))return;
+  const timer=setInterval(async()=>{
+   const {data,error}=await supabase.from('kc_scheduled_messages').select('id,scheduled_at,delivery_status,sent_message_id,last_error').eq('id',selected.scheduled_message_id).maybeSingle();
+   if(!error&&data)setScheduledMessageInfo(data);
+  },15000);
+  return()=>clearInterval(timer);
+ },[selected?.scheduled_message_id,scheduledMessageInfo?.delivery_status]);
 
  useEffect(()=>{
   if(selected?.status==='revealed'){
@@ -124,7 +137,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  },[userId,load,selected]);
 
  const openMoment=async(moment:Moment)=>{
-  setSelected(moment);setBusy(true);
+  setSelected(moment);setScheduledMessageInfo(null);setBusy(true);
   try{
    const [itemResult,commentResult,memberResult]=await Promise.all([
     supabase.from('magic_moment_items').select('*').eq('moment_id',moment.id).order('created_at',{ascending:true}).limit(150),
@@ -134,6 +147,11 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    if(itemResult.error)throw itemResult.error;
    if(commentResult.error)throw commentResult.error;
    if(memberResult.error)throw memberResult.error;
+   let scheduleResult:any={data:null,error:null};
+   if(moment.scheduled_message_id){
+    scheduleResult=await supabase.from('kc_scheduled_messages').select('id,scheduled_at,delivery_status,sent_message_id,last_error').eq('id',moment.scheduled_message_id).maybeSingle();
+    if(scheduleResult.error)throw scheduleResult.error;
+   }
    const signed=await Promise.all((itemResult.data||[]).map(async(item:any)=>{
     if(!item.object_path)return item;
     const {data}=await supabase.storage.from('magic-moments').createSignedUrl(item.object_path,3600);
@@ -145,7 +163,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     selectedCoverUrl=coverData?.signedUrl||null;
    }
    setSelected({...moment,cover_signed_url:selectedCoverUrl});
-   setItems(signed);setComments(commentResult.data||[]);setMembers(memberResult.data||[]);setMyMembership((memberResult.data||[]).find((m:any)=>m.user_id===userId)||null);
+   setItems(signed);setComments(commentResult.data||[]);setMembers(memberResult.data||[]);setMyMembership((memberResult.data||[]).find((m:any)=>m.user_id===userId)||null);setScheduledMessageInfo(scheduleResult.data||null);
   }catch(e:any){Alert.alert('Could not open memory',e.message||'Please try again.');}
   finally{setBusy(false);}
  };
@@ -316,25 +334,67 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  };
 
  const scheduleFuture=async()=>{
-  if(!selected||selected.kind!=='future_message'||!futureText.trim()||!futureChat||!futureDate.trim())return;
+  const targetChat=chats.find((chat:any)=>chat.id===futureChat&&(chat.kind==='direct'||chat.kind==='group'));
+  if(!futureText.trim())return Alert.alert('Message required','Write the message you want Guftin to send later.');
+  if(!targetChat)return Alert.alert('Choose a recipient','Select a direct chat or group for this message.');
+  if(selected?.kind==='future_message'&&selected.scheduled_message_id)return Alert.alert('Already scheduled','This Future Message already has a delivery in the queue.');
   setBusy(true);
   try{
-   const scheduledAt=new Date(futureDate);
-   if(Number.isNaN(scheduledAt.getTime())||scheduledAt.getTime()<=Date.now())throw new Error('Enter a future date/time, e.g. 2027-01-01T09:00:00+05:00.');
+   const scheduledAt=parseFutureMessageSchedule(futureDate,futureTime,new Date());
    const identity=await getDeviceIdentity();
-   const {data:membersData,error:membersError}=await supabase.from('kc_conversation_members').select('user_id').eq('conversation_id',futureChat);
+   if(!identity)throw new Error('Your encrypted device identity is not ready. Please reopen Guftin and try again.');
+   const {data:membersData,error:membersError}=await supabase.from('kc_conversation_members').select('user_id').eq('conversation_id',targetChat.id);
    if(membersError)throw membersError;
-   const memberIds=(membersData||[]).map((x:any)=>x.user_id);
+   const memberIds=[...new Set((membersData||[]).map((row:any)=>row.user_id).filter(Boolean))] as string[];
+   if(!memberIds.includes(userId))throw new Error('You are no longer a member of this chat.');
+   const recipientId=memberIds.find(id=>id!==userId);
+   if(!recipientId)throw new Error('This chat does not have another member to receive the message.');
    const {data:devices,error:devicesError}=await supabase.from('kc_e2ee_devices').select('id,user_id,public_key').in('user_id',memberIds).is('revoked_at',null);
    if(devicesError)throw devicesError;
+   const activeDevices=devices||[];
+   const missingDeviceUsers=memberIds.filter(id=>!activeDevices.some((device:any)=>device.user_id===id));
+   if(missingDeviceUsers.length)throw new Error('Every member in this chat needs an active encrypted Guftin device before a future message can be scheduled.');
    const {encryptMessageForDevices}=require('../../lib/e2ee');
-   const envelope=encryptMessageForDevices(futureText.trim(),devices||[],identity);
-   const {data,error}=await supabase.rpc('kc_schedule_magic_moment_message',{p_moment_id:selected.id,p_conversation_id:futureChat,p_body_envelope:envelope,p_scheduled_at:scheduledAt.toISOString()});
-   if(error)throw error;
-   setFutureText('');setFutureDate('');setFutureChat('');
-   await openMoment(selected);
-   Alert.alert('Future message scheduled','Guftin will deliver this end-to-end encrypted message at the selected time.');
-  }catch(e:any){Alert.alert('Could not schedule message',e.message||'Please try again.');}
+   const envelope=encryptMessageForDevices(futureText.trim(),activeDevices,identity);
+   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+   let momentRecord:any=null;
+   if(selected?.kind==='future_message'&&!selected.scheduled_message_id){
+    const {data:updatedMoment,error:updateError}=await supabase.from('magic_moments').update({
+     conversation_id:targetChat.id,
+     recipient_id:recipientId,
+     description:'An end-to-end encrypted message scheduled for '+scheduledAt.toLocaleString()+'.',
+     timezone
+    }).eq('id',selected.id).eq('creator_id',userId).select().single();
+    if(updateError)throw updateError;
+    momentRecord=updatedMoment;
+   }else{
+    const {data:newMoment,error:createError}=await supabase.from('magic_moments').insert({
+     creator_id:userId,
+     kind:'future_message',
+     title:'Future Message · '+targetChat.name,
+     description:'An end-to-end encrypted message scheduled for '+scheduledAt.toLocaleString()+'.',
+     conversation_id:targetChat.id,
+     recipient_id:recipientId,
+     timezone,
+     status:'draft',
+     settings:{reveal_requires_owner:true,created_from:'guftin_mobile',delivery:'scheduled_encrypted_chat_message'}
+    }).select().single();
+    if(createError)throw createError;
+    momentRecord=newMoment;
+   }
+   const {data:scheduledMessageId,error:scheduleError}=await supabase.rpc('kc_schedule_magic_moment_message',{
+    p_moment_id:momentRecord.id,
+    p_conversation_id:targetChat.id,
+    p_body_envelope:envelope,
+    p_scheduled_at:scheduledAt.toISOString()
+   });
+   if(scheduleError)throw scheduleError;
+   const scheduledMoment={...momentRecord,conversation_id:targetChat.id,recipient_id:recipientId,scheduled_message_id:scheduledMessageId,scheduled_at:scheduledAt.toISOString(),status:'scheduled'};
+   setFutureText('');setFutureDate('');setFutureTime('');setFutureChat('');setFutureMessageOpen(false);
+   await load().catch(()=>{});
+   await openMoment(scheduledMoment);
+   Alert.alert('Future message scheduled','Your end-to-end encrypted message is queued for '+scheduledAt.toLocaleString()+'. It will appear in the selected chat when the scheduled delivery job runs.');
+  }catch(e:any){Alert.alert('Could not schedule message',e.message||'Please check the message, recipient and delivery time.');}
   finally{setBusy(false);}
  };
 
@@ -381,7 +441,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   }catch(e:any){Alert.alert('Could not accept invitation',e.message||'Please try again.');}
   finally{setBusy(false);}
  };
- const closeMoment=()=>{setSelected(null);setItems([]);setComments([]);setMembers([]);setMyMembership(null);setBirthdayIntroOpen(false);};
+ const closeMoment=()=>{setSelected(null);setItems([]);setComments([]);setMembers([]);setMyMembership(null);setScheduledMessageInfo(null);setBirthdayIntroOpen(false);};
  const statusColor=(s:string)=>s==='revealed'?'#087e55':s==='scheduled'?'#9a6b08':s==='cancelled'?'#c74768':colors.muted;
 
  if(holospaceTimelineOpen)return <HolospaceTimelineScreen userId={userId} onClose={()=>setHolospaceTimelineOpen(false)}/>;
@@ -389,9 +449,9 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  return <View style={{flex:1,backgroundColor:colors.bg}}>
   <StatusBar barStyle="dark-content" backgroundColor={colors.bg}/>
   <View style={{paddingHorizontal:16,paddingTop:9,paddingBottom:12,minHeight:66,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:colors.line,backgroundColor:colors.panel,elevation:3,shadowColor:'#17633f',shadowOpacity:0.06,shadowRadius:5,shadowOffset:{width:0,height:2}}}>
-   <TouchableOpacity accessibilityRole="button" accessibilityLabel={selected?'Back to Magic Moments':birthdayPreviewOpen?'Back to Birthday Editor':birthdayIntroOpen||capsuleIntroOpen?'Back to occasions':'Back to chats'} onPress={selected?closeMoment:birthdayPreviewOpen?()=>{setBirthdayPreviewOpen(false);setCreateOpen(true);}:birthdayIntroOpen?()=>setBirthdayIntroOpen(false):capsuleIntroOpen?()=>setCapsuleIntroOpen(false):onBack} style={{width:42,height:42,borderRadius:15,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:27,fontWeight:'700'}}>‹</Text></TouchableOpacity>
-   <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:colors.white,fontSize:21,fontWeight:'900'}}>{birthdayPreviewOpen?'Preview & Invite':birthdayIntroOpen?'Birthday Surprise':capsuleIntroOpen?'Memory Capsule':'Magic Moments'}</Text><Text numberOfLines={1} style={{color:colors.muted,fontSize:11,marginTop:2}}>{birthdayPreviewOpen?'Review the card and invite friends':birthdayIntroOpen?'Make their birthday unforgettable':capsuleIntroOpen?'Create a shared album of memories':'Make memories that last'}</Text></View>
-   {!selected&&!birthdayIntroOpen&&!birthdayPreviewOpen&&!capsuleIntroOpen?<Button onPress={()=>setCreateOpen(true)} style={{backgroundColor:colors.purple,paddingHorizontal:14,marginLeft:9}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Button>:null}
+   <TouchableOpacity accessibilityRole="button" accessibilityLabel={selected?'Back to Magic Moments':futureMessageOpen?'Back to occasions':birthdayPreviewOpen?'Back to Birthday Editor':birthdayIntroOpen||capsuleIntroOpen?'Back to occasions':'Back to chats'} onPress={selected?closeMoment:futureMessageOpen?()=>setFutureMessageOpen(false):birthdayPreviewOpen?()=>{setBirthdayPreviewOpen(false);setCreateOpen(true);}:birthdayIntroOpen?()=>setBirthdayIntroOpen(false):capsuleIntroOpen?()=>setCapsuleIntroOpen(false):onBack} style={{width:42,height:42,borderRadius:15,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:27,fontWeight:'700'}}>‹</Text></TouchableOpacity>
+   <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:colors.white,fontSize:21,fontWeight:'900'}}>{futureMessageOpen?'Future Message':birthdayPreviewOpen?'Preview & Invite':birthdayIntroOpen?'Birthday Surprise':capsuleIntroOpen?'Memory Capsule':'Magic Moments'}</Text><Text numberOfLines={1} style={{color:colors.muted,fontSize:11,marginTop:2}}>{futureMessageOpen?'Write now. Let your message arrive at the right time.':birthdayPreviewOpen?'Review the card and invite friends':birthdayIntroOpen?'Make their birthday unforgettable':capsuleIntroOpen?'Create a shared album of memories':'Make memories that last'}</Text></View>
+   {!selected&&!futureMessageOpen&&!birthdayIntroOpen&&!birthdayPreviewOpen&&!capsuleIntroOpen?<Button onPress={()=>setCreateOpen(true)} style={{backgroundColor:colors.purple,paddingHorizontal:14,marginLeft:9}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Button>:null}
   </View>
   {selected?<ScrollView contentContainerStyle={{padding:16,paddingBottom:40}}>
    <View style={{backgroundColor:colors.panel,borderRadius:20,padding:18,borderWidth:1,borderColor:colors.line}}>
@@ -402,7 +462,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     {selected.kind==='birthday'&&selected.settings?.birthday_person_name?<Text style={{fontSize:12,color:colors.gold,fontWeight:'800',marginTop:4}}>A birthday surprise for {selected.settings.birthday_person_name}</Text>:null}
     {!!selected.description&&<Text style={{color:colors.muted,lineHeight:20,marginTop:8}}>{selected.description}</Text>}
     <Text style={{color:statusColor(selected.status),fontSize:11,fontWeight:'900',marginTop:12}}>{String(selected.status||'draft').toUpperCase()}</Text>
-    {selected.reveal_at&&selected.status==='scheduled'?<View style={{marginTop:13,backgroundColor:'#f1faf4',borderWidth:1,borderColor:colors.line,borderRadius:16,padding:14}}>
+    {selected.kind!=='future_message'&&selected.reveal_at&&selected.status==='scheduled'?<View style={{marginTop:13,backgroundColor:'#f1faf4',borderWidth:1,borderColor:colors.line,borderRadius:16,padding:14}}>
      <Label>MAGIC REVEAL COUNTDOWN</Label>
      {revealCountdown?<Text style={{color:colors.gold,fontSize:22,fontWeight:'900',textAlign:'center',marginVertical:8}}>{revealCountdown.isReady?'00d : 00h : 00m : 00s':String(revealCountdown.days).padStart(2,'0')+'d : '+String(revealCountdown.hours).padStart(2,'0')+'h : '+String(revealCountdown.minutes).padStart(2,'0')+'m : '+String(revealCountdown.seconds).padStart(2,'0')+'s'}</Text>:<Text style={{color:colors.muted,fontSize:12}}>Reveal date is unavailable.</Text>}
      {revealCountdown?.isReady&&selected.creator_id===userId?<Button disabled={busy} onPress={()=>void revealMoment()} style={{backgroundColor:colors.purple,marginTop:5}}><Text style={{color:'#fff',fontWeight:'900'}}>✨ Reveal Magic Moment</Text></Button>:<Text style={{color:colors.muted,fontSize:11,textAlign:'center'}}>The moment will unlock when the countdown reaches zero.</Text>}
@@ -411,21 +471,36 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     <Text style={{color:colors.muted,fontSize:11,marginTop:6}}>{members.length} members · {items.length} memories</Text>
     {myMembership&&!myMembership.accepted_at&&myMembership.role!=='owner'?<Button disabled={busy} onPress={()=>void acceptInvitation()} style={{backgroundColor:colors.purple,marginTop:12}}><Text style={{color:'#fff',fontWeight:'900'}}>Accept invitation</Text></Button>:null}
    </View>
-   {selected.kind==='future_message'?<View style={{marginTop:15,backgroundColor:colors.panel,borderRadius:18,padding:15}}>
-    <Label>ENCRYPTED FUTURE MESSAGE</Label><Field value={futureText} onChangeText={setFutureText} placeholder="Write the message to your future self or a friend…" multiline/>
-    <Label>DELIVERY CHAT</Label>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>{chats.filter((c:any)=>c.kind!=='channel').map((c:any)=><Button key={c.id} onPress={()=>setFutureChat(c.id)} style={{marginRight:7,backgroundColor:futureChat===c.id?colors.purple:colors.panel2}}><Text style={{color:'#fff',fontSize:11}}>{c.name}</Text></Button>)}</ScrollView>
-    <Label>DELIVERY DATE & TIME</Label><Field value={futureDate} onChangeText={setFutureDate} placeholder="2027-01-01T09:00:00+05:00"/>
-    <Button disabled={busy||!futureText.trim()||!futureChat||!futureDate.trim()} onPress={()=>void scheduleFuture()} style={{backgroundColor:colors.purple}}><Text style={{color:'#fff',fontWeight:'900'}}>Schedule encrypted delivery</Text></Button>
-   </View>:null}
-   <View style={{marginTop:15,backgroundColor:colors.panel,borderRadius:18,padding:15}}>
+   {selected.kind==='future_message'?<View style={{marginTop:15,backgroundColor:colors.panel,borderRadius:18,padding:15,borderWidth:1,borderColor:colors.line}}>
+     {selected.scheduled_message_id?<>
+      <Label>FUTURE MESSAGE DELIVERY</Label>
+      <Text style={{fontSize:19,fontWeight:'900',color:colors.white,marginBottom:7}}>{scheduledMessageInfo?.delivery_status==='sent'?'✓ Message delivered':scheduledMessageInfo?.delivery_status==='failed'?'Delivery needs attention':scheduledMessageInfo?.delivery_status==='processing'?'Sending message…':'Message scheduled'}</Text>
+      <Text style={{fontSize:12,color:colors.muted,lineHeight:18}}>Chat: {chats.find((chat:any)=>chat.id===selected.conversation_id)?.name||'Selected Guftin chat'}</Text>
+      <Text style={{fontSize:12,color:colors.muted,marginTop:5}}>Delivery time: {new Date(scheduledMessageInfo?.scheduled_at||selected.scheduled_at).toLocaleString()}</Text>
+      {scheduledMessageInfo?.delivery_status==='failed'?<Text style={{fontSize:11,color:'#b34d55',marginTop:8}}>{scheduledMessageInfo.last_error||'The encrypted message could not be delivered. Create a new schedule after checking the chat devices.'}</Text>:null}
+      <Text style={{fontSize:10,color:colors.muted,lineHeight:15,marginTop:10}}>Your message stays end-to-end encrypted while it waits for delivery.</Text>
+     </>:<>
+      <Label>WRITE YOUR MESSAGE</Label><Field value={futureText} onChangeText={setFutureText} placeholder="Write the message you want to send later…" multiline/>
+      <Label>SELECT RECIPIENT / CHAT</Label>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:12}}>{chats.filter((chat:any)=>chat.kind==='direct'||chat.kind==='group').map((chat:any)=><Button key={chat.id} onPress={()=>setFutureChat(chat.id)} style={{backgroundColor:futureChat===chat.id?colors.purple:colors.panel2,borderWidth:1,borderColor:futureChat===chat.id?colors.purple:colors.line}}><Text style={{color:futureChat===chat.id?'#fff':colors.white,fontSize:11,fontWeight:'800'}}>{chat.kind==='group'?'👥 ':''}{chat.name}</Text></Button>)}</View>
+      <Label>DELIVERY DATE</Label><TextInput value={futureDate} onChangeText={setFutureDate} placeholder="YYYY-MM-DD" placeholderTextColor="#91a79a" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={10} style={{backgroundColor:'#f6fbf7',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
+      <Label>DELIVERY TIME</Label><TextInput value={futureTime} onChangeText={setFutureTime} placeholder="HH:MM (24-hour)" placeholderTextColor="#91a79a" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={5} style={{backgroundColor:'#f6fbf7',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
+      <Text style={{fontSize:10,color:colors.muted,lineHeight:15,marginBottom:12}}>The date and time use your phone's local time zone. Messages are encrypted for the active devices in the selected chat.</Text>
+      <Button disabled={busy||!futureText.trim()||!futureChat||!futureDate.trim()||!futureTime.trim()} onPress={()=>void scheduleFuture()} style={{backgroundColor:colors.purple}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Scheduling…':'Schedule Message'}</Text></Button>
+     </>}
+    </View>:null}{selected.kind!=='future_message'?<>
+<View style={{marginTop:15,backgroundColor:colors.panel,borderRadius:18,padding:15}}>
     <Label>INVITE A GUFTIN MEMBER</Label><View style={{flexDirection:'row',gap:8}}><View style={{flex:1}}><Field value={username} onChangeText={setUsername} placeholder="@username"/></View><Button disabled={busy||!username.trim()} onPress={()=>void inviteMember()} style={{backgroundColor:colors.purple}}><Text style={{color:'#fff',fontWeight:'900'}}>Invite</Text></Button></View>
    </View>
-   <View style={{marginTop:15,backgroundColor:colors.panel,borderRadius:18,padding:15}}>
+    </>:null}
+   {selected.kind!=='future_message'?<>
+<View style={{marginTop:15,backgroundColor:colors.panel,borderRadius:18,padding:15}}>
     <Label>ADD A MEMORY</Label><Field value={contribution} onChangeText={setContribution} placeholder="Write a wish, memory or note…" multiline/>
     <View style={{flexDirection:'row',gap:8}}><Button disabled={busy||!contribution.trim()} onPress={()=>void addText()} style={{flex:1,backgroundColor:colors.purple}}><Text style={{color:'#fff',fontWeight:'900'}}>Add text</Text></Button><Button disabled={mediaBusy} onPress={()=>void addMedia()} style={{flex:1}}><Text style={{color:colors.white,fontWeight:'900'}}>{mediaBusy?'Uploading…':'＋ Photo / Video'}</Text></Button></View>
    </View>
-   <Text style={{color:colors.white,fontSize:16,fontWeight:'900',marginTop:20,marginBottom:10}}>Shared memories</Text>
+   
+    </>:null}{selected.kind!=='future_message'?<>
+<Text style={{color:colors.white,fontSize:16,fontWeight:'900',marginTop:20,marginBottom:10}}>Shared memories</Text>
    {busy&&!items.length?<ActivityIndicator color={colors.gold}/>:items.map(item=><View key={item.id} style={{backgroundColor:colors.panel,borderRadius:16,padding:13,marginBottom:10,borderWidth:1,borderColor:colors.line}}>
     {item.item_type==='text'?<Text style={{color:colors.white,lineHeight:21}}>{item.body}</Text>:item.item_type==='video'&&item.signed_url?<Video source={{uri:item.signed_url}} style={{width:'100%',height:220,borderRadius:12,backgroundColor:'#eaf7ef'}} useNativeControls resizeMode={ResizeMode.CONTAIN} isLooping={false}/>:item.signed_url?<Image source={{uri:item.signed_url}} style={{width:'100%',height:220,borderRadius:12,backgroundColor:'#eaf7ef'}} resizeMode="cover"/>:<Text style={{color:colors.muted}}>{item.item_type} media</Text>}
     <Text style={{color:colors.muted,fontSize:10,marginTop:8}}>{new Date(item.created_at).toLocaleString()}</Text>
@@ -435,7 +510,37 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    {comments.map(row=><View key={row.id} style={{backgroundColor:colors.panel,borderRadius:12,padding:12,marginBottom:7}}><Text style={{color:colors.white}}>{row.body}</Text><Text style={{color:colors.muted,fontSize:10,marginTop:5}}>{new Date(row.created_at).toLocaleString()}</Text></View>)}
    <Field value={comment} onChangeText={setComment} placeholder="Write a comment…"/>
    <Button disabled={!comment.trim()} onPress={()=>void postComment()} style={{backgroundColor:colors.purple}}><Text style={{color:'#fff',fontWeight:'900'}}>Post comment</Text></Button>
-  </ScrollView>:birthdayIntroOpen&&!birthdayPreviewOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:36}}>
+  
+    </>:null}</ScrollView>:futureMessageOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:38}}>
+    <View style={{backgroundColor:'#eaf7ef',borderRadius:22,padding:19,borderWidth:1,borderColor:colors.line,alignItems:'center'}}>
+     <View style={{width:78,height:78,borderRadius:25,backgroundColor:'#d5f0df',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:40}}>💌</Text></View>
+     <Text style={{fontSize:23,fontWeight:'900',color:colors.white,marginTop:12}}>Future Message</Text>
+     <Text style={{fontSize:12,color:colors.muted,textAlign:'center',lineHeight:19,marginTop:6}}>Write a message today and choose when it should arrive in a Guftin chat.</Text>
+    </View>
+    <View style={{backgroundColor:colors.panel,borderRadius:19,padding:16,marginTop:14,borderWidth:1,borderColor:colors.line}}>
+     <Label>WRITE YOUR MESSAGE</Label>
+     <Field value={futureText} onChangeText={setFutureText} placeholder="Write a message for someone in the future…" multiline/>
+     <Label>SELECT RECIPIENT / CHAT</Label>
+     <Text style={{fontSize:10,color:colors.muted,lineHeight:15,marginTop:-3,marginBottom:10}}>Choose a direct chat or group. Everyone in the selected group will receive the message.</Text>
+     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:13}}>
+      {chats.filter((chat:any)=>chat.kind==='direct'||chat.kind==='group').map((chat:any)=><Button key={chat.id} onPress={()=>setFutureChat(chat.id)} style={{backgroundColor:futureChat===chat.id?colors.purple:colors.panel2,borderWidth:1,borderColor:futureChat===chat.id?colors.purple:colors.line}}>
+       <Text style={{color:futureChat===chat.id?'#fff':colors.white,fontSize:11,fontWeight:'800'}}>{chat.kind==='group'?'👥 ':''}{chat.name}</Text>
+      </Button>)}
+     </View>
+     {!chats.some((chat:any)=>chat.kind==='direct'||chat.kind==='group')?<Text style={{fontSize:11,color:colors.muted,marginBottom:12}}>No chats are available yet. Start a direct chat or create a group first.</Text>:null}
+     <Label>DELIVERY DATE</Label>
+     <TextInput value={futureDate} onChangeText={setFutureDate} placeholder="YYYY-MM-DD" placeholderTextColor="#91a79a" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={10} style={{backgroundColor:'#f6fbf7',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
+     <Label>DELIVERY TIME</Label>
+     <TextInput value={futureTime} onChangeText={setFutureTime} placeholder="HH:MM (24-hour)" placeholderTextColor="#91a79a" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={5} style={{backgroundColor:'#f6fbf7',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
+     <View style={{backgroundColor:colors.panel2,borderRadius:12,padding:11,marginBottom:13}}>
+      <Text style={{fontSize:10,color:colors.muted,lineHeight:15}}>Your phone's local time zone will be used. Your message is end-to-end encrypted before it is scheduled.</Text>
+     </View>
+     <Button disabled={busy||!futureText.trim()||!futureChat||!futureDate.trim()||!futureTime.trim()} onPress={()=>void scheduleFuture()} style={{backgroundColor:'#087e55',paddingVertical:16,borderRadius:15}}>
+      <Text style={{color:'#fff',fontSize:15,fontWeight:'900'}}>{busy?'Scheduling…':'Schedule Message'}</Text>
+     </Button>
+     <Text style={{fontSize:10,color:colors.muted,textAlign:'center',lineHeight:15,marginTop:10}}>The message will be delivered into the selected chat at the scheduled time.</Text>
+    </View>
+   </ScrollView>:birthdayIntroOpen&&!birthdayPreviewOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:36}}>
    <View style={{backgroundColor:'#eaf7ef',borderRadius:25,padding:20,borderWidth:1,borderColor:colors.line,overflow:'hidden'}}>
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
      <Text style={{fontSize:10,color:colors.gold,fontWeight:'900',letterSpacing:1.3}}>A LITTLE MAGIC FOR THEIR BIG DAY</Text>
@@ -546,7 +651,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     <Text style={{color:colors.gold,fontSize:14,fontWeight:'900'}}>🌌  Open HoloSpace Memory Timeline</Text>
    </Button>
    <Text style={{color:colors.white,fontSize:18,fontWeight:'900',marginBottom:4}}>Create a moment worth keeping</Text><Text style={{color:colors.muted,fontSize:12,lineHeight:18,marginBottom:15}}>Choose a memory space, invite the people involved, then add words, photos or videos.</Text>
-   {KINDS.map(k=><TouchableOpacity key={k.id} onPress={()=>{setKind(k.id);setTitle('');setDescription('');setRevealAt('');setRecipient('');if(k.id==='birthday'){setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayIntroOpen(true);setCapsuleIntroOpen(false);}else if(k.id==='capsule'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(true);setCapsuleInvitees([]);setCapsuleInviteUsername('');}else{setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setCreateOpen(true);}}} style={{backgroundColor:colors.panel,borderWidth:1,borderColor:colors.line,borderRadius:17,padding:15,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12}}>
+   {KINDS.map(k=><TouchableOpacity key={k.id} onPress={()=>{setKind(k.id);setTitle('');setDescription('');setRevealAt('');setRecipient('');if(k.id==='birthday'){setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayIntroOpen(true);setCapsuleIntroOpen(false);}else if(k.id==='capsule'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(true);setFutureMessageOpen(false);setCapsuleInvitees([]);setCapsuleInviteUsername('');}else if(k.id==='future_message'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setFutureText('');setFutureChat('');setFutureDate('');setFutureTime('');setFutureMessageOpen(true);}else{setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setFutureMessageOpen(false);setCreateOpen(true);}}} style={{backgroundColor:colors.panel,borderWidth:1,borderColor:colors.line,borderRadius:17,padding:15,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12}}>
     <View style={{width:48,height:48,borderRadius:15,backgroundColor:'#d9f2e2',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:25}}>{k.emoji}</Text></View><View style={{flex:1}}><Text style={{color:colors.white,fontSize:14,fontWeight:'900'}}>{k.title}</Text><Text style={{color:colors.muted,fontSize:11,marginTop:4,lineHeight:16}}>{k.subtitle}</Text></View><Text style={{color:colors.gold,fontSize:20}}>›</Text>
    </TouchableOpacity>)}
    <Text style={{color:colors.white,fontWeight:'900',fontSize:17,marginTop:14,marginBottom:9}}>My Memories & Shared With Me</Text>
