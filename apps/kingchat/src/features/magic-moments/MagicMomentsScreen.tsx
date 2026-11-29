@@ -221,7 +221,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
 
  const markRead=async(id:string)=>{
   try{await supabase.from('magic_moment_notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('recipient_id',userId);}catch{}
-  void load();
+  void load().catch((e:any)=>console.warn('Magic Moments read-state refresh failed:',e?.message||e));
  };
 
  const acceptInvitation=async()=>{
