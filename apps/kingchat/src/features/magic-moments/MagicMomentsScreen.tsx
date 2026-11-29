@@ -16,6 +16,12 @@ const KINDS:{id:MomentKind;title:string;subtitle:string;emoji:string}[]=[
  {id:'anniversary',title:'Friendship Anniversary',subtitle:'Celebrate a friendship with consent',emoji:'💜'}
 ];
 const REACTIONS=['❤️','🎉','✨','👏','😊','💜'];
+const BIRTHDAY_CARD_DESIGNS=[
+ {id:'confetti',title:'Confetti',emoji:'🎉',background:'#fff1cc',accent:'#a66b16',description:'Bright and cheerful'},
+ {id:'classic',title:'Classic',emoji:'🎂',background:'#e8f3ff',accent:'#326b9c',description:'A timeless birthday card'},
+ {id:'garden',title:'Garden',emoji:'🌷',background:'#e7f5e9',accent:'#28794d',description:'Soft and peaceful'},
+ {id:'elegant',title:'Elegant',emoji:'✨',background:'#eee8fb',accent:'#7454a8',description:'A graceful celebration'}
+];
 const colors={bg:'#f5fbf7',panel:'#ffffff',panel2:'#eaf7ef',gold:'#087e55',muted:'#668174',white:'#173b2c',purple:'#079b5b',line:'#d6ecdf'};
 const Button=({children,onPress,disabled,style}:any)=><TouchableOpacity disabled={disabled} activeOpacity={0.8} onPress={onPress} style={[{paddingVertical:12,paddingHorizontal:15,borderRadius:13,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',opacity:disabled?.55:1},style]}>{children}</TouchableOpacity>;
 const Label=({children}:any)=><Text style={{fontSize:11,color:colors.gold,fontWeight:'900',letterSpacing:1,marginBottom:7}}>{children}</Text>;
@@ -33,6 +39,9 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  const [createOpen,setCreateOpen]=useState(false);
  const [birthdayIntroOpen,setBirthdayIntroOpen]=useState(false);
  const [birthdayName,setBirthdayName]=useState('');
+ const [birthdayDate,setBirthdayDate]=useState('');
+ const [birthdayPhotoAsset,setBirthdayPhotoAsset]=useState<any>(null);
+ const [birthdayCardDesign,setBirthdayCardDesign]=useState('confetti');
  const [kind,setKind]=useState<MomentKind>('birthday');
  const [title,setTitle]=useState('');
  const [description,setDescription]=useState('');
@@ -121,20 +130,41 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     const {data}=await supabase.storage.from('magic-moments').createSignedUrl(item.object_path,3600);
     return {...item,signed_url:data?.signedUrl||null};
    }));
+   let selectedCoverUrl:string|null=null;
+   if(moment.cover_object_path){
+    const {data:coverData}=await supabase.storage.from('magic-moments').createSignedUrl(moment.cover_object_path,3600);
+    selectedCoverUrl=coverData?.signedUrl||null;
+   }
+   setSelected({...moment,cover_signed_url:selectedCoverUrl});
    setItems(signed);setComments(commentResult.data||[]);setMembers(memberResult.data||[]);setMyMembership((memberResult.data||[]).find((m:any)=>m.user_id===userId)||null);
   }catch(e:any){Alert.alert('Could not open memory',e.message||'Please try again.');}
   finally{setBusy(false);}
  };
 
+ const chooseBirthdayPhoto=async()=>{
+  const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if(!permission.granted){Alert.alert('Permission needed','Allow photo access to choose the birthday photo.');return;}
+  const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[4,5],quality:0.88});
+  if(!result.canceled&&result.assets?.[0])setBirthdayPhotoAsset(result.assets[0]);
+ };
+
  const createMoment=async()=>{
   if(kind==='birthday'&&!birthdayName.trim())return Alert.alert('Birthday name required','Enter the name of the person this surprise is for.');
+  if(kind==='birthday'&&!birthdayPhotoAsset?.uri)return Alert.alert('Birthday photo required','Choose a photo for the birthday card.');
+  if(kind==='birthday'&&!birthdayDate.trim())return Alert.alert('Birthday date required','Enter the birthday date.');
+  if(kind==='birthday'&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthdayDate.trim()))return Alert.alert('Date format','Enter the date as YYYY-MM-DD.');
   const momentTitle=kind==='birthday'?(title.trim()||('Happy Birthday, '+birthdayName.trim()+'!')):title.trim();
   if(!momentTitle)return Alert.alert('Add a title','Enter a name for this moment.');
   setBusy(true);
   try{
-   if(kind==='birthday'&&!revealAt.trim())throw new Error('Add the birthday date and reveal time to schedule this surprise.');
-   const date=revealAt.trim()?new Date(revealAt.trim()):null;
-   if(revealAt.trim()&&(!date||Number.isNaN(date.getTime())))throw new Error('Enter reveal date/time in ISO format, e.g. 2027-01-01T09:00:00+05:00.');
+   let date:Date|null=null;
+   if(kind==='birthday'){
+    date=new Date(birthdayDate.trim()+'T09:00:00+05:00');
+    if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==birthdayDate.trim())throw new Error('Enter a real birthday date in YYYY-MM-DD format.');
+   }else{
+    date=revealAt.trim()?new Date(revealAt.trim()):null;
+    if(revealAt.trim()&&(!date||Number.isNaN(date.getTime())))throw new Error('Enter reveal date/time in ISO format, e.g. 2027-01-01T09:00:00+05:00.');
+   }
    if(date&&date.getTime()<=Date.now())throw new Error('Reveal time must be in the future.');
    let recipientId:string|null=null;
    if(recipient.trim()){
@@ -148,15 +178,28 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     recipient_id:recipientId,reveal_at:date?.toISOString()||null,
     timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',
     status:date&&['secret_surprise','birthday','capsule','anniversary'].includes(kind)?'scheduled':'draft',
-    settings:{reveal_requires_owner:true,created_from:'guftin_mobile',...(kind==='birthday'?{birthday_person_name:birthdayName.trim()}: {})}
+    settings:{reveal_requires_owner:true,created_from:'guftin_mobile',...(kind==='birthday'?{birthday_person_name:birthdayName.trim(),birthday_card_design:birthdayCardDesign}: {})}
    }).select().single();
    if(error)throw error;
+   if(kind==='birthday'&&birthdayPhotoAsset?.uri){
+    const response=await fetch(birthdayPhotoAsset.uri);
+    const blob=await response.blob();
+    if(blob.size>10*1024*1024)throw new Error('Birthday photos must be 10 MB or smaller.');
+    const mime=birthdayPhotoAsset.mimeType||'image/jpeg';
+    const extension=mime==='image/png'?'png':mime==='image/webp'?'webp':'jpg';
+    const coverPath=userId+'/'+data.id+'/birthday-cover-'+Date.now()+'.'+extension;
+    const {error:uploadError}=await supabase.storage.from('magic-moments').upload(coverPath,blob,{contentType:mime,upsert:false});
+    if(uploadError)throw uploadError;
+    const {error:coverSaveError}=await supabase.from('magic_moments').update({cover_object_path:coverPath}).eq('id',data.id).eq('creator_id',userId);
+    if(coverSaveError){await supabase.storage.from('magic-moments').remove([coverPath]);throw coverSaveError;}
+    data.cover_object_path=coverPath;
+   }
    if(recipientId){
     const {error:memberError}=await supabase.from('magic_moment_members').insert({moment_id:data.id,user_id:recipientId,role:'recipient',invited_by:userId});
     if(memberError&&memberError.code!=='23505')throw memberError;
     await writeMomentNotification({recipient_id:recipientId,moment_id:data.id,notification_type:'invite',title:'A Magic Moment invitation',body:'You have been invited to share a memory in Guftin.',safe_payload:{moment_id:data.id}});
    }
-   setCreateOpen(false);setBirthdayIntroOpen(false);setTitle('');setDescription('');setRevealAt('');setRecipient('');setBirthdayName('');
+   setCreateOpen(false);setBirthdayIntroOpen(false);setTitle('');setDescription('');setRevealAt('');setRecipient('');setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');
    await load();await openMoment(data);
   }catch(e:any){Alert.alert('Moment not created',e.message||'Please try again.');}
   finally{setBusy(false);}
@@ -308,6 +351,8 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   {selected?<ScrollView contentContainerStyle={{padding:16,paddingBottom:40}}>
    <View style={{backgroundColor:colors.panel,borderRadius:20,padding:18,borderWidth:1,borderColor:colors.line}}>
     <Text style={{fontSize:12,color:colors.gold,fontWeight:'900'}}>{KINDS.find(k=>k.id===selected.kind)?.emoji} {KINDS.find(k=>k.id===selected.kind)?.title?.toUpperCase()}</Text>
+    {selected.kind==='birthday'&&selected.cover_signed_url?<Image source={{uri:selected.cover_signed_url}} style={{width:'100%',height:220,borderRadius:15,marginTop:12}} resizeMode="cover"/>:null}
+    {selected.kind==='birthday'&&selected.settings?.birthday_card_design?<Text style={{fontSize:10,color:colors.muted,marginTop:7}}>Card design · {BIRTHDAY_CARD_DESIGNS.find(x=>x.id===selected.settings.birthday_card_design)?.title||'Classic'}</Text>:null}
     <Text style={{fontSize:24,color:colors.white,fontWeight:'900',marginTop:7}}>{selected.title}</Text>
     {selected.kind==='birthday'&&selected.settings?.birthday_person_name?<Text style={{fontSize:12,color:colors.gold,fontWeight:'800',marginTop:4}}>A birthday surprise for {selected.settings.birthday_person_name}</Text>:null}
     {!!selected.description&&<Text style={{color:colors.muted,lineHeight:20,marginTop:8}}>{selected.description}</Text>}
@@ -401,23 +446,41 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   </ScrollView>}
   <Modal visible={createOpen} transparent animationType="slide" onRequestClose={()=>setCreateOpen(false)}>
    <View style={{flex:1,backgroundColor:'#ffffff',justifyContent:'flex-end'}}><View style={{backgroundColor:colors.panel,borderTopLeftRadius:0,borderTopRightRadius:0,padding:20,height:'100%'}}>
-    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:colors.white,fontSize:20,fontWeight:'900'}}>{kind==='birthday'?'Create Birthday Surprise':'Create '+kindInfo.title}</Text><TouchableOpacity onPress={()=>setCreateOpen(false)}><Text style={{color:colors.gold,fontSize:25}}>×</Text></TouchableOpacity></View>
+    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:colors.white,fontSize:20,fontWeight:'900'}}>{kind==='birthday'?'Birthday Editor':'Create '+kindInfo.title}</Text><TouchableOpacity onPress={()=>setCreateOpen(false)}><Text style={{color:colors.gold,fontSize:25}}>×</Text></TouchableOpacity></View>
     <ScrollView keyboardShouldPersistTaps="handled" style={{marginTop:15}}>
      {kind==='birthday'?<>
-      <View style={{backgroundColor:colors.panel2,borderRadius:14,padding:12,marginBottom:15}}><Text style={{fontSize:12,color:colors.white,fontWeight:'800'}}>🎉 Your birthday surprise starts here</Text><Text style={{fontSize:11,color:colors.muted,lineHeight:16,marginTop:4}}>Add the birthday person's name, a personal message and the reveal date. You can invite friends to add wishes and photos once the surprise is created.</Text></View>
-      <Label>BIRTHDAY PERSON'S NAME</Label><Field value={birthdayName} onChangeText={setBirthdayName} placeholder="Who is this surprise for?"/>
-      <Label>SURPRISE TITLE (OPTIONAL)</Label><Field value={title} onChangeText={setTitle} placeholder={birthdayName.trim()?'Happy Birthday, '+birthdayName.trim()+'!':'A special birthday surprise'}/>
-      <Label>YOUR BIRTHDAY MESSAGE</Label><Field value={description} onChangeText={setDescription} placeholder="Write a warm birthday message…" multiline/>
-      <Label>BIRTHDAY DATE & REVEAL TIME</Label><Field value={revealAt} onChangeText={setRevealAt} placeholder="2027-01-01T09:00:00+05:00"/>
-      <Text style={{fontSize:10,color:colors.muted,lineHeight:15,marginTop:-5,marginBottom:13}}>Use the birthday reveal date and time in Pakistan time (+05:00). Example: 2027-01-01T09:00:00+05:00</Text>
-     </>:<>
+       <View style={{backgroundColor:colors.panel2,borderRadius:14,padding:12,marginBottom:15}}><Text style={{fontSize:12,color:colors.white,fontWeight:'800'}}>🎉 Build a birthday card</Text><Text style={{fontSize:11,color:colors.muted,lineHeight:16,marginTop:4}}>Add the birthday person's name and photo, choose the date, write a greeting and select a card design.</Text></View>
+       <Label>WHOSE BIRTHDAY IS IT?</Label><Field value={birthdayName} onChangeText={setBirthdayName} placeholder="Enter the birthday person's name"/>
+       <Label>BIRTHDAY PHOTO</Label>
+       <TouchableOpacity onPress={()=>void chooseBirthdayPhoto()} activeOpacity={0.85} style={{backgroundColor:colors.panel2,borderWidth:1,borderColor:colors.line,borderStyle:'dashed',borderRadius:16,minHeight:150,alignItems:'center',justifyContent:'center',padding:12,marginBottom:12}}>
+        {birthdayPhotoAsset?.uri?<Image source={{uri:birthdayPhotoAsset.uri}} style={{width:'100%',height:190,borderRadius:12}} resizeMode="cover"/>:<><Text style={{fontSize:34}}>📷</Text><Text style={{color:colors.gold,fontSize:13,fontWeight:'900',marginTop:8}}>Choose a birthday photo</Text><Text style={{color:colors.muted,fontSize:10,marginTop:3}}>Select a photo from your device</Text></>}
+       </TouchableOpacity>
+       {birthdayPhotoAsset?.uri?<TouchableOpacity onPress={()=>setBirthdayPhotoAsset(null)} style={{alignSelf:'flex-end',padding:6,marginTop:-8,marginBottom:9}}><Text style={{fontSize:10,color:'#b34d55',fontWeight:'800'}}>Remove photo</Text></TouchableOpacity>:null}
+       <Label>BIRTHDAY DATE</Label><Field value={birthdayDate} onChangeText={setBirthdayDate} placeholder="YYYY-MM-DD"/>
+       <Text style={{fontSize:10,color:colors.muted,lineHeight:15,marginTop:-5,marginBottom:13}}>The birthday countdown is set for 9:00 AM Pakistan time on this date.</Text>
+       <Label>BIRTHDAY GREETING MESSAGE</Label><Field value={description} onChangeText={setDescription} placeholder="Write your birthday wishes…" multiline/>
+       <Label>CHOOSE A CARD DESIGN</Label>
+       <View style={{flexDirection:'row',flexWrap:'wrap',gap:9,marginBottom:14}}>
+        {BIRTHDAY_CARD_DESIGNS.map(design=><TouchableOpacity key={design.id} onPress={()=>setBirthdayCardDesign(design.id)} style={{width:'48%',minHeight:106,borderRadius:14,padding:10,backgroundColor:design.background,borderWidth:birthdayCardDesign===design.id?3:1,borderColor:birthdayCardDesign===design.id?colors.gold:colors.line}}>
+         <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{fontSize:24}}>{design.emoji}</Text>{birthdayCardDesign===design.id?<Text style={{fontSize:12,fontWeight:'900',color:design.accent}}>✓</Text>:null}</View>
+         <Text style={{fontSize:12,fontWeight:'900',color:design.accent,marginTop:7}}>{design.title}</Text>
+         <Text style={{fontSize:9,color:design.accent,marginTop:2}}>{design.description}</Text>
+        </TouchableOpacity>)}
+       </View>
+       <View style={{backgroundColor:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).background,borderRadius:16,padding:15,marginBottom:14}}>
+        <Text style={{fontSize:10,color:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).accent,fontWeight:'900',textAlign:'center'}}>BIRTHDAY CARD PREVIEW</Text>
+        {birthdayPhotoAsset?.uri?<Image source={{uri:birthdayPhotoAsset.uri}} style={{width:'100%',height:115,borderRadius:10,marginTop:8}} resizeMode="cover"/>:null}
+        <Text style={{fontSize:19,fontWeight:'900',color:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).accent,textAlign:'center',marginTop:10}}>Happy Birthday {birthdayName.trim()||'To You'}!</Text>
+        <Text numberOfLines={3} style={{fontSize:11,color:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).accent,textAlign:'center',marginTop:6}}>{description.trim()||'Wishing you a beautiful day filled with happiness and wonderful memories.'}</Text>
+       </View>
+</>:<>
       <Label>MOMENT TYPE</Label><ScrollView horizontal showsHorizontalScrollIndicator={false}>{KINDS.filter(k=>k.id!=='birthday').map(k=><Button key={k.id} onPress={()=>setKind(k.id)} style={{marginRight:7,backgroundColor:kind===k.id?colors.purple:colors.panel2}}><Text style={{color:'#fff',fontSize:11}}>{k.emoji} {k.title}</Text></Button>)}</ScrollView>
       <View style={{height:14}}/><Label>TITLE</Label><Field value={title} onChangeText={setTitle} placeholder="Give this moment a title"/>
       <Label>DESCRIPTION / MESSAGE</Label><Field value={description} onChangeText={setDescription} placeholder="Add a description…" multiline/>
       {['capsule','secret_surprise','anniversary'].includes(kind)?<><Label>OPTIONAL REVEAL DATE & TIME</Label><Field value={revealAt} onChangeText={setRevealAt} placeholder="2027-01-01T09:00:00+05:00"/></>:null}
       <Label>RECIPIENT USERNAME (OPTIONAL)</Label><Field value={recipient} onChangeText={setRecipient} placeholder="@username"/>
      </>}
-     <Button disabled={busy||(!title.trim()&&!(kind==='birthday'&&birthdayName.trim()))} onPress={()=>void createMoment()} style={{backgroundColor:colors.purple,marginTop:5}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Creating…':kind==='birthday'?'Create Birthday Surprise':'Create Magic Moment'}</Text></Button>
+     <Button disabled={busy||(kind==='birthday'?(!birthdayName.trim()||!birthdayDate.trim()||!birthdayPhotoAsset?.uri):!title.trim())} onPress={()=>void createMoment()} style={{backgroundColor:colors.purple,marginTop:5}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Saving…':kind==='birthday'?'Next':'Create Magic Moment'}</Text></Button>
     </ScrollView>
    </View></View>
   </Modal>
