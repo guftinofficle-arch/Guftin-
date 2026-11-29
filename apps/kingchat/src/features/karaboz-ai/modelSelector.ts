@@ -32,6 +32,7 @@ export interface RankKarabozModelsResult {
 export function validateKarabozModelManifest(model: KarabozModelManifest): boolean {
   if (!model || typeof model !== 'object') return false;
   if (!model.id?.trim() || !model.version?.trim() || !model.fileName?.trim()) return false;
+  if (model.fileName.includes('/') || model.fileName.includes('\\\\') || model.fileName === '.' || model.fileName === '..') return false;
   if (!Number.isSafeInteger(model.fileSizeBytes) || model.fileSizeBytes <= 0) return false;
   if (!/^[a-f0-9]{64}$/i.test(model.sha256)) return false;
   if (!isHttpsUrl(model.licenceUrl) || !isHttpsUrl(model.downloadUrl)) return false;
@@ -41,7 +42,7 @@ export function validateKarabozModelManifest(model: KarabozModelManifest): boole
   if (!model.supportedPlatforms.every((p) => p === 'android' || p === 'ios')) return false;
   if (!Number.isFinite(model.minimumAvailableMemoryMB) || model.minimumAvailableMemoryMB <= 0) return false;
   if (!Number.isFinite(model.estimatedRuntimeMemoryMB) || model.estimatedRuntimeMemoryMB <= 0) return false;
-  if (!Number.isInteger(model.contextLength) || model.contextLength < 512 || model.contextLength > 32768) return false;
+  if (!Number.isInteger(model.contextLength) || model.contextLength < 512 || model.contextLength > 8192) return false;
   return true;
 }
 
