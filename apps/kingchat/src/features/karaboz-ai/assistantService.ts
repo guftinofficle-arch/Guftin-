@@ -4,7 +4,10 @@ import {
 } from './conversationStore';
 import { buildKarabozMultilingualPrompt } from './languageIntelligence';
 import { karabozMemoryStore } from './memoryStore';
-import type { KarabozLocalInferenceRuntime } from './runtime/contracts';\nimport { karabozLocalKnowledge } from './localKnowledge';\nimport { karabozTools, type KarabozToolName, type KarabozToolResult } from './aiTools';\nimport { karabozVoice } from './voiceService';
+import type { KarabozLocalInferenceRuntime } from './runtime/contracts';
+import { karabozLocalKnowledge } from './localKnowledge';
+import { karabozTools, type KarabozToolName, type KarabozToolResult } from './aiTools';
+import { karabozVoice } from './voiceService';
 
 export interface AskKarabozInput {
   conversationId?: string;
@@ -18,15 +21,9 @@ export interface AskKarabozResult {
   answer: string;
 }
 
-/**
- * Connects the local model to encrypted local history, optional user-approved
- * memory and multilingual prompt assembly. Nothing in this service performs
- * network requests or uploads conversation content.
- */
+/** Local-only orchestration for chat, opt-in memory, knowledge retrieval and tools. */
 export class KarabozAssistantService {
-  constructor(
-    private readonly runtime: KarabozLocalInferenceRuntime,
-  ) {}
+  constructor(private readonly runtime: KarabozLocalInferenceRuntime) {}
 
   async ask(input: AskKarabozInput): Promise<AskKarabozResult> {
     const message = input.message.trim();
@@ -45,11 +42,15 @@ export class KarabozAssistantService {
 
     const priorMessages = conversation.messages.slice(-8);
     await karabozConversationStore.appendMessage(conversation.id, 'user', message);
-    const memoryContext = await karabozMemoryStore.buildContext();\n    const knowledgeMatches = await karabozLocalKnowledge.search(message, 4);\n    const knowledgeContext = knowledgeMatches.length\n      ? `Relevant user-imported local knowledge (cite document names; if no match, do not invent):\\n${knowledgeMatches.map((item) => `[${item.documentName}] ${item.excerpt}`).join('\\n')}`\n      : '';
+    const memoryContext = await karabozMemoryStore.buildContext();
+    const knowledgeMatches = await karabozLocalKnowledge.search(message, 4);
+    const knowledgeContext = knowledgeMatches.length
+      ? `Relevant user-imported local knowledge (cite document names; if no match, do not invent):\n${knowledgeMatches.map((item) => `[${item.documentName}] ${item.excerpt}`).join('\n')}`
+      : '';
     const prompt = buildKarabozMultilingualPrompt({
       userMessage: message,
       recentMessages: priorMessages,
-      memoryContext: [memoryContext, knowledgeContext].filter(Boolean).join('\\n\\n'),
+      memoryContext: [memoryContext, knowledgeContext].filter(Boolean).join('\n\n'),
       maxHistoryMessages: 8,
     });
 
@@ -78,7 +79,15 @@ export class KarabozAssistantService {
     return { conversation, answer };
   }
 
-  runTool(name: KarabozToolName, input: Record<string, unknown>): Promise<KarabozToolResult> {\n    return karabozTools.execute(name, input);\n  }\n\n  speakAnswer(text: string, locale?: string): Promise<void> {\n    return karabozVoice.speak(text, locale);\n  }\n\n  stop(): Promise<void> {
+  runTool(name: KarabozToolName, input: Record<string, unknown>): Promise<KarabozToolResult> {
+    return karabozTools.execute(name, input);
+  }
+
+  speakAnswer(text: string, locale?: string): Promise<void> {
+    return karabozVoice.speak(text, locale);
+  }
+
+  stop(): Promise<void> {
     return this.runtime.stopGeneration();
   }
 }
