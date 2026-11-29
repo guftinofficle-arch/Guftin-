@@ -70,9 +70,9 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  useEffect(()=>{
   if(!userId)return;
   const channel=supabase.channel('magic-moments-'+userId)
-   .on('postgres_changes',{event:'*',schema:'public',table:'magic_moments'},()=>void load())
+   .on('postgres_changes',{event:'*',schema:'public',table:'magic_moments'},()=>{void load().catch((e:any)=>console.warn('Magic Moments realtime refresh failed:',e?.message||e));})
    .on('postgres_changes',{event:'*',schema:'public',table:'magic_moment_items'},()=>{if(selected)void openMoment(selected);})
-   .on('postgres_changes',{event:'*',schema:'public',table:'magic_moment_notifications',filter:'recipient_id=eq.'+userId},()=>void load())
+   .on('postgres_changes',{event:'*',schema:'public',table:'magic_moment_notifications',filter:'recipient_id=eq.'+userId},()=>{void load().catch((e:any)=>console.warn('Magic Moments notification refresh failed:',e?.message||e));})
    .subscribe();
   return()=>{void supabase.removeChannel(channel);};
  },[userId,load,selected]);
@@ -285,7 +285,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    </TouchableOpacity>)}
    <Text style={{color:colors.white,fontWeight:'900',fontSize:17,marginTop:14,marginBottom:9}}>My Memories & Shared With Me</Text>
    {loading?<ActivityIndicator color={colors.gold}/>:moments.length?moments.map(m=><TouchableOpacity key={m.id} onPress={()=>void openMoment(m)} style={{backgroundColor:colors.panel,borderRadius:15,padding:14,marginBottom:9,borderWidth:1,borderColor:colors.line}}><Text style={{color:colors.white,fontWeight:'900',fontSize:14}}>{KINDS.find(k=>k.id===m.kind)?.emoji} {m.title}</Text><Text style={{color:colors.muted,fontSize:11,marginTop:5}}>{KINDS.find(k=>k.id===m.kind)?.title} · {m.status} · {new Date(m.created_at).toLocaleDateString()}</Text></TouchableOpacity>):<Text style={{color:colors.muted,textAlign:'center',padding:25}}>Your Magic Moments will appear here.</Text>}
-   <Button onPress={()=>void load()} style={{marginTop:8}}><Text style={{color:colors.white}}>Refresh moments</Text></Button>
+   <Button onPress={()=>void load().catch((e:any)=>Alert.alert('Magic Moments',e?.message||'Could not refresh moments.'))} style={{marginTop:8}}><Text style={{color:colors.white}}>Refresh moments</Text></Button>
   </ScrollView>}
   <Modal visible={createOpen} transparent animationType="slide" onRequestClose={()=>setCreateOpen(false)}>
    <View style={{flex:1,backgroundColor:'#000b',justifyContent:'flex-end'}}><View style={{backgroundColor:colors.panel,borderTopLeftRadius:24,borderTopRightRadius:24,padding:20,maxHeight:'88%'}}>
