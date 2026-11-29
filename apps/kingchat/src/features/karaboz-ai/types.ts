@@ -24,7 +24,13 @@ export interface KarabozDeviceProfile {
   totalMemoryMB: number | null;
   architecture: string | null;
   thermalState: KarabozThermalState;
-  lowPowerMode: boolean;
+  lowPowerMode: boolean | null;
+  manufacturer: string | null;
+  modelName: string | null;
+  deviceYearClass: number | null;
+  isPhysicalDevice: boolean;
+  /** Android VM heap ceiling for diagnostics only; not a free-memory reading. */
+  maxAppMemoryMB: number | null;
   /** True only when the installed native runtime reports a supported accelerator. */
   acceleratedInferenceAvailable: boolean;
 }
