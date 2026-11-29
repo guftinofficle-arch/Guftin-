@@ -1,0 +1,16 @@
+{
+  "platforms": [
+    "apple",
+    "android"
+  ],
+  "apple": {
+    "modules": [
+      "KarabozDeviceModule"
+    ]
+  },
+  "android": {
+    "modules": [
+      "expo.modules.karabozdevice.KarabozDeviceModule"
+    ]
+  }
+}
