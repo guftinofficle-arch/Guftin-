@@ -1507,18 +1507,27 @@ function GuftinApp() {
         return;
       }
       const directConversationIds=rows.filter(r=>r.conversation?.kind==='direct').map(r=>r.conversation_id).filter(Boolean);
-      const [memberResult,messageResult,hiddenResult,channelResult,callResult]=await Promise.all([
+      const communityIdsResult=await supabase.from('kc_community_members').select('community_id,role').eq('user_id',session.user.id);
+      if(communityIdsResult.error)throw communityIdsResult.error;
+      const communityIds=(communityIdsResult.data||[]).map((row:any)=>row.community_id).filter(Boolean);
+      const [memberResult,messageResult,hiddenResult,channelResult,callResult,communityMetaResult,communityAnnouncementsResult,communityGroupsResult]=await Promise.all([
         supabase.from('kc_conversation_members').select('conversation_id,user_id,last_read_at,joined_at').in('conversation_id',ids),
         supabase.from('kc_messages').select('id,conversation_id,sender_id,body,message_type,created_at,edited_at,deleted_at')
           .in('conversation_id',ids).is('deleted_at',null).order('created_at',{ascending:false}).limit(500),
         supabase.from('kc_message_hidden').select('message_id').eq('user_id',session.user.id),
         supabase.from('kc_channels').select('conversation_id,owner_id,title,description,logo_path,invite_code,is_public,is_official,is_verified').in('conversation_id',ids),
-        directConversationIds.length?supabase.from('kc_call_logs').select('conversation_id').in('conversation_id',directConversationIds):Promise.resolve({data:[],error:null})
+        directConversationIds.length?supabase.from('kc_call_logs').select('conversation_id').in('conversation_id',directConversationIds):Promise.resolve({data:[],error:null}),
+        communityIds.length?supabase.from('kc_communities').select('id,title,owner_id,logo_path').in('id',communityIds):Promise.resolve({data:[],error:null}),
+        communityIds.length?supabase.from('kc_community_announcements').select('community_id,conversation_id').in('community_id',communityIds):Promise.resolve({data:[],error:null}),
+        communityIds.length?supabase.from('kc_community_groups').select('community_id,conversation_id').in('community_id',communityIds):Promise.resolve({data:[],error:null})
       ]);
       if(memberResult.error) throw memberResult.error;
       if(messageResult.error) throw messageResult.error;
       if(channelResult.error) throw channelResult.error;
       if(callResult.error) console.warn('Direct chat call activity could not be checked:',callResult.error.message);
+      if(communityMetaResult.error)throw communityMetaResult.error;
+      if(communityAnnouncementsResult.error)throw communityAnnouncementsResult.error;
+      if(communityGroupsResult.error)throw communityGroupsResult.error;
       const members=(memberResult.data||[]) as any[];
       // Only request profiles for people in this user's conversations. Fetching
       // every other profile on each inbox refresh scales poorly and leaks excess metadata.
@@ -1588,10 +1597,28 @@ function GuftinApp() {
           inviteCode:channel?.invite_code,isPublic:channel?.is_public!==false,ownerId:channel?.owner_id,description:channel?.description||'',
           hasConversationActivity:!!last&&!!last.sender_id&&last.message_type!=='system',hasCallActivity:callActivityIds.has(row.conversation_id)};
       }));
-      const mapped:Chat[]=sortInboxChats(mappedRows.filter(chat=>!!chat&&chat.kind!=='channel'&&(chat.kind!=='direct'||chat.hasConversationActivity===true||chat.hasCallActivity===true)) as Chat[]);
+      const hiddenCommunityConversationIds=new Set<string>([
+        ...(communityAnnouncementsResult.data||[]).map((row:any)=>row.conversation_id),
+        ...(communityGroupsResult.data||[]).map((row:any)=>row.conversation_id)
+      ]);
+      const mapped:Chat[]=sortInboxChats(mappedRows.filter(chat=>!!chat&&!hiddenCommunityConversationIds.has(chat.id)&&chat.kind!=='channel'&&(chat.kind!=='direct'||chat.hasConversationActivity===true||chat.hasCallActivity===true)) as Chat[]);
+      const communityMetaMap=new Map((communityMetaResult.data||[]).map((row:any)=>[row.id,row]));
+      const communityRoleMap=new Map((communityIdsResult.data||[]).map((row:any)=>[row.community_id,row.role]));
+      const communityChats:Chat[]=await Promise.all(communityIds.map(async(communityId:string)=>{
+        const community:any=communityMetaMap.get(communityId)||{};
+        const logo=community.logo_path?(await getSignedMediaUrl(community.logo_path))||undefined:undefined;
+        const announcement=(communityAnnouncementsResult.data||[]).find((row:any)=>row.community_id===communityId);
+        const latestAnnouncement=announcement?latest.get(announcement.conversation_id):null;
+        let preview=latestAnnouncement?.body||'Open announcements and community groups';
+        if(typeof preview==='string'&&preview.startsWith(E2EE_PREFIX)){try{preview=deviceIdentity?decryptMessageForDevice(preview,deviceIdentity):'Announcement';}catch{preview='Announcement';}}
+        return {id:'community:'+communityId,communityId,communityRole:communityRoleMap.get(communityId),name:'Guftin Communication',
+          avatar:initials(community.title||'G'),avatarUrl:logo,color:C.green,last:community.title||preview,
+          time:latestAnnouncement?timeLabel(latestAnnouncement.created_at):'',unread:0,online:false,kind:'community_hub',
+          lastAt:latestAnnouncement?new Date(latestAnnouncement.created_at).getTime():Date.now(),ownerId:community.owner_id};
+      }));
       setChats(prev=>{
         const pending=prev.filter(chat=>chat.kind==='direct'&&chat.hasPendingActivity===true&&!mapped.some(item=>item.id===chat.id));
-        const next=sortInboxChats([...mapped,...pending]);
+        const next=sortInboxChats([...communityChats,...mapped,...pending]);
         void AsyncStorage.setItem(inboxCacheKey,JSON.stringify(next)).catch(()=>{});
         return next;
       });
@@ -3033,6 +3060,11 @@ function GuftinApp() {
   const setBiometricLock=async(enabled:boolean)=>{if(!enabled){await AsyncStorage.removeItem('guftin-biometric-lock-enabled');setBiometricLockEnabled(false);return;}try{const hasPin=!!(await SecureStore.getItemAsync(pinStorageKey('app')));if(!hasPin){Alert.alert('Set App Lock PIN first','Create your Guftin App PIN before enabling fingerprint or face unlock.');return;}const hardware=await LocalAuthentication.hasHardwareAsync();const enrolled=await LocalAuthentication.isEnrolledAsync();if(!hardware||!enrolled){Alert.alert('Biometrics not set up','Set up fingerprint or face unlock in your phone settings first.');return;}const check=await LocalAuthentication.authenticateAsync({promptMessage:'Confirm biometric unlock for Guftin',cancelLabel:'Cancel',disableDeviceFallback:true,biometricsSecurityLevel:'strong'});if(!check.success)return;await AsyncStorage.setItem('guftin-biometric-lock-enabled','1');setBiometricAvailable(true);setBiometricLockEnabled(true);}catch(error:any){Alert.alert('Could not enable biometric lock',error?.message||'Please try again.');}};
 
   const openChat=async(chat:Chat)=>{
+    if(chat.kind==='community_hub'&&chat.communityId){
+      setTab('Chats');
+      void loadCommunityDetails({id:chat.communityId,title:chat.last,owner_id:chat.ownerId,role:(chat as any).communityRole,logo_signed_url:chat.avatarUrl});
+      return;
+    }
     const permanentlyUnlocked=await AsyncStorage.getItem('guftin-chat-lock-disabled:'+chat.id);
     const chatPin=await SecureStore.getItemAsync(pinStorageKey('chat',chat.id));
     if(chatPin&&permanentlyUnlocked!=='1'){startPinFlow('unlock-chat',chat);return;}
