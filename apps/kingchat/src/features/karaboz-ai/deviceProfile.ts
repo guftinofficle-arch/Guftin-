@@ -6,6 +6,8 @@ import type {
   KarabozThermalState,
 } from './types';
 import type { KarabozDeviceProfileProvider } from './runtime/contracts';
+import { selectKarabozModel } from './modelSelector';
+import type { KarabozCapability, KarabozModelManifest, KarabozModelSelection } from './types';
 
 const BYTES_PER_MB = 1024 * 1024;
 
@@ -149,3 +151,19 @@ export const karabozDeviceProfileMonitor: KarabozDeviceProfileMonitor = {
 };
 
 export const karabozDeviceProfileProvider = new ExpoKarabozDeviceProfileProvider();
+
+/** Profile the current handset and immediately run the local-only selector. */
+export async function selectKarabozModelForCurrentDevice(input: {
+  models: KarabozModelManifest[];
+  requiredCapability?: KarabozCapability;
+  preferredTier?: 'lite' | 'standard' | 'advanced';
+}): Promise<{ profile: KarabozDeviceProfile; selection: KarabozModelSelection }> {
+  const profile = await karabozDeviceProfileProvider.getProfile();
+  const selection = selectKarabozModel({
+    device: profile,
+    models: input.models,
+    requiredCapability: input.requiredCapability,
+    preferredTier: input.preferredTier,
+  });
+  return { profile, selection };
+}
