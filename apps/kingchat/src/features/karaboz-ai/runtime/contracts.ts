@@ -39,6 +39,9 @@ export interface KarabozLocalInferenceRuntime {
 export interface KarabozModelFileStore {
   getLocalPath(modelId: string, version: string): Promise<string | null>;
   verifyFile(model: KarabozModelManifest, localPath: string): Promise<boolean>;
-  downloadWithConsent(\n    model: KarabozModelManifest,\n    onProgress?: (receivedBytes: number, totalBytes: number) => void,\n  ): Promise<string>;
+  downloadWithConsent(
+    model: KarabozModelManifest,
+    onProgress?: (receivedBytes: number, totalBytes: number) => void,
+  ): Promise<string>;
   deleteModel(modelId: string, version: string): Promise<void>;
 }
