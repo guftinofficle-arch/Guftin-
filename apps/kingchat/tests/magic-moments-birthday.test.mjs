@@ -18,7 +18,7 @@ describe('Magic Moments Birthday Surprise flow', () => {
     assert.match(screen, /BIRTHDAY PERSON'S NAME/);
     assert.match(screen, /YOUR BIRTHDAY MESSAGE/);
     assert.match(screen, /BIRTHDAY DATE & REVEAL TIME/);
-    assert.match(screen, /birthdayName\.trim\(\)\?\('Happy Birthday,/);
+    assert.match(screen, /placeholder=\{birthdayName\.trim\(\)\?'Happy Birthday,/);
   });
 
   it('requires the birthday person's name and a valid future reveal time', () => {
