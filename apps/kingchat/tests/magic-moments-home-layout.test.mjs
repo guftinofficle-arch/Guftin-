@@ -11,7 +11,7 @@ describe('Magic Moments home layout', () => {
   it('uses a compact header and a prominent Create a Moment action', () => {
     assert.match(screen, /minHeight:54/);
     assert.match(screen, /Create a Moment/);
-    assert.match(screen, /Turn a special day into a memory/);
+    assert.match(screen, /Make something beautiful together/);
   });
 
   it('shows all six moment types as a two-column card grid', () => {

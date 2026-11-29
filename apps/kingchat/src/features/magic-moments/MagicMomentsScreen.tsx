@@ -489,6 +489,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   {selected?<ScrollView contentContainerStyle={{padding:16,paddingBottom:40}}>
    <View style={{backgroundColor:colors.panel,borderRadius:20,padding:18,borderWidth:1,borderColor:colors.line}}>
     <Text style={{fontSize:12,color:colors.gold,fontWeight:'900'}}>{KINDS.find(k=>k.id===selected.kind)?.emoji} {KINDS.find(k=>k.id===selected.kind)?.title?.toUpperCase()}</Text>
+    <View style={{alignItems:'center',marginTop:5,marginBottom:3}}><MagicMomentArtwork kind={selected.kind} size={148}/></View>
     {selected.kind==='birthday'&&selected.cover_signed_url?<Image source={{uri:selected.cover_signed_url}} style={{width:'100%',height:220,borderRadius:15,marginTop:12}} resizeMode="cover"/>:null}
     {selected.kind==='birthday'&&selected.settings?.birthday_card_design?<Text style={{fontSize:10,color:colors.muted,marginTop:7}}>Card design · {BIRTHDAY_CARD_DESIGNS.find(x=>x.id===selected.settings.birthday_card_design)?.title||'Classic'}</Text>:null}
     <Text style={{fontSize:24,color:colors.white,fontWeight:'900',marginTop:7}}>{selected.title}</Text>
@@ -546,7 +547,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   
     </>:null}</ScrollView>:futureMessageOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:38}}>
     <View style={{backgroundColor:'#17113f',borderRadius:22,padding:19,borderWidth:1,borderColor:colors.line,alignItems:'center'}}>
-     <View style={{width:78,height:78,borderRadius:25,backgroundColor:'#2c205f',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:40}}>💌</Text></View>
+     <MagicMomentArtwork kind="future_message" size={116}/>
      <Text style={{fontSize:23,fontWeight:'900',color:colors.white,marginTop:12}}>Future Message</Text>
      <Text style={{fontSize:12,color:colors.muted,textAlign:'center',lineHeight:19,marginTop:6}}>Write a message today and choose when it should arrive in a Guftin chat.</Text>
     </View>
@@ -580,7 +581,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
      <Text style={{fontSize:25}}>✨</Text>
     </View>
     <View style={{alignItems:'center',paddingTop:13,paddingBottom:10}}>
-     <Text style={{fontSize:62}}>🎂</Text>
+     <MagicMomentArtwork kind="birthday" size={148}/>
      <Text style={{fontSize:27,fontWeight:'900',color:colors.white,textAlign:'center',marginTop:8}}>Make a birthday unforgettable</Text>
      <Text style={{fontSize:13,color:colors.muted,lineHeight:20,textAlign:'center',marginTop:9}}>Create a personal surprise filled with warm wishes, favourite photos and little memories from the people who matter.</Text>
     </View>
@@ -616,7 +617,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    <Text style={{color:colors.muted,fontSize:10,textAlign:'center',marginTop:9}}>You can invite contributors and add more birthday memories after creating it.</Text>
   </ScrollView>:capsuleIntroOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:35}}>
    <View style={{backgroundColor:'#17113f',borderRadius:22,padding:19,alignItems:'center',borderWidth:1,borderColor:colors.line}}>
-    <View style={{width:92,height:92,borderRadius:28,backgroundColor:'#2c205f',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:48}}>🕰️</Text></View>
+    <MagicMomentArtwork kind="capsule" size={132}/>
     <Text style={{fontSize:23,fontWeight:'900',color:colors.white,marginTop:14}}>Memory Capsule</Text>
     <Text style={{fontSize:12,color:colors.muted,textAlign:'center',lineHeight:19,marginTop:7}}>Create a shared album where your favourite moments stay together. Invite friends to add photos, videos and written memories.</Text>
    </View>
@@ -707,7 +708,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     <View style={{backgroundColor:'#251b5d',borderWidth:1,borderColor:'#51408f',paddingHorizontal:9,paddingVertical:5,borderRadius:12}}><Text style={{color:'#ffd16a',fontSize:9,fontWeight:'900'}}>6 EXPERIENCES</Text></View>
    </View>
    <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10}}>
-    {KINDS.map((k,index)=><TouchableOpacity key={k.id} accessibilityRole="button" accessibilityLabel={k.title} onPress={()=>{setKind(k.id);setTitle('');setDescription('');setRevealAt('');setRecipient('');if(k.id==='birthday'){setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayIntroOpen(true);setCapsuleIntroOpen(false);}else if(k.id==='capsule'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(true);setFutureMessageOpen(false);setCapsuleInvitees([]);setCapsuleInviteUsername('');}else if(k.id==='future_message'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setFutureText('');setFutureChat('');setFutureDate('');setFutureTime('');setFutureMessageOpen(true);}else{setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setFutureMessageOpen(false);setCreateOpen(true);}}} activeOpacity={0.86} style={{width:'48.4%'}}>
+    {KINDS.map((k,index)=><TouchableOpacity key={k.id} accessibilityRole="button" accessibilityLabel={k.title} onPress={()=>{setKind(k.id);setTitle('');setDescription('');setRevealAt('');setRecipient('');if(k.id==='birthday'){setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayIntroOpen(true);setCapsuleIntroOpen(false);}else if(k.id==='capsule'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(true);setFutureMessageOpen(false);setCapsuleInvitees([]);setCapsuleInviteUsername('');}else if(k.id==='future_message'){setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setFutureText('');setFutureChat('');setFutureDate('');setFutureTime('');setFutureMessageOpen(true);}else{setBirthdayIntroOpen(false);setCapsuleIntroOpen(false);setFutureMessageOpen(false);setCreateOpen(true);}}} activeOpacity={0.86} style={{width:'48.3%'}}>
      <Animated.View style={{minHeight:139,backgroundColor:'#17113f',borderWidth:1,borderColor:'#49377f',borderRadius:19,padding:12,justifyContent:'space-between',elevation:4,shadowColor:'#9d6bff',shadowOpacity:.13,shadowRadius:8,shadowOffset:{width:0,height:3},transform:[{perspective:900},{translateY:ambientMotion.interpolate({inputRange:[0,.5,1],outputRange:index%2?[0,-2,0]:[-2,1,-2]})},{rotateY:ambientMotion.interpolate({inputRange:[0,1],outputRange:index%2?['-1.5deg','1.5deg']:['1.5deg','-1.5deg']})}]}}>
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
        <MagicMomentArtwork kind={k.id} size={66}/>
@@ -744,9 +745,13 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    </TouchableOpacity>
   </View>:null}
   <Modal visible={createOpen} transparent animationType="slide" onRequestClose={()=>setCreateOpen(false)}>
-   <View style={{flex:1,backgroundColor:'#1b1447',justifyContent:'flex-end'}}><View style={{backgroundColor:colors.panel,borderTopLeftRadius:0,borderTopRightRadius:0,padding:20,height:'100%'}}>
+   <View style={{flex:1,backgroundColor:'#1b1447',justifyContent:'flex-end'}}><View style={{backgroundColor:colors.panel,borderTopLeftRadius:24,borderTopRightRadius:24,borderWidth:1,borderColor:'#51408c',padding:17,height:'100%'}}>
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:colors.white,fontSize:20,fontWeight:'900'}}>{kind==='birthday'?'Birthday Editor':'Create '+kindInfo.title}</Text><TouchableOpacity onPress={()=>setCreateOpen(false)}><Text style={{color:colors.gold,fontSize:25}}>×</Text></TouchableOpacity></View>
     <ScrollView keyboardShouldPersistTaps="handled" style={{marginTop:15}}>
+     <View style={{backgroundColor:'#1a1247',borderRadius:18,borderWidth:1,borderColor:'#564092',padding:12,marginBottom:15,flexDirection:'row',alignItems:'center'}}>
+      <MagicMomentArtwork kind={kind} size={96}/>
+      <View style={{flex:1,marginLeft:9}}><Text style={{color:'#ffd16a',fontSize:10,fontWeight:'900',letterSpacing:1}}>CREATE YOUR EXPERIENCE</Text><Text style={{color:'#fff3ff',fontSize:17,fontWeight:'900',marginTop:5}}>{kindInfo.title}</Text><Text style={{color:'#bcb5e8',fontSize:10,lineHeight:15,marginTop:3}}>A little magic, made personal.</Text></View>
+     </View>
      {kind==='birthday'?<>
        <View style={{backgroundColor:colors.panel2,borderRadius:14,padding:12,marginBottom:15}}><Text style={{fontSize:12,color:colors.white,fontWeight:'800'}}>🎉 Build a birthday card</Text><Text style={{fontSize:11,color:colors.muted,lineHeight:16,marginTop:4}}>Add the birthday person's name and photo, choose the date, write a greeting and select a card design.</Text></View>
        <Label>WHOSE BIRTHDAY IS IT?</Label><Field value={birthdayName} onChangeText={setBirthdayName} placeholder="Enter the birthday person's name"/>

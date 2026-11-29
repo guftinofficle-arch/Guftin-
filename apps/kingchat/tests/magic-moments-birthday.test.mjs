@@ -7,7 +7,7 @@ const screen = readFileSync(path.join(process.cwd(), 'src', 'features', 'magic-m
 
 describe('Magic Moments Birthday Surprise flow', () => {
   it('opens the dedicated Birthday Surprise introduction page', () => {
-    assert.match(screen, /id:'birthday',title:'Birthday Surprise'/);
+    assert.match(screen, /id:'birthday',title:'Magic Birthday'/);
     assert.match(screen, /Make a birthday unforgettable/);
     assert.match(screen, /Create Birthday Surprise/);
   });
