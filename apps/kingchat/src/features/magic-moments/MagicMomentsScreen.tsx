@@ -309,6 +309,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    <View style={{backgroundColor:colors.panel,borderRadius:20,padding:18,borderWidth:1,borderColor:colors.line}}>
     <Text style={{fontSize:12,color:colors.gold,fontWeight:'900'}}>{KINDS.find(k=>k.id===selected.kind)?.emoji} {KINDS.find(k=>k.id===selected.kind)?.title?.toUpperCase()}</Text>
     <Text style={{fontSize:24,color:colors.white,fontWeight:'900',marginTop:7}}>{selected.title}</Text>
+    {selected.kind==='birthday'&&selected.settings?.birthday_person_name?<Text style={{fontSize:12,color:colors.gold,fontWeight:'800',marginTop:4}}>A birthday surprise for {selected.settings.birthday_person_name}</Text>:null}
     {!!selected.description&&<Text style={{color:colors.muted,lineHeight:20,marginTop:8}}>{selected.description}</Text>}
     <Text style={{color:statusColor(selected.status),fontSize:11,fontWeight:'900',marginTop:12}}>{String(selected.status||'draft').toUpperCase()}</Text>
     {selected.reveal_at&&selected.status==='scheduled'?<View style={{marginTop:13,backgroundColor:'#f1faf4',borderWidth:1,borderColor:colors.line,borderRadius:16,padding:14}}>
@@ -416,7 +417,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
       {['capsule','secret_surprise','anniversary'].includes(kind)?<><Label>OPTIONAL REVEAL DATE & TIME</Label><Field value={revealAt} onChangeText={setRevealAt} placeholder="2027-01-01T09:00:00+05:00"/></>:null}
       <Label>RECIPIENT USERNAME (OPTIONAL)</Label><Field value={recipient} onChangeText={setRecipient} placeholder="@username"/>
      </>}
-     <Button disabled={busy||!title.trim()} onPress={()=>void createMoment()} style={{backgroundColor:colors.purple,marginTop:5}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Creating…':kind==='birthday'?'Create Birthday Surprise':'Create Magic Moment'}</Text></Button>
+     <Button disabled={busy||(!title.trim()&&!(kind==='birthday'&&birthdayName.trim()))} onPress={()=>void createMoment()} style={{backgroundColor:colors.purple,marginTop:5}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Creating…':kind==='birthday'?'Create Birthday Surprise':'Create Magic Moment'}</Text></Button>
     </ScrollView>
    </View></View>
   </Modal>
