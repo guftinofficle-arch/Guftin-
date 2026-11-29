@@ -125,7 +125,7 @@ export function ChatExperiencePanel({
         setSavedIds(rows.filter(row => row.conversation_id === conversationId).map(row => row.message_id));
       }
       if (reminderResult.status === 'fulfilled' && !reminderResult.value.error) setReminders(reminderResult.value.data || []);
-      if (preferenceResult.status === 'fulfilled' && preferenceResult.value && typeof preferenceResult.value === 'object' && !Array.isArray(preferenceResult.value)) setPreferences((p: any) => ({ ...p, ...preferenceResult.value }));
+      if (preferenceResult.status === 'fulfilled' && preferenceResult.value && typeof preferenceResult.value === 'object' && !Array.isArray(preferenceResult.value)) setPreferences((p: any) => Object.assign({}, p, preferenceResult.value));
       if (reactionResult.status === 'fulfilled' && !reactionResult.value.error) setReactions(reactionResult.value.data || []);
       if (effectResult.status === 'fulfilled' && !effectResult.value.error) setEffects(effectResult.value.data || []);
       if (libraryResult.status === 'fulfilled') setLibraryRows(Array.isArray(libraryResult.value) ? libraryResult.value as any[] : []);
@@ -249,7 +249,7 @@ export function ChatExperiencePanel({
         content: { title: 'Guftin · Reply reminder', body: reminderNote.trim() || 'A message is waiting for your reply.', data: { conversation_id: conversationId, message_id: reminderMessage } },
         trigger: date as any
       });
-      setReminders(current => [...current, { ...row, local_notification_id: identifier }]);
+      setReminders(current => current.concat(Object.assign({}, row, { local_notification_id: identifier })));
       setReminderMessage('');
       setReminderNote('');
       setReminderAt('');
