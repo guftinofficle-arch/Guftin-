@@ -11,10 +11,11 @@ describe('Magic Moments home layout', () => {
   it('uses a compact header and a prominent Create a Moment action', () => {
     assert.match(screen, /minHeight:54/);
     assert.match(screen, /Create a Moment/);
-    assert.match(screen, /Make something beautiful together/);
+    assert.match(screen, /Worth Keeping/);
+    assert.match(screen, /Start Creating/);
   });
 
-  it('shows all six moment types as a two-column card grid', () => {
+  it('shows all six moment types as a premium three-column card grid', () => {
     for (const title of ['Magic Birthday', 'Memory Capsule', 'Future Message', 'Secret Surprise', 'Together Moments', 'Friendship Anniversary']) {
       assert.ok(screen.includes("title:'" + title + "'"), 'Missing moment type: ' + title);
     }
@@ -22,7 +23,10 @@ describe('Magic Moments home layout', () => {
     assert.match(screen, /width:'48\.3%'/);
   });
 
-  it('provides bottom navigation for Chats, Magic and Profile', () => {
+  it('provides the three home tabs and bottom navigation for Chats, Magic and Profile', () => {
+    assert.match(screen, /Magic Moments/);
+    assert.match(screen, /My Creations/);
+    assert.match(screen, /Templates/);
     assert.match(screen, />Chats</);
     assert.match(screen, />Magic</);
     assert.match(screen, />Profile</);

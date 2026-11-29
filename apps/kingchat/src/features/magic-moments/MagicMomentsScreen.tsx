@@ -705,7 +705,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     </View>
    </View>
    <View style={{flexDirection:'row',gap:7,marginBottom:14}}>
-    {([{id:'magic',label:'✦  Magic Moments'},{id:'creations',label:'▶  My Creations'},{id:'templates',label:'▦  Templates'}] as const).map(tab=><TouchableOpacity key={tab.id} onPress={()=>setHomeSection(tab.id)} activeOpacity={.85} style={{flex:1,minHeight:42,paddingHorizontal:5,paddingVertical:9,borderRadius:24,alignItems:'center',justifyContent:'center',backgroundColor:homeSection===tab.id?'#8b2cff':'#21134e',borderWidth:1,borderColor:homeSection===tab.id?'#e5baff':'#4d368c',elevation:homeSection===tab.id?5:0,shadowColor:'#d34cff',shadowOpacity:homeSection===tab.id?.35:0,shadowRadius:9}}>
+    {([{id:'magic',label:'✦  Magic Moments'},{id:'creations',label:'▶  My Creations'},{id:'templates',label:'▦  Templates'}] as const).map(tab=><TouchableOpacity key={tab.id} onPress={()=>setHomeSection(tab.id)} activeOpacity={.85} style={{flex:1,minHeight:42,paddingHorizontal:5,paddingVertical:9,borderRadius:24,alignItems:'center',justifyContent:'center',backgroundColor:homeSection===tab.id?'#8b2cff':'#21134e',borderWidth:1,borderColor:homeSection===tab.id?'#e5baff':'#4d368c',elevation:homeSection===tab.id?5:0,shadowColor:'#d34cff',shadowOpacity:homeSection===tab.id ? .35 : 0,shadowRadius:9}}>
      <Text numberOfLines={1} style={{fontSize:9,color:'#fff',fontWeight:'900'}}>{tab.label}</Text>
     </TouchableOpacity>)}
    </View>
