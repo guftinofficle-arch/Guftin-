@@ -40,6 +40,10 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  const [birthdayIntroOpen,setBirthdayIntroOpen]=useState(false);
  const [birthdayName,setBirthdayName]=useState('');
  const [birthdayDate,setBirthdayDate]=useState('');
+ const [birthdayPreviewOpen,setBirthdayPreviewOpen]=useState(false);
+ const [birthdayInviteUsername,setBirthdayInviteUsername]=useState('');
+ const [birthdayInvitees,setBirthdayInvitees]=useState<any[]>([]);
+ const [birthdayInviteBusy,setBirthdayInviteBusy]=useState(false);
  const [birthdayPhotoAsset,setBirthdayPhotoAsset]=useState<any>(null);
  const [birthdayCardDesign,setBirthdayCardDesign]=useState('confetti');
  const [kind,setKind]=useState<MomentKind>('birthday');
@@ -148,11 +152,27 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   if(!result.canceled&&result.assets?.[0])setBirthdayPhotoAsset(result.assets[0]);
  };
 
- const createMoment=async()=>{
+ const addBirthdayInvitee=async()=>{
+  const normalized=birthdayInviteUsername.trim().toLowerCase().replace(/^@/,'');
+  if(!normalized||birthdayInviteBusy)return;
+  setBirthdayInviteBusy(true);
+  try{
+   const {data:profile,error}=await supabase.from('kc_profiles').select('id,username,display_name,avatar_url').eq('username',normalized).maybeSingle();
+   if(error)throw error;
+   if(!profile)throw new Error('No Guftin account was found for that username.');
+   if(profile.id===userId)throw new Error('You are already the creator of this surprise.');
+   if(birthdayInvitees.some((item:any)=>item.id===profile.id))throw new Error('This friend has already been added.');
+   setBirthdayInvitees(current=>[...current,profile]);
+   setBirthdayInviteUsername('');
+  }catch(error:any){Alert.alert('Could not add friend',error?.message||'Please try again.');}
+  finally{setBirthdayInviteBusy(false);}
+ };
+
+ const createMoment=async(mode:'send'|'draft'='send')=>{
   if(kind==='birthday'&&!birthdayName.trim())return Alert.alert('Birthday name required','Enter the name of the person this surprise is for.');
   if(kind==='birthday'&&!birthdayPhotoAsset?.uri)return Alert.alert('Birthday photo required','Choose a photo for the birthday card.');
   if(kind==='birthday'&&!birthdayDate.trim())return Alert.alert('Birthday date required','Enter the birthday date.');
-  if(kind==='birthday'&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthdayDate.trim()))return Alert.alert('Date format','Enter the date as YYYY-MM-DD.');
+  if(kind==='birthday'&&!/^\d{4}-\d{2}-\d{2}$/.test(birthdayDate.trim()))return Alert.alert('Date format','Enter the date as YYYY-MM-DD.');
   const momentTitle=kind==='birthday'?(title.trim()||('Happy Birthday, '+birthdayName.trim()+'!')):title.trim();
   if(!momentTitle)return Alert.alert('Add a title','Enter a name for this moment.');
   setBusy(true);
@@ -177,8 +197,8 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     creator_id:userId,kind,title:momentTitle,description:description.trim(),
     recipient_id:recipientId,reveal_at:date?.toISOString()||null,
     timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',
-    status:date&&['secret_surprise','birthday','capsule','anniversary'].includes(kind)?'scheduled':'draft',
-    settings:{reveal_requires_owner:true,created_from:'guftin_mobile',...(kind==='birthday'?{birthday_person_name:birthdayName.trim(),birthday_card_design:birthdayCardDesign}: {})}
+    status:mode==='draft'?'draft':date&&['secret_surprise','birthday','capsule','anniversary'].includes(kind)?'scheduled':'draft',
+    settings:{reveal_requires_owner:true,created_from:'guftin_mobile',...(kind==='birthday'?{birthday_person_name:birthdayName.trim(),birthday_card_design:birthdayCardDesign,pending_invitee_ids:mode==='draft'?birthdayInvitees.map((item:any)=>item.id):[]}: {})}
    }).select().single();
    if(error)throw error;
    if(kind==='birthday'&&birthdayPhotoAsset?.uri){
@@ -194,13 +214,18 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     if(coverSaveError){await supabase.storage.from('magic-moments').remove([coverPath]);throw coverSaveError;}
     data.cover_object_path=coverPath;
    }
-   if(recipientId){
-    const {error:memberError}=await supabase.from('magic_moment_members').insert({moment_id:data.id,user_id:recipientId,role:'recipient',invited_by:userId});
-    if(memberError&&memberError.code!=='23505')throw memberError;
-    await writeMomentNotification({recipient_id:recipientId,moment_id:data.id,notification_type:'invite',title:'A Magic Moment invitation',body:'You have been invited to share a memory in Guftin.',safe_payload:{moment_id:data.id}});
+   const inviteTargets=kind==='birthday'?birthdayInvitees:(recipientId?[{id:recipientId}]:[]);
+   if(mode==='send'){
+    for(const invitee of inviteTargets){
+     const {error:memberError}=await supabase.from('magic_moment_members').insert({moment_id:data.id,user_id:invitee.id,role:kind==='birthday'?'contributor':'recipient',invited_by:userId});
+     if(memberError&&memberError.code!=='23505')throw memberError;
+     await writeMomentNotification({recipient_id:invitee.id,moment_id:data.id,notification_type:'invite',title:kind==='birthday'?'A Birthday Surprise invitation':'A Magic Moment invitation',body:kind==='birthday'?'You have been invited to add a birthday wish or memory.':'You have been invited to share a memory in Guftin.',safe_payload:{moment_id:data.id}});
+    }
    }
-   setCreateOpen(false);setBirthdayIntroOpen(false);setTitle('');setDescription('');setRevealAt('');setRecipient('');setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');
+   setCreateOpen(false);setBirthdayIntroOpen(false);setBirthdayPreviewOpen(false);setTitle('');setDescription('');setRevealAt('');setRecipient('');setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayInvitees([]);setBirthdayInviteUsername('');
    await load();await openMoment(data);
+   if(kind==='birthday'&&mode==='draft')Alert.alert('Draft saved','Your Birthday Surprise is saved privately. No friends have been notified.');
+   else if(kind==='birthday'&&mode==='send')Alert.alert('Surprise sent','Your Birthday Surprise is saved and invitations have been sent.');
   }catch(e:any){Alert.alert('Moment not created',e.message||'Please try again.');}
   finally{setBusy(false);}
  };
@@ -344,9 +369,9 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  return <View style={{flex:1,backgroundColor:colors.bg}}>
   <StatusBar barStyle="dark-content" backgroundColor={colors.bg}/>
   <View style={{paddingHorizontal:16,paddingTop:9,paddingBottom:12,minHeight:66,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:colors.line,backgroundColor:colors.panel,elevation:3,shadowColor:'#17633f',shadowOpacity:0.06,shadowRadius:5,shadowOffset:{width:0,height:2}}}>
-   <TouchableOpacity accessibilityRole="button" accessibilityLabel={selected?'Back to Magic Moments':birthdayIntroOpen?'Back to occasions':'Back to chats'} onPress={selected?closeMoment:birthdayIntroOpen?()=>setBirthdayIntroOpen(false):onBack} style={{width:42,height:42,borderRadius:15,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:27,fontWeight:'700'}}>‹</Text></TouchableOpacity>
-   <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:colors.white,fontSize:21,fontWeight:'900'}}>{birthdayIntroOpen?'Birthday Surprise':'Magic Moments'}</Text><Text numberOfLines={1} style={{color:colors.muted,fontSize:11,marginTop:2}}>{birthdayIntroOpen?'Make their birthday unforgettable':'Make memories that last'}</Text></View>
-   {!selected&&!birthdayIntroOpen?<Button onPress={()=>setCreateOpen(true)} style={{backgroundColor:colors.purple,paddingHorizontal:14,marginLeft:9}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Button>:null}
+   <TouchableOpacity accessibilityRole="button" accessibilityLabel={selected?'Back to Magic Moments':birthdayPreviewOpen?'Back to Birthday Editor':birthdayIntroOpen?'Back to occasions':'Back to chats'} onPress={selected?closeMoment:birthdayPreviewOpen?()=>{setBirthdayPreviewOpen(false);setCreateOpen(true);}:birthdayIntroOpen?()=>setBirthdayIntroOpen(false):onBack} style={{width:42,height:42,borderRadius:15,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:27,fontWeight:'700'}}>‹</Text></TouchableOpacity>
+   <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:colors.white,fontSize:21,fontWeight:'900'}}>{birthdayPreviewOpen?'Preview & Invite':birthdayIntroOpen?'Birthday Surprise':'Magic Moments'}</Text><Text numberOfLines={1} style={{color:colors.muted,fontSize:11,marginTop:2}}>{birthdayPreviewOpen?'Review the card and invite friends':birthdayIntroOpen?'Make their birthday unforgettable':'Make memories that last'}</Text></View>
+   {!selected&&!birthdayIntroOpen&&!birthdayPreviewOpen?<Button onPress={()=>setCreateOpen(true)} style={{backgroundColor:colors.purple,paddingHorizontal:14,marginLeft:9}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Button>:null}
   </View>
   {selected?<ScrollView contentContainerStyle={{padding:16,paddingBottom:40}}>
    <View style={{backgroundColor:colors.panel,borderRadius:20,padding:18,borderWidth:1,borderColor:colors.line}}>
@@ -431,6 +456,54 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     <Text style={{color:'#fff',fontSize:15,fontWeight:'900'}}>🎂  Create Birthday Surprise</Text>
    </Button>
    <Text style={{color:colors.muted,fontSize:10,textAlign:'center',marginTop:9}}>You can invite contributors and add more birthday memories after creating it.</Text>
+  </ScrollView>:birthdayPreviewOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:38}}>
+   <View style={{backgroundColor:colors.panel,borderRadius:20,padding:14,borderWidth:1,borderColor:colors.line,marginBottom:14}}>
+    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:10}}>
+     <Text style={{fontSize:10,color:colors.gold,fontWeight:'900',letterSpacing:1.1}}>YOUR BIRTHDAY SURPRISE CARD</Text>
+     <Text style={{fontSize:19}}>🎈</Text>
+    </View>
+    <View style={{backgroundColor:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).background,borderRadius:17,padding:14,borderWidth:1,borderColor:colors.line}}>
+     <Text style={{fontSize:11,fontWeight:'900',color:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).accent,textAlign:'center',letterSpacing:1}}>🎉 A DAY TO CELEBRATE 🎉</Text>
+     {birthdayPhotoAsset?.uri?<Image source={{uri:birthdayPhotoAsset.uri}} style={{width:'100%',height:235,borderRadius:13,marginTop:12}} resizeMode="cover"/>:<View style={{height:155,borderRadius:13,backgroundColor:'#ffffff88',alignItems:'center',justifyContent:'center',marginTop:12}}><Text style={{fontSize:45}}>🎂</Text></View>}
+     <Text style={{fontSize:25,fontWeight:'900',color:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).accent,textAlign:'center',marginTop:15}}>Happy Birthday</Text>
+     <Text style={{fontSize:21,fontWeight:'900',color:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).accent,textAlign:'center',marginTop:2}}>{birthdayName.trim()}!</Text>
+     <Text style={{fontSize:12,color:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).accent,textAlign:'center',lineHeight:19,marginTop:12}}>{description.trim()||'Wishing you a day full of happiness, laughter and wonderful memories.'}</Text>
+     <View style={{backgroundColor:'#ffffff88',borderRadius:12,padding:10,marginTop:14}}>
+      <Text style={{fontSize:10,color:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).accent,fontWeight:'900',textAlign:'center'}}>BIRTHDAY DATE</Text>
+      <Text style={{fontSize:14,color:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).accent,fontWeight:'900',textAlign:'center',marginTop:4}}>{birthdayDate?new Date(birthdayDate+'T12:00:00+05:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):'Date not selected'}</Text>
+     </View>
+     <Text style={{fontSize:9,color:(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).accent,textAlign:'center',marginTop:12}}>Made with love on Guftin</Text>
+    </View>
+    <Text style={{fontSize:10,color:colors.muted,marginTop:9,textAlign:'center'}}>Card style: {(BIRTHDAY_CARD_DESIGNS.find(x=>x.id===birthdayCardDesign)||BIRTHDAY_CARD_DESIGNS[0]).title}</Text>
+   </View>
+   <View style={{backgroundColor:colors.panel,borderRadius:18,padding:15,borderWidth:1,borderColor:colors.line}}>
+    <Text style={{fontSize:15,fontWeight:'900',color:colors.white}}>Invite friends to contribute</Text>
+    <Text style={{fontSize:11,color:colors.muted,lineHeight:17,marginTop:4}}>Add Guftin usernames. Once you send the surprise, they will receive an invitation to add birthday wishes, photos and memories.</Text>
+    <View style={{flexDirection:'row',gap:8,alignItems:'center',marginTop:14}}>
+     <View style={{flex:1}}><TextInput value={birthdayInviteUsername} onChangeText={setBirthdayInviteUsername} placeholder="@username" placeholderTextColor="#91a79a" autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={()=>void addBirthdayInvitee()} style={{backgroundColor:'#f6fbf7',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white}}/></View>
+     <Button disabled={birthdayInviteBusy||!birthdayInviteUsername.trim()} onPress={()=>void addBirthdayInvitee()} style={{backgroundColor:colors.purple,paddingHorizontal:17}}><Text style={{color:'#fff',fontWeight:'900'}}>{birthdayInviteBusy?'…':'＋ Add'}</Text></Button>
+    </View>
+    <Text style={{fontSize:10,color:colors.muted,marginTop:8}}>You can add more than one friend. You can also send the surprise without adding anyone yet.</Text>
+    {birthdayInvitees.length?<View style={{marginTop:13}}>
+     <Text style={{fontSize:11,color:colors.gold,fontWeight:'900',marginBottom:7}}>INVITED FRIENDS · {birthdayInvitees.length}</Text>
+     {birthdayInvitees.map((friend:any)=><View key={friend.id} style={{flexDirection:'row',alignItems:'center',paddingVertical:9,borderBottomWidth:1,borderColor:colors.line}}>
+      <View style={{width:35,height:35,borderRadius:12,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center'}}><Text style={{fontWeight:'900',color:colors.gold}}>{String(friend.display_name||friend.username||'G').slice(0,1).toUpperCase()}</Text></View>
+      <View style={{flex:1,marginLeft:9}}><Text style={{fontSize:12,color:colors.white,fontWeight:'900'}}>{friend.display_name||friend.username}</Text><Text style={{fontSize:10,color:colors.muted,marginTop:2}}>@{friend.username}</Text></View>
+      <TouchableOpacity onPress={()=>setBirthdayInvitees(current=>current.filter((item:any)=>item.id!==friend.id))} style={{padding:8}}><Text style={{color:'#b34d55',fontSize:11,fontWeight:'900'}}>Remove</Text></TouchableOpacity>
+     </View>)}
+    </View>:<Text style={{fontSize:11,color:colors.muted,textAlign:'center',paddingVertical:16}}>No friends added yet.</Text>}
+   </View>
+   <View style={{backgroundColor:colors.panel2,borderRadius:15,padding:13,marginTop:13}}>
+    <Text style={{fontSize:12,color:colors.white,fontWeight:'900'}}>💌 How this works</Text>
+    <Text style={{fontSize:11,color:colors.muted,lineHeight:17,marginTop:4}}>Friends you invite can accept and add their birthday greetings. Your card stays scheduled for the selected birthday date.</Text>
+   </View>
+   <Button disabled={busy} onPress={()=>void createMoment('send')} style={{backgroundColor:'#087e55',paddingVertical:16,borderRadius:15,marginTop:15}}>
+    <Text style={{color:'#fff',fontSize:15,fontWeight:'900'}}>{busy?'Sending…':'🎉  Send Surprise'}</Text>
+   </Button>
+   <Button disabled={busy} onPress={()=>void createMoment('draft')} style={{backgroundColor:colors.panel,borderWidth:1,borderColor:colors.line,paddingVertical:15,borderRadius:15,marginTop:9}}>
+    <Text style={{color:colors.gold,fontSize:14,fontWeight:'900'}}>{busy?'Saving…':'Save as Draft'}</Text>
+   </Button>
+   <Text style={{fontSize:10,color:colors.muted,textAlign:'center',marginTop:9}}>Save as Draft keeps this card private and does not notify friends.</Text>
   </ScrollView>:<ScrollView contentContainerStyle={{padding:16,paddingBottom:30}}>
    {notifications.length?<View style={{backgroundColor:'#eaf7ef',borderRadius:15,padding:13,marginBottom:14}}><Label>NEW NOTIFICATIONS</Label>{notifications.map(n=><TouchableOpacity key={n.id} onPress={()=>{void markRead(n.id);const m=moments.find(x=>x.id===n.moment_id);if(m)void openMoment(m);}} style={{paddingVertical:8,borderBottomWidth:1,borderColor:'#554d7a'}}><Text style={{color:colors.white,fontWeight:'800'}}>{n.title}</Text><Text style={{color:colors.muted,fontSize:11,marginTop:3}}>{n.body}</Text></TouchableOpacity>)}</View>:null}
    <Button onPress={()=>setHolospaceTimelineOpen(true)} style={{backgroundColor:'#eaf7ef',borderWidth:1,borderColor:colors.line,marginBottom:15,flexDirection:'row',gap:9}}>
@@ -480,7 +553,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
       {['capsule','secret_surprise','anniversary'].includes(kind)?<><Label>OPTIONAL REVEAL DATE & TIME</Label><Field value={revealAt} onChangeText={setRevealAt} placeholder="2027-01-01T09:00:00+05:00"/></>:null}
       <Label>RECIPIENT USERNAME (OPTIONAL)</Label><Field value={recipient} onChangeText={setRecipient} placeholder="@username"/>
      </>}
-     <Button disabled={busy||(kind==='birthday'?(!birthdayName.trim()||!birthdayDate.trim()||!birthdayPhotoAsset?.uri):!title.trim())} onPress={()=>void createMoment()} style={{backgroundColor:colors.purple,marginTop:5}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Saving…':kind==='birthday'?'Next':'Create Magic Moment'}</Text></Button>
+     <Button disabled={busy||(kind==='birthday'?(!birthdayName.trim()||!birthdayDate.trim()||!birthdayPhotoAsset?.uri):!title.trim())} onPress={()=>kind==='birthday'?(setCreateOpen(false),setBirthdayPreviewOpen(true)):void createMoment()} style={{backgroundColor:colors.purple,marginTop:5}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Saving…':kind==='birthday'?'Next':'Create Magic Moment'}</Text></Button>
     </ScrollView>
    </View></View>
   </Modal>
