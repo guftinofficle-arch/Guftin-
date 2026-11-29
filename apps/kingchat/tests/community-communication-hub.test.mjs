@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+
+const root = process.cwd();
+const app = readFileSync(path.join(root, 'App.tsx'), 'utf8');
+const migration = readFileSync(path.join(root, 'supabase', 'migrations', '20261129100000_community_communication_privacy_and_controls.sql'), 'utf8');
+
+describe('Guftin community communication hub', () => {
+  it('shows one Guftin Communication entry and keeps announcement/group chats inside the hub', () => {
+    assert.match(app, /kind:'community_hub'/);
+    assert.match(app, /name:'Guftin Communication'/);
+    assert.match(app, /hiddenCommunityConversationIds/);
+    assert.match(app, /openCommunityAnnouncement/);
+  });
+
+  it('allows every community member to create a community group using their own contacts', () => {
+    assert.match(app, /await loadGroupContacts\(\);/);
+    assert.match(app, /\+ Create group/);
+    assert.match(migration, /private\.kc_is_community_member\(p_community_id\)/);
+    assert.match(migration, /kc_create_community_group/);
+  });
+
+  it('restricts announcement posting to the community owner at UI and database layers', () => {
+    assert.match(app, /const canPost=selectedCommunity\.role==='owner'/);
+    assert.match(app, /Only the community owner can post announcements/);
+    assert.match(migration, /Only the community owner can publish announcements/);
+    assert.match(migration, /auth\.uid\(\) is distinct from v_owner_id/);
+  });
+
+  it('makes the community member directory owner-only and hides group rosters from other members', () => {
+    assert.match(migration, /c\.owner_id=auth\.uid\(\)/);
+    assert.match(migration, /Only the community owner can view the community member list/);
+    assert.match(app, /selectedCommunity\?\.role==='owner'/);
+    assert.match(app, /canViewRoster===false/);
+  });
+
+  it('supports owner-controlled community name and logo updates plus existing group branding controls', () => {
+    assert.match(app, /kc_update_community_branding/);
+    assert.match(app, /Change community logo/);
+    assert.match(app, /kc_update_group_details/);
+    assert.match(app, /Change group logo \/ photo/);
+    assert.match(migration, /kc_update_community_branding/);
+  });
+});
