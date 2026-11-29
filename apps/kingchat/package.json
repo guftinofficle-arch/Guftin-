@@ -14,7 +14,8 @@
     "patch:expo-fullscreen": "node scripts/patch-expo-fullscreen.js",
     "prepare:karaboz-native": "node ./node_modules/llama.rn/install/download-native-artifacts.js",
     "test:karaboz-model": "tsx src/features/karaboz-ai/modelSelector.test.ts",
-    "test:karaboz-language": "tsx src/features/karaboz-ai/languageIntelligence.test.ts"
+    "test:karaboz-language": "tsx src/features/karaboz-ai/languageIntelligence.test.ts",
+    "test:karaboz-manager": "tsx src/features/karaboz-ai/modelManager.test.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
