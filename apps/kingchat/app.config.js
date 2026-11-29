@@ -184,7 +184,6 @@ module.exports = ({ config }) => ({
       }
     ],
     [
-      [
       "expo-build-properties",
       {
         ios: { deploymentTarget: "15.1" }
@@ -199,7 +198,8 @@ module.exports = ({ config }) => ({
         enableOpenCLAndHexagon: false
       }
     ],
-    "expo-splash-screen",
+    [
+      "expo-splash-screen",
       {
         image: "./assets/guftin-icon.png",
         imageWidth: 190,
