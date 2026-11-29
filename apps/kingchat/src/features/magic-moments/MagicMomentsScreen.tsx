@@ -257,7 +257,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     const birthdayCheck=new Date(birthdayDate.trim()+'T12:00:00+05:00');
     if(Number.isNaN(birthdayCheck.getTime())||birthdayCheck.toISOString().slice(0,10)!==birthdayDate.trim())throw new Error('Enter a real birthday date in YYYY-MM-DD format.');
     if(birthdayRevealDate.trim()){
-     if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthdayRevealDate.trim())||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(birthdayRevealTime.trim()))throw new Error('Enter a valid reveal date and time.');
+     if(!/^\d{4}-\d{2}-\d{2}$/.test(birthdayRevealDate.trim())||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(birthdayRevealTime.trim()))throw new Error('Enter a valid reveal date and time.');
      date=new Date(birthdayRevealDate.trim()+'T'+birthdayRevealTime.trim()+':00+05:00');
      if(Number.isNaN(date.getTime())||date.getTime()<=Date.now())throw new Error('Reveal time must be in the future. Choose a later date and time.');
     }else date=null;
