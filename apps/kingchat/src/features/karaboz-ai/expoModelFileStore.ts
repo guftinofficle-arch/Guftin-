@@ -22,7 +22,11 @@ export interface KarabozModelFileStoreOptions {
 export class ExpoKarabozModelFileStore implements KarabozModelFileStore {
   private downloading = false;
 
-  constructor(private readonly options: KarabozModelFileStoreOptions) {}
+  constructor(private readonly options: KarabozModelFileStoreOptions) {
+    if (!FileSystem.documentDirectory) {
+      throw new Error('App-private document storage is unavailable on this platform.');
+    }
+  }
 
   async getLocalPath(modelId: string, version: string): Promise<string | null> {
     const path = this.modelPath(modelId, version);
