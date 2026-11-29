@@ -31,7 +31,7 @@ export class ExpoKarabozModelFileStore implements KarabozModelFileStore {
   }
 
   async verifyFile(model: KarabozModelManifest, localPath: string): Promise<boolean> {
-    const info = await FileSystem.getInfoAsync(localPath, { size: true });
+    const info = await FileSystem.getInfoAsync(localPath);
     if (!info.exists || info.isDirectory || info.size !== model.fileSizeBytes) return false;
     const verify = this.options.verifySha256File ?? verifyKarabozModelFileSha256;\n    return verify(localPath, model.sha256);
   }
