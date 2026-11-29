@@ -69,7 +69,7 @@ export class KarabozModelManager {
       try {
         // The adapter MUST show a clear consent prompt with download size and
         // persist resumable download state. It may reject if consent is denied.
-        localPath = await this.options.fileStore.downloadWithConsent(model);
+        localPath = await this.options.fileStore.downloadWithConsent(model, (receivedBytes, totalBytes) => {\n          this.options.onProgress?.({\n            modelId: model.id,\n            receivedBytes,\n            totalBytes,\n            fraction: totalBytes > 0 ? Math.min(1, receivedBytes / totalBytes) : 0,\n          });\n        });
         if (!localPath) throw new Error('The model download did not return a local file.');
         const verified = await this.options.fileStore.verifyFile(model, localPath);
         if (!verified) {
