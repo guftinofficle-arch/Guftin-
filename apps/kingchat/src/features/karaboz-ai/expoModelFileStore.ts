@@ -11,14 +11,13 @@ const MIN_FREE_SPACE_MARGIN = 64 * 1024 * 1024;
 export interface KarabozModelFileStoreOptions {
   /** Must show model name, licence, size and storage use, then return explicit consent. */
   requestConsent: (model: KarabozModelManifest) => Promise<boolean>;
-  /** Use a native streaming SHA-256 implementation; do not read multi-GB models into JS memory. */
-  verifySha256File: (localPath: string, expectedSha256: string) => Promise<boolean>;
+  /** Optional test override; production uses the native streaming SHA-256 implementation. */
+  verifySha256File?: (localPath: string, expectedSha256: string) => Promise<boolean>;
 }
 
 /**
- * App-private GGUF storage with resumable downloads. Integrity verification is
- * deliberately injected because hashing multi-gigabyte model files must be
- * streamed natively, not buffered in the React Native JS heap.
+ * App-private GGUF storage with resumable downloads. Integrity verification
+ * streams through the Android/iOS native module, never buffering the model in JS.
  */
 export class ExpoKarabozModelFileStore implements KarabozModelFileStore {
   private downloading = false;
