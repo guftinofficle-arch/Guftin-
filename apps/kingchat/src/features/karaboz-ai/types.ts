@@ -31,6 +31,8 @@ export interface KarabozDeviceProfile {
   isPhysicalDevice: boolean;
   /** Android VM heap ceiling for diagnostics only; not a free-memory reading. */
   maxAppMemoryMB: number | null;
+  lowMemory: boolean | null;
+  isLowRamDevice: boolean | null;
   /** True only when the installed native runtime reports a supported accelerator. */
   acceleratedInferenceAvailable: boolean;
 }
