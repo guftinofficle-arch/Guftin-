@@ -15,7 +15,8 @@
     "prepare:karaboz-native": "node ./node_modules/llama.rn/install/download-native-artifacts.js",
     "test:karaboz-model": "tsx src/features/karaboz-ai/modelSelector.test.ts",
     "test:karaboz-language": "tsx src/features/karaboz-ai/languageIntelligence.test.ts",
-    "test:karaboz-manager": "tsx src/features/karaboz-ai/modelManager.test.ts"
+    "test:karaboz-manager": "tsx src/features/karaboz-ai/modelManager.test.ts",
+    "test:karaboz-tools": "tsx src/features/karaboz-ai/aiTools.test.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -58,7 +59,8 @@
     "llama.rn": "0.12.0",
     "expo-build-properties": "~1.0.10",
     "expo-device": "~8.0.10",
-    "expo-battery": "~10.0.8"
+    "expo-battery": "~10.0.8",
+    "expo-speech": "~14.0.7"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
