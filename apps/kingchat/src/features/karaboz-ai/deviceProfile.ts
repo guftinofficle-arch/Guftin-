@@ -7,6 +7,7 @@ import type {
 } from './types';
 import type { KarabozDeviceProfileProvider } from './runtime/contracts';
 import { selectKarabozModel } from './modelSelector';
+import { getKarabozNativeRuntimeInfo } from '../../../modules/karaboz-device/src';
 import type { KarabozCapability, KarabozModelManifest, KarabozModelSelection } from './types';
 
 const BYTES_PER_MB = 1024 * 1024;
@@ -68,9 +69,10 @@ export class ExpoKarabozDeviceProfileProvider implements KarabozDeviceProfilePro
         ? Math.floor(Device.totalMemory / BYTES_PER_MB)
         : null;
 
-    const [lowPowerMode, maxAppMemoryMB] = await Promise.all([
+    const [lowPowerMode, maxAppMemoryMB, nativeInfo] = await Promise.all([
       readLowPowerMode(),
       readAndroidMaxAppMemoryMB(),
+      getKarabozNativeRuntimeInfo(),
     ]);
 
     const architectures = Device.supportedCpuArchitectures;
@@ -81,11 +83,15 @@ export class ExpoKarabozDeviceProfileProvider implements KarabozDeviceProfilePro
 
     // Expo SDK 54 has no cross-platform thermal-state API. Keep it unknown
     // rather than inventing a "normal" reading and allowing the largest model.
-    const thermalState: KarabozThermalState = 'unknown';
+    const thermalState: KarabozThermalState = nativeInfo?.thermalState ?? 'unknown';
+    const availableMemoryMB =
+      nativeInfo?.availableMemoryMB != null && Number.isFinite(nativeInfo.availableMemoryMB)
+        ? Math.max(0, nativeInfo.availableMemoryMB)
+        : null;
 
     return {
       platform: Platform.OS,
-      availableMemoryMB: null,
+      availableMemoryMB,
       totalMemoryMB,
       modelMemoryBudgetMB: estimateKarabozModelMemoryBudgetMB(
         totalMemoryMB,
@@ -102,6 +108,8 @@ export class ExpoKarabozDeviceProfileProvider implements KarabozDeviceProfilePro
       maxAppMemoryMB,
       // The current llama.rn integration has not wired a runtime capability
       // probe. Android uses CPU and iOS acceleration remains opt-in.
+      lowMemory: nativeInfo?.lowMemory ?? null,
+      isLowRamDevice: nativeInfo?.isLowRamDevice ?? null,
       acceleratedInferenceAvailable: false,
     };
   }
