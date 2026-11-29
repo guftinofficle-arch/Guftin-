@@ -184,7 +184,22 @@ module.exports = ({ config }) => ({
       }
     ],
     [
-      "expo-splash-screen",
+      [
+      "expo-build-properties",
+      {
+        ios: { deploymentTarget: "15.1" }
+      }
+    ],
+    [
+      "llama.rn",
+      {
+        enableEntitlements: true,
+        entitlementsProfile: "production",
+        forceCxx20: true,
+        enableOpenCLAndHexagon: false
+      }
+    ],
+    "expo-splash-screen",
       {
         image: "./assets/guftin-icon.png",
         imageWidth: 190,
