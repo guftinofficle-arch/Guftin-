@@ -114,6 +114,10 @@ export class KarabozModelManager {
     });
   }
 
+  deactivate(): void {
+    this.activeModelKey = null;
+  }
+
   getActiveModelKey(): string | null {
     return this.activeModelKey;
   }
