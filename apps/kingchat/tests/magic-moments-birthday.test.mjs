@@ -40,7 +40,7 @@ describe('Magic Moments Birthday Surprise flow', () => {
     assert.match(screen, /Choose Reveal Time/);
     assert.match(screen, /Open calendar/);
     assert.match(screen, /Open clock/);
-    assert.match(screen, /applyPickedDate/);
+    assert.match(screen, /saveBirthdayCalendarDate/);
     assert.match(screen, /selected\.cover_signed_url/);
   });
 
