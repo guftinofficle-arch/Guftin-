@@ -189,7 +189,9 @@ The first code scaffold is committed on the isolated Karaboz branch: shared type
 - [x] Dedicated implementation branch created.
 - [x] Implementation plan documented.
 - [x] Initial Karaboz feature folder, shared model/device types, adaptive selector logic, and local-runtime service contracts added.
+- [x] Dedicated TypeScript-check workflow added for the isolated Karaboz branch.
 - [ ] Runtime version and native build compatibility verified.
+- [ ] Karaboz branch TypeScript workflow run observed and passed (no run was returned by GitHub Actions at this check).
 - [ ] Runtime dependency added.
 - [ ] Local text inference prototype implemented.
 - [ ] Native device capability measurement wired into the selector and benchmarked (pure selector scaffold exists).
