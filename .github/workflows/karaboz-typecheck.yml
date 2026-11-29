@@ -49,3 +49,4 @@ jobs:
         run: npm run test:karaboz-performance
       - name: Model manager lifecycle tests
         run: npm run test:karaboz-manager
+# Retained as a focused branch-level safety gate alongside production validation.
