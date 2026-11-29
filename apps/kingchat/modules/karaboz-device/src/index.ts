@@ -5,6 +5,7 @@ export interface KarabozNativeRuntimeInfo {
   lowMemory: boolean | null;
   thermalState: 'nominal' | 'fair' | 'serious' | 'critical' | 'unknown';
   isLowRamDevice: boolean | null;
+  acceleratedInferenceAvailable: boolean;
   supportedAbis: string[];
 }
 
