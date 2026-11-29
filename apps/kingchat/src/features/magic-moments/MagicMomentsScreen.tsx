@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, FlatList, Image, Modal, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { Video } from 'expo-av';
 import { supabase } from '../../lib/supabase';
 import { getMagicMomentCountdown } from './magicMomentCountdown.mjs';
 import { HolospaceTimelineScreen } from '../holospace/HolospaceTimelineScreen';
@@ -257,7 +258,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    if(error)throw error;
    if(!profile)throw new Error('No Guftin account was found for that username.');
    if(profile.id===userId)throw new Error('You are already the owner of this moment.');
-   const {error:insertError}=await supabase.from('magic_moment_members').insert({moment_id:selected.id,user_id:profile.id,role:selected.kind==='birthday'||selected.kind==='together'?'contributor':'recipient',invited_by:userId});
+   const {error:insertError}=await supabase.from('magic_moment_members').insert({moment_id:selected.id,user_id:profile.id,role:selected.kind==='birthday'||selected.kind==='together'||selected.kind==='capsule'?'contributor':'recipient',invited_by:userId});
    if(insertError&&insertError.code!=='23505')throw insertError;
    await writeMomentNotification({recipient_id:profile.id,moment_id:selected.id,notification_type:'invite',title:'A Magic Moment invitation',body:'You have been invited to contribute to a Guftin memory.',safe_payload:{moment_id:selected.id}});
    setUsername('');await openMoment(selected);Alert.alert('Invitation sent','The member has been invited to this moment.');
@@ -426,7 +427,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    </View>
    <Text style={{color:colors.white,fontSize:16,fontWeight:'900',marginTop:20,marginBottom:10}}>Shared memories</Text>
    {busy&&!items.length?<ActivityIndicator color={colors.gold}/>:items.map(item=><View key={item.id} style={{backgroundColor:colors.panel,borderRadius:16,padding:13,marginBottom:10,borderWidth:1,borderColor:colors.line}}>
-    {item.item_type==='text'?<Text style={{color:colors.white,lineHeight:21}}>{item.body}</Text>:item.signed_url?<Image source={{uri:item.signed_url}} style={{width:'100%',height:220,borderRadius:12,backgroundColor:'#080d22'}} resizeMode="cover"/>:<Text style={{color:colors.muted}}>{item.item_type} media</Text>}
+    {item.item_type==='text'?<Text style={{color:colors.white,lineHeight:21}}>{item.body}</Text>:item.item_type==='video'&&item.signed_url?<Video source={{uri:item.signed_url}} style={{width:'100%',height:220,borderRadius:12,backgroundColor:'#eaf7ef'}} useNativeControls resizeMode="contain" isLooping={false}/>:item.signed_url?<Image source={{uri:item.signed_url}} style={{width:'100%',height:220,borderRadius:12,backgroundColor:'#eaf7ef'}} resizeMode="cover"/>:<Text style={{color:colors.muted}}>{item.item_type} media</Text>}
     <Text style={{color:colors.muted,fontSize:10,marginTop:8}}>{new Date(item.created_at).toLocaleString()}</Text>
     <View style={{flexDirection:'row',gap:8,marginTop:8}}>{REACTIONS.map(emoji=><TouchableOpacity key={emoji} onPress={()=>void react(item,emoji)}><Text style={{fontSize:18}}>{emoji}</Text></TouchableOpacity>)}</View>
    </View>)}
