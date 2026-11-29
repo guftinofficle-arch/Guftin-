@@ -1,0 +1,33 @@
+name: Karaboz AI TypeScript Check
+
+on:
+  push:
+    branches:
+      - feature/karaboz-ai-adaptive-ondevice
+    paths:
+      - "apps/kingchat/**"
+      - ".github/workflows/karaboz-typecheck.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/kingchat
+    steps:
+      - name: Checkout Karaboz branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript validation
+        run: npm run typecheck
