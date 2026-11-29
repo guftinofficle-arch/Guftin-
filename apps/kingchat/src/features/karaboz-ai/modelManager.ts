@@ -108,8 +108,14 @@ export class KarabozModelManager {
 
   async remove(modelId: string, version?: string): Promise<void> {
     return this.withLock(async () => {
-      const candidates = await this.options.catalog.listApprovedModels('chat');
-      const matches = candidates.filter((item) => item.id === modelId && (!version || item.version === version));
+      const capabilities: KarabozCapability[] = ['chat', 'vision', 'speech-to-text', 'text-to-speech', 'embeddings'];
+      const catalogues = await Promise.all(capabilities.map((capability) => this.options.catalog.listApprovedModels(capability)));
+      const candidates = catalogues.flat();
+      const matches = candidates.filter((item, index) =>
+        item.id === modelId &&
+        (!version || item.version === version) &&
+        candidates.findIndex((candidate) => candidate.id === item.id && candidate.version === item.version) === index,
+      );
       if (!matches.length) throw new Error('Only models in the approved catalogue can be removed.');
       for (const model of matches) {
         const key = `${model.id}@${model.version}`;
