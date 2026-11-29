@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 
 const screen = readFileSync(path.join(process.cwd(), 'src', 'features', 'magic-moments', 'MagicMomentsScreen.tsx'), 'utf8');
 
-describe('Magic Moments Birthday Surprise and Editor', () => {
+describe('Magic Moments Birthday Surprise flow', () => {
   it('opens the dedicated Birthday Surprise introduction page', () => {
     assert.match(screen, /id:'birthday',title:'Birthday Surprise'/);
     assert.match(screen, /Make a birthday unforgettable/);
@@ -34,10 +34,33 @@ describe('Magic Moments Birthday Surprise and Editor', () => {
     assert.match(screen, /selected\.cover_signed_url/);
   });
 
-  it('uses Next and validates required birthday editor fields before saving', () => {
-    assert.match(screen, /kind==='birthday'\?'Next':'Create Magic Moment'/);
+  it('validates birthday details and advances to Preview without creating the moment early', () => {
     assert.match(screen, /Birthday name required/);
     assert.match(screen, /Birthday photo required/);
     assert.match(screen, /Birthday date required/);
+    assert.match(screen, /setBirthdayPreviewOpen\(true\)/);
+    assert.match(screen, /birthdayIntroOpen&&!birthdayPreviewOpen/);
+  });
+
+  it('shows the completed birthday card and allows multiple Guftin friends to be added', () => {
+    assert.match(screen, /YOUR BIRTHDAY SURPRISE CARD/);
+    assert.match(screen, /Invite friends to contribute/);
+    assert.match(screen, /kc_profiles.*maybeSingle/s);
+    assert.match(screen, /setBirthdayInvitees\(current=>\[\.\.\.current,profile\]\)/);
+    assert.match(screen, /birthdayInvitees\.map/);
+  });
+
+  it('sends contributor invitations only when Send Surprise is selected', () => {
+    assert.match(screen, /createMoment\('send'\)/);
+    assert.match(screen, /if\(mode==='send'\)/);
+    assert.match(screen, /role:kind==='birthday'\?'contributor':'recipient'/);
+    assert.match(screen, /notification_type:'invite'/);
+  });
+
+  it('saves a private draft without sending notifications', () => {
+    assert.match(screen, /createMoment\('draft'\)/);
+    assert.match(screen, /status:mode==='draft'\?'draft'/);
+    assert.match(screen, /pending_invitee_ids:mode==='draft'/);
+    assert.match(screen, /mode==='draft'.*No friends have been notified/);
   });
 });
