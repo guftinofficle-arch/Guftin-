@@ -42,7 +42,7 @@ for each row execute function private.kc_enforce_community_announcement_sender()
 -- Any community member may create a group inside the community. Group participants
 -- must still be contacts selected by the creator; group ownership remains with creator.
 create or replace function public.kc_create_community_group(p_community_id uuid,p_title text,p_member_ids uuid[])
-returns uuid language plpgsql security invoker set search_path=public as $$
+returns uuid language plpgsql security definer set search_path='' as $
 declare
   v_id uuid;
   v_title text := left(trim(coalesce(p_title,'')),60);
@@ -73,3 +73,18 @@ begin
 end; $$;
 revoke all on function public.kc_create_community_group(uuid,text,uuid[]) from public,anon;
 grant execute on function public.kc_create_community_group(uuid,text,uuid[]) to authenticated;
+
+
+create or replace function public.kc_update_community_branding(p_community_id uuid,p_title text,p_logo_path text default null)
+returns void language plpgsql security definer set search_path='' as $$
+declare v_owner_id uuid; v_title text:=left(trim(coalesce(p_title,'')),80);
+begin
+  if auth.uid() is null then raise exception 'Sign in is required.' using errcode='28000'; end if;
+  select owner_id into v_owner_id from public.kc_communities where id=p_community_id for update;
+  if v_owner_id is distinct from auth.uid() then raise exception 'Only the community owner can change its name or logo.' using errcode='42501'; end if;
+  if length(v_title)<2 then raise exception 'Community name must contain at least 2 characters.' using errcode='22023'; end if;
+  update public.kc_communities set title=v_title,logo_path=case when p_logo_path is null then logo_path else p_logo_path end,updated_at=now()
+  where id=p_community_id;
+end; $$;
+revoke all on function public.kc_update_community_branding(uuid,text,text) from public,anon;
+grant execute on function public.kc_update_community_branding(uuid,text,text) to authenticated;
