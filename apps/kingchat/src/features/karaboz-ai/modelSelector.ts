@@ -48,7 +48,8 @@ export function selectKarabozModel({
     };
   }
 
-  const memoryBudgetMB = device.availableMemoryMB ?? device.modelMemoryBudgetMB;
+  const usingLiveMemory = device.availableMemoryMB != null;
+  const memoryBudgetMB = usingLiveMemory ? device.availableMemoryMB : device.modelMemoryBudgetMB;
   if (memoryBudgetMB == null || !Number.isFinite(memoryBudgetMB) || memoryBudgetMB <= 0) {
     return {
       model: null,
@@ -57,7 +58,7 @@ export function selectKarabozModel({
   }
 
   const conservativeTierCap: KarabozModelTier =
-    device.lowPowerMode || device.thermalState === 'serious'
+    device.lowPowerMode === true || device.lowMemory === true || device.isLowRamDevice === true || device.thermalState === 'serious'
       ? 'lite'
       : device.thermalState === 'nominal'
         ? 'advanced'
@@ -70,7 +71,7 @@ export function selectKarabozModel({
     if (TIER_RANK[model.tier] > allowedTierRank) return false;
     if (memoryBudgetMB < model.minimumAvailableMemoryMB) return false;
 
-    const requiredMemory = model.estimatedRuntimeMemoryMB + memoryReserveMB;
+    const requiredMemory = model.estimatedRuntimeMemoryMB + (usingLiveMemory ? memoryReserveMB : 0);
     if (memoryBudgetMB < requiredMemory) return false;
 
     return true;
