@@ -8,6 +8,7 @@ on:
       - release/guftin-v1.5.8-no-email-verification
       - release/guftin-v1.5.7-no-email-verification
       - feature/guftin-20-feature-upgrade
+      - feature/guftin-chat-memories-2026-11-28
     paths:
       - "apps/kingchat/**"
       - ".github/workflows/guftin-android-apk.yml"
@@ -89,6 +90,10 @@ jobs:
       - name: Patch Expo Notifications full-screen incoming calls
         working-directory: apps/kingchat
         run: npm run patch:expo-fullscreen
+
+      - name: Run focused chat and memories tests
+        working-directory: apps/kingchat
+        run: npm run test:features
 
       - name: Run TypeScript validation
         working-directory: apps/kingchat
