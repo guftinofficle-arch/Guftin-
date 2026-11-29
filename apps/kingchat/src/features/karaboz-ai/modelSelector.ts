@@ -6,11 +6,7 @@ import type {
   KarabozModelTier,
 } from './types';
 
-/**
- * Keep at least this much currently-free memory available for Guftin,
- * React Native, the operating system, and short-lived UI allocations.
- * This is a conservative starting value and must be tuned from device tests.
- */
+/** Reserve headroom for Guftin, React Native, OS and transient allocations. */
 export const KARABOZ_APP_MEMORY_RESERVE_MB = 1024;
 
 const TIER_RANK: Record<KarabozModelTier, number> = {
@@ -27,79 +23,113 @@ export interface SelectKarabozModelOptions {
   memoryReserveMB?: number;
 }
 
+export interface RankKarabozModelsResult {
+  models: KarabozModelManifest[];
+  reason: string;
+}
+
+/** Reject malformed or untrusted catalogue entries before they reach a downloader/runtime. */
+export function validateKarabozModelManifest(model: KarabozModelManifest): boolean {
+  if (!model || typeof model !== 'object') return false;
+  if (!model.id?.trim() || !model.version?.trim() || !model.fileName?.trim()) return false;
+  if (!Number.isSafeInteger(model.fileSizeBytes) || model.fileSizeBytes <= 0) return false;
+  if (!/^[a-f0-9]{64}$/i.test(model.sha256)) return false;
+  if (!isHttpsUrl(model.licenceUrl) || !isHttpsUrl(model.downloadUrl)) return false;
+  if (!['lite', 'standard', 'advanced'].includes(model.tier)) return false;
+  if (!Array.isArray(model.capabilities) || model.capabilities.length === 0) return false;
+  if (!Array.isArray(model.supportedPlatforms) || model.supportedPlatforms.length === 0) return false;
+  if (!model.supportedPlatforms.every((p) => p === 'android' || p === 'ios')) return false;
+  if (!Number.isFinite(model.minimumAvailableMemoryMB) || model.minimumAvailableMemoryMB <= 0) return false;
+  if (!Number.isFinite(model.estimatedRuntimeMemoryMB) || model.estimatedRuntimeMemoryMB <= 0) return false;
+  if (!Number.isInteger(model.contextLength) || model.contextLength < 512 || model.contextLength > 32768) return false;
+  return true;
+}
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Selects the highest-quality compatible local model that fits the current
- * memory budget. This function never returns a remote/cloud inference option.
- *
- * Device probing is deliberately kept outside this pure selector so native
- * Android/iOS implementations can be tested independently.
+ * Returns all compatible local-model candidates, best first. Keeping the
+ * ordered list lets the loader safely retry a smaller approved model.
  */
-export function selectKarabozModel({
+export function rankKarabozModels({
   device,
   models,
   requiredCapability = 'chat',
   preferredTier,
   memoryReserveMB = KARABOZ_APP_MEMORY_RESERVE_MB,
-}: SelectKarabozModelOptions): KarabozModelSelection {
+}: SelectKarabozModelOptions): RankKarabozModelsResult {
   if (device.thermalState === 'critical') {
-    return {
-      model: null,
-      reason: 'The device is too hot to safely start local AI right now. Let it cool and try again.',
-    };
+    return { models: [], reason: 'The device is too hot to safely start local AI. Let it cool and try again.' };
+  }
+
+  if (!Number.isFinite(memoryReserveMB) || memoryReserveMB < 0) {
+    return { models: [], reason: 'The memory safety reserve is invalid; Karaboz has blocked model loading.' };
   }
 
   const usingLiveMemory = device.availableMemoryMB != null;
   const memoryBudgetMB = usingLiveMemory ? device.availableMemoryMB : device.modelMemoryBudgetMB;
   if (memoryBudgetMB == null || !Number.isFinite(memoryBudgetMB) || memoryBudgetMB <= 0) {
-    return {
-      model: null,
-      reason: 'The device memory budget could not be estimated safely. Karaboz will not guess and risk closing Guftin.',
-    };
+    return { models: [], reason: 'The device memory budget is unavailable. Karaboz will not guess.' };
   }
 
-  const conservativeTierCap: KarabozModelTier =
-    device.lowPowerMode === true || device.lowMemory === true || device.isLowRamDevice === true || device.thermalState === 'serious'
-      ? 'lite'
-      : device.thermalState === 'nominal'
-        ? 'advanced'
-        : 'standard';
+  // Unknown/fair thermal state stays at Standard. Advanced is allowed only
+  // with a confirmed nominal thermal state and no power/memory warning.
+  let tierCap: KarabozModelTier =
+    device.thermalState === 'nominal' ? 'advanced' : 'standard';
 
-  const allowedTierRank = TIER_RANK[conservativeTierCap];
+  if (
+    device.lowPowerMode === true ||
+    device.lowMemory === true ||
+    device.isLowRamDevice === true ||
+    device.thermalState === 'serious'
+  ) {
+    tierCap = 'lite';
+  }
+
+  // A user-selected tier is a maximum, never permission to silently choose
+  // a larger model if their requested tier is unavailable.
+  if (preferredTier && TIER_RANK[preferredTier] < TIER_RANK[tierCap]) {
+    tierCap = preferredTier;
+  }
+
   const eligible = models.filter((model) => {
+    if (!validateKarabozModelManifest(model)) return false;
     if (!model.supportedPlatforms.includes(device.platform)) return false;
     if (!model.capabilities.includes(requiredCapability)) return false;
-    if (TIER_RANK[model.tier] > allowedTierRank) return false;
+    if (TIER_RANK[model.tier] > TIER_RANK[tierCap]) return false;
     if (memoryBudgetMB < model.minimumAvailableMemoryMB) return false;
 
-    const requiredMemory = model.estimatedRuntimeMemoryMB + (usingLiveMemory ? memoryReserveMB : 0);
-    if (memoryBudgetMB < requiredMemory) return false;
-
-    return true;
+    const requiredMemory =
+      model.estimatedRuntimeMemoryMB + (usingLiveMemory ? memoryReserveMB : 0);
+    return memoryBudgetMB >= requiredMemory;
   });
-
-  if (eligible.length === 0) {
-    return {
-      model: null,
-      reason: 'No installed or approved local model fits the current device conditions. Try again later or choose a smaller model.',
-    };
-  }
 
   eligible.sort((a, b) => {
     const tierDifference = TIER_RANK[b.tier] - TIER_RANK[a.tier];
     if (tierDifference !== 0) return tierDifference;
-
-    const memoryDifference = b.estimatedRuntimeMemoryMB - a.estimatedRuntimeMemoryMB;
+    const memoryDifference = a.estimatedRuntimeMemoryMB - b.estimatedRuntimeMemoryMB;
     if (memoryDifference !== 0) return memoryDifference;
-
     return a.fileSizeBytes - b.fileSizeBytes;
   });
 
-  const model = preferredTier
-    ? eligible.find((candidate) => candidate.tier === preferredTier) ?? eligible[0]
-    : eligible[0];
-
   return {
-    model,
-    reason: `Selected the ${model.tier} local model using the current device memory budget, power mode, and thermal profile.`,
+    models: eligible,
+    reason: eligible.length
+      ? `Found ${eligible.length} compatible local model candidate(s); ${eligible[0].tier} is the best fit.`
+      : 'No approved local model fits this device, capability, and safety profile.',
+  };
+}
+
+export function selectKarabozModel(options: SelectKarabozModelOptions): KarabozModelSelection {
+  const ranked = rankKarabozModels(options);
+  return {
+    model: ranked.models[0] ?? null,
+    reason: ranked.reason,
   };
 }
