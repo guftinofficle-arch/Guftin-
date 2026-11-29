@@ -6,7 +6,7 @@ import nacl from 'tweetnacl';
 const KEY_PREFIX = 'karaboz.local.key.';
 const hex = (bytes: Uint8Array): string =>
   Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
-const unhex = (value: string): Uint8Array => {
+const utf8Encode = (value: string): Uint8Array => {\n  const binary = unescape(encodeURIComponent(value));\n  return Uint8Array.from(binary, (character) => character.charCodeAt(0));\n};\nconst utf8Decode = (bytes: Uint8Array): string => {\n  let binary = '';\n  const chunkSize = 8192;\n  for (let i = 0; i < bytes.length; i += chunkSize) {\n    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));\n  }\n  return decodeURIComponent(escape(binary));\n};\nconst unhex = (value: string): Uint8Array => {
   if (value.length % 2 !== 0 || !/^[a-f0-9]*$/i.test(value)) {
     throw new Error('Karaboz encrypted data is malformed.');
   }
@@ -36,7 +36,7 @@ export class EncryptedKarabozJsonStore<T> {
       const key = await this.getOrCreateKey();
       const plaintext = nacl.secretbox.open(ciphertext, nonce, key);
       if (!plaintext) throw new Error('Authentication failed.');
-      const json = new TextDecoder().decode(plaintext);
+      const json = utf8Decode(plaintext);
       return JSON.parse(json) as T;
     } catch {
       throw new Error('Karaboz local data could not be decrypted. It was not overwritten.');
@@ -46,7 +46,7 @@ export class EncryptedKarabozJsonStore<T> {
   async write(value: T): Promise<void> {
     const key = await this.getOrCreateKey();
     const nonce = Crypto.getRandomBytes(nacl.secretbox.nonceLength);
-    const plaintext = new TextEncoder().encode(JSON.stringify(value));
+    const plaintext = utf8Encode(JSON.stringify(value));
     const ciphertext = nacl.secretbox(plaintext, nonce, key);
     await AsyncStorage.setItem(
       this.storageKey,
