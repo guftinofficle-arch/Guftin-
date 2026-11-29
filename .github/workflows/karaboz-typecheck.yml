@@ -39,3 +39,5 @@ jobs:
         run: npm run typecheck
       - name: Adaptive model selection tests
         run: npm run test:karaboz-model
+      - name: Multilingual prompt tests
+        run: npm run test:karaboz-language
