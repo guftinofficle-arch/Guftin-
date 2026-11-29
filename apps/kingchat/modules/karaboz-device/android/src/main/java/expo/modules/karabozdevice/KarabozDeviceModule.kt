@@ -43,7 +43,8 @@ class KarabozDeviceModule : Module() {
         "lowMemory" to memoryInfo.lowMemory,
         "thermalState" to thermalState,
         "isLowRamDevice" to activityManager.isLowRamDevice,
-        "supportedAbis" to Build.SUPPORTED_ABIS.toList()
+        "supportedAbis" to Build.SUPPORTED_ABIS.toList(),
+        "acceleratedInferenceAvailable" to false
       )
     }
   }
