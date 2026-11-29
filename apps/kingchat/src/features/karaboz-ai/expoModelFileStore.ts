@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { KarabozModelManifest } from './types';
-import type { KarabozModelFileStore } from './runtime/contracts';\nimport { verifyKarabozModelFileSha256 } from '../../../modules/karaboz-device/src';
+import type { KarabozModelFileStore } from './runtime/contracts';
+import { verifyKarabozModelFileSha256 } from '../../../modules/karaboz-device/src';
 
 const ROOT = `${FileSystem.documentDirectory ?? ''}karaboz-models/`;
 const RESUME_PREFIX = 'karaboz.model.resume.';
@@ -37,7 +38,8 @@ export class ExpoKarabozModelFileStore implements KarabozModelFileStore {
   async verifyFile(model: KarabozModelManifest, localPath: string): Promise<boolean> {
     const info = await FileSystem.getInfoAsync(localPath);
     if (!info.exists || info.isDirectory || info.size !== model.fileSizeBytes) return false;
-    const verify = this.options.verifySha256File ?? verifyKarabozModelFileSha256;\n    return verify(localPath, model.sha256);
+    const verify = this.options.verifySha256File ?? verifyKarabozModelFileSha256;
+    return verify(localPath, model.sha256);
   }
 
   async downloadWithConsent(
@@ -81,7 +83,9 @@ export class ExpoKarabozModelFileStore implements KarabozModelFileStore {
       try {
         const result = await download.downloadAsync();
         if (!result?.uri) throw new Error('The model download did not finish.');
-        const existing = await FileSystem.getInfoAsync(destination);\n        if (existing.exists) await FileSystem.deleteAsync(destination, { idempotent: true });\n        await FileSystem.moveAsync({ from: partialPath, to: destination });
+        const existing = await FileSystem.getInfoAsync(destination);
+        if (existing.exists) await FileSystem.deleteAsync(destination, { idempotent: true });
+        await FileSystem.moveAsync({ from: partialPath, to: destination });
         await AsyncStorage.removeItem(resumeKey);
         return destination;
       } catch (error) {
