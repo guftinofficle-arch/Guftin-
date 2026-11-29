@@ -45,7 +45,6 @@ export function selectKarabozModel({
     return {
       model: null,
       reason: 'The device is too hot to safely start local AI right now. Let it cool and try again.',
-      requiresDownloadConsent: false,
     };
   }
 
@@ -102,6 +101,5 @@ export function selectKarabozModel({
   return {
     model,
     reason: `Selected the ${model.tier} local model using the current device memory and thermal profile.`,
-    requiresDownloadConsent: true,
   };
 }
