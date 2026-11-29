@@ -52,7 +52,6 @@ export function selectKarabozModel({
     return {
       model: null,
       reason: 'Available device memory could not be measured. Karaboz will not guess and risk closing Guftin.',
-      requiresDownloadConsent: false,
     };
   }
 
