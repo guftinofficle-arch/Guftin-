@@ -427,7 +427,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
      <View style={{flex:1}}><Text style={{fontSize:12,fontWeight:'900',color:colors.white}}>{heading}</Text><Text style={{fontSize:11,color:colors.muted,lineHeight:16,marginTop:3}}>{detail}</Text></View>
     </View>)}
    </View>
-   <Button onPress={()=>{setKind('birthday');setBirthdayName('');setTitle('');setDescription('');setRevealAt('');setRecipient('');setCreateOpen(true);}} style={{backgroundColor:'#087e55',paddingVertical:17,borderRadius:16,marginTop:15}}>
+   <Button onPress={()=>{setKind('birthday');setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setTitle('');setDescription('');setRevealAt('');setRecipient('');setCreateOpen(true);}} style={{backgroundColor:'#087e55',paddingVertical:17,borderRadius:16,marginTop:15}}>
     <Text style={{color:'#fff',fontSize:15,fontWeight:'900'}}>🎂  Create Birthday Surprise</Text>
    </Button>
    <Text style={{color:colors.muted,fontSize:10,textAlign:'center',marginTop:9}}>You can invite contributors and add more birthday memories after creating it.</Text>
