@@ -12,24 +12,25 @@ describe('Magic Moments premium visual system', () => {
     assert.match(screen, /purple:'#8d43ff'/);
   });
 
-  it('renders a dimensional illustration for each moment type', () => {
+  it('renders distinct dimensional artwork for each moment type', () => {
     assert.match(screen, /const MagicMomentArtwork=/);
     for (const kind of ['birthday', 'capsule', 'future_message', 'secret_surprise', 'together', 'anniversary']) {
-      assert.ok(screen.includes(kind + ":{emoji:"), 'Missing dimensional art: ' + kind);
+      assert.ok(screen.includes(kind + ":{emoji:"), 'Missing dimensional artwork: ' + kind);
     }
   });
 
-  it('adds lightweight looping depth motion to the hero and cards', () => {
+  it('adds lightweight looping 3D-inspired depth motion', () => {
     assert.match(screen, /Animated\.loop\(Animated\.sequence/);
     assert.match(screen, /perspective:850/);
     assert.match(screen, /rotateY/);
     assert.match(screen, /heroFloat/);
   });
 
-  it('applies the same artwork language to create, detail, birthday and capsule screens', () => {
+  it('uses the feature artwork on create, detail, birthday and capsule screens', () => {
     assert.match(screen, /MagicMomentArtwork kind=\{kind\}/);
     assert.match(screen, /MagicMomentArtwork kind=\{selected\.kind\}/);
     assert.match(screen, /MagicMomentArtwork kind="birthday"/);
     assert.match(screen, /MagicMomentArtwork kind="capsule"/);
+    assert.match(screen, /MagicMomentArtwork kind="future_message"/);
   });
 });

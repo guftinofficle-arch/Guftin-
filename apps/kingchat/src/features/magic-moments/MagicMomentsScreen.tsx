@@ -27,7 +27,7 @@ const BIRTHDAY_CARD_DESIGNS=[
 const colors={bg:'#090722',panel:'#17113f',panel2:'#251b5d',gold:'#ffd16a',muted:'#aaa4dc',white:'#fff3ff',purple:'#8d43ff',line:'#42377f'};
 const Button=({children,onPress,disabled,style}:any)=><TouchableOpacity disabled={disabled} activeOpacity={0.8} onPress={onPress} style={[{paddingVertical:12,paddingHorizontal:15,borderRadius:13,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',opacity:disabled?.55:1},style]}>{children}</TouchableOpacity>;
 const Label=({children}:any)=><Text style={{fontSize:11,color:colors.gold,fontWeight:'900',letterSpacing:1,marginBottom:7}}>{children}</Text>;
-const Field=({value,onChangeText,placeholder,multiline=false}:any)=><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#91a79a" multiline={multiline} maxLength={multiline?8000:140} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,minHeight:multiline?92:46,textAlignVertical:multiline?'top':'center',marginBottom:12}}/>;
+const Field=({value,onChangeText,placeholder,multiline=false}:any)=><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#aaa4dc" multiline={multiline} maxLength={multiline?8000:140} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,minHeight:multiline?92:46,textAlignVertical:multiline?'top':'center',marginBottom:12}}/>;
 
 const MOMENT_ARTWORK:Record<MomentKind,{emoji:string;glow:string;accent:string;label:string}>={
  birthday:{emoji:'🎂',glow:'#ff7ad9',accent:'#ffd16a',label:'Birthday glow'},
@@ -475,12 +475,14 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   finally{setBusy(false);}
  };
  const closeMoment=()=>{setSelected(null);setItems([]);setComments([]);setMembers([]);setMyMembership(null);setScheduledMessageInfo(null);setBirthdayIntroOpen(false);};
- const statusColor=(s:string)=>s==='revealed'?'#8d43ff':s==='scheduled'?'#9a6b08':s==='cancelled'?'#c74768':colors.muted;
+ const statusColor=(s:string)=>s==='revealed'?'#8d43ff':s==='scheduled'?'#ffd16a':s==='cancelled'?'#c74768':colors.muted;
  const isHomeScreen=!selected&&!futureMessageOpen&&!birthdayIntroOpen&&!birthdayPreviewOpen&&!capsuleIntroOpen&&!createOpen;
 
  if(holospaceTimelineOpen)return <HolospaceTimelineScreen userId={userId} onClose={()=>setHolospaceTimelineOpen(false)}/>;
 
  return <View style={{flex:1,backgroundColor:colors.bg}}>
+  <View pointerEvents="none" style={{position:'absolute',right:-78,top:155,width:220,height:220,borderRadius:120,backgroundColor:'#6937c6',opacity:.12}}/>
+  <View pointerEvents="none" style={{position:'absolute',left:-88,bottom:140,width:220,height:220,borderRadius:120,backgroundColor:'#a43bb1',opacity:.08}}/>
   <StatusBar barStyle="light-content" backgroundColor={colors.bg}/>
   <View style={{paddingHorizontal:16,paddingTop:5,paddingBottom:7,minHeight:54,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:colors.line,backgroundColor:colors.panel}}>
    {isHomeScreen?<View style={{width:39,height:39,borderRadius:14,backgroundColor:'#2d205f',alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:22,fontWeight:'900'}}>✦</Text></View>:<TouchableOpacity accessibilityRole="button" accessibilityLabel={selected?'Back to Magic Moments':futureMessageOpen?'Back to occasions':birthdayPreviewOpen?'Back to Birthday Editor':birthdayIntroOpen||capsuleIntroOpen?'Back to occasions':'Back to chats'} onPress={selected?closeMoment:futureMessageOpen?()=>setFutureMessageOpen(false):birthdayPreviewOpen?()=>{setBirthdayPreviewOpen(false);setCreateOpen(true);}:birthdayIntroOpen?()=>setBirthdayIntroOpen(false):capsuleIntroOpen?()=>setCapsuleIntroOpen(false):onBack} style={{width:39,height:39,borderRadius:14,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:25,fontWeight:'700'}}>‹</Text></TouchableOpacity>}
@@ -489,7 +491,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   {selected?<ScrollView contentContainerStyle={{padding:16,paddingBottom:40}}>
    <View style={{backgroundColor:colors.panel,borderRadius:20,padding:18,borderWidth:1,borderColor:colors.line}}>
     <Text style={{fontSize:12,color:colors.gold,fontWeight:'900'}}>{KINDS.find(k=>k.id===selected.kind)?.emoji} {KINDS.find(k=>k.id===selected.kind)?.title?.toUpperCase()}</Text>
-    <View style={{alignItems:'center',marginTop:5,marginBottom:3}}><MagicMomentArtwork kind={selected.kind} size={148}/></View>
+    <Animated.View style={{alignItems:'center',marginTop:5,marginBottom:3,transform:[{perspective:850},{translateY:heroFloat},{rotateY:heroTilt}]}}><MagicMomentArtwork kind={selected.kind} size={148}/></Animated.View>
     {selected.kind==='birthday'&&selected.cover_signed_url?<Image source={{uri:selected.cover_signed_url}} style={{width:'100%',height:220,borderRadius:15,marginTop:12}} resizeMode="cover"/>:null}
     {selected.kind==='birthday'&&selected.settings?.birthday_card_design?<Text style={{fontSize:10,color:colors.muted,marginTop:7}}>Card design · {BIRTHDAY_CARD_DESIGNS.find(x=>x.id===selected.settings.birthday_card_design)?.title||'Classic'}</Text>:null}
     <Text style={{fontSize:24,color:colors.white,fontWeight:'900',marginTop:7}}>{selected.title}</Text>
@@ -517,8 +519,8 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
       <Label>WRITE YOUR MESSAGE</Label><Field value={futureText} onChangeText={setFutureText} placeholder="Write the message you want to send later…" multiline/>
       <Label>SELECT RECIPIENT / CHAT</Label>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:12}}>{chats.filter((chat:any)=>chat.kind==='direct'||chat.kind==='group').map((chat:any)=><Button key={chat.id} onPress={()=>setFutureChat(chat.id)} style={{backgroundColor:futureChat===chat.id?colors.purple:colors.panel2,borderWidth:1,borderColor:futureChat===chat.id?colors.purple:colors.line}}><Text style={{color:futureChat===chat.id?'#fff':colors.white,fontSize:11,fontWeight:'800'}}>{chat.kind==='group'?'👥 ':''}{chat.name}</Text></Button>)}</View>
-      <Label>DELIVERY DATE</Label><TextInput value={futureDate} onChangeText={setFutureDate} placeholder="YYYY-MM-DD" placeholderTextColor="#91a79a" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={10} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
-      <Label>DELIVERY TIME</Label><TextInput value={futureTime} onChangeText={setFutureTime} placeholder="HH:MM (24-hour)" placeholderTextColor="#91a79a" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={5} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
+      <Label>DELIVERY DATE</Label><TextInput value={futureDate} onChangeText={setFutureDate} placeholder="YYYY-MM-DD" placeholderTextColor="#aaa4dc" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={10} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
+      <Label>DELIVERY TIME</Label><TextInput value={futureTime} onChangeText={setFutureTime} placeholder="HH:MM (24-hour)" placeholderTextColor="#aaa4dc" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={5} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
       <Text style={{fontSize:10,color:colors.muted,lineHeight:15,marginBottom:12}}>The date and time use your phone's local time zone. Messages are encrypted for the active devices in the selected chat.</Text>
       <Button disabled={busy||!futureText.trim()||!futureChat||!futureDate.trim()||!futureTime.trim()} onPress={()=>void scheduleFuture()} style={{backgroundColor:colors.purple}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Scheduling…':'Schedule Message'}</Text></Button>
      </>}
@@ -547,7 +549,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   
     </>:null}</ScrollView>:futureMessageOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:38}}>
     <View style={{backgroundColor:'#17113f',borderRadius:22,padding:19,borderWidth:1,borderColor:colors.line,alignItems:'center'}}>
-     <MagicMomentArtwork kind="future_message" size={116}/>
+     <Animated.View style={{transform:[{perspective:850},{translateY:heroFloat},{rotateY:heroTilt}]}}><MagicMomentArtwork kind="future_message" size={116}/></Animated.View>
      <Text style={{fontSize:23,fontWeight:'900',color:colors.white,marginTop:12}}>Future Message</Text>
      <Text style={{fontSize:12,color:colors.muted,textAlign:'center',lineHeight:19,marginTop:6}}>Write a message today and choose when it should arrive in a Guftin chat.</Text>
     </View>
@@ -563,9 +565,9 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
      </View>
      {!chats.some((chat:any)=>chat.kind==='direct'||chat.kind==='group')?<Text style={{fontSize:11,color:colors.muted,marginBottom:12}}>No chats are available yet. Start a direct chat or create a group first.</Text>:null}
      <Label>DELIVERY DATE</Label>
-     <TextInput value={futureDate} onChangeText={setFutureDate} placeholder="YYYY-MM-DD" placeholderTextColor="#91a79a" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={10} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
+     <TextInput value={futureDate} onChangeText={setFutureDate} placeholder="YYYY-MM-DD" placeholderTextColor="#aaa4dc" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={10} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
      <Label>DELIVERY TIME</Label>
-     <TextInput value={futureTime} onChangeText={setFutureTime} placeholder="HH:MM (24-hour)" placeholderTextColor="#91a79a" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={5} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
+     <TextInput value={futureTime} onChangeText={setFutureTime} placeholder="HH:MM (24-hour)" placeholderTextColor="#aaa4dc" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={5} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
      <View style={{backgroundColor:colors.panel2,borderRadius:12,padding:11,marginBottom:13}}>
       <Text style={{fontSize:10,color:colors.muted,lineHeight:15}}>Your phone's local time zone will be used. Your message is end-to-end encrypted before it is scheduled.</Text>
      </View>
@@ -581,7 +583,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
      <Text style={{fontSize:25}}>✨</Text>
     </View>
     <View style={{alignItems:'center',paddingTop:13,paddingBottom:10}}>
-     <MagicMomentArtwork kind="birthday" size={148}/>
+     <Animated.View style={{transform:[{perspective:850},{translateY:heroFloat},{rotateY:heroTilt}]}}><MagicMomentArtwork kind="birthday" size={148}/></Animated.View>
      <Text style={{fontSize:27,fontWeight:'900',color:colors.white,textAlign:'center',marginTop:8}}>Make a birthday unforgettable</Text>
      <Text style={{fontSize:13,color:colors.muted,lineHeight:20,textAlign:'center',marginTop:9}}>Create a personal surprise filled with warm wishes, favourite photos and little memories from the people who matter.</Text>
     </View>
@@ -617,7 +619,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    <Text style={{color:colors.muted,fontSize:10,textAlign:'center',marginTop:9}}>You can invite contributors and add more birthday memories after creating it.</Text>
   </ScrollView>:capsuleIntroOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:35}}>
    <View style={{backgroundColor:'#17113f',borderRadius:22,padding:19,alignItems:'center',borderWidth:1,borderColor:colors.line}}>
-    <MagicMomentArtwork kind="capsule" size={132}/>
+    <Animated.View style={{transform:[{perspective:850},{translateY:heroFloat},{rotateY:heroTilt}]}}><MagicMomentArtwork kind="capsule" size={132}/></Animated.View>
     <Text style={{fontSize:23,fontWeight:'900',color:colors.white,marginTop:14}}>Memory Capsule</Text>
     <Text style={{fontSize:12,color:colors.muted,textAlign:'center',lineHeight:19,marginTop:7}}>Create a shared album where your favourite moments stay together. Invite friends to add photos, videos and written memories.</Text>
    </View>
@@ -655,7 +657,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     <Text style={{fontSize:15,fontWeight:'900',color:colors.white}}>Invite friends to contribute</Text>
     <Text style={{fontSize:11,color:colors.muted,lineHeight:17,marginTop:4}}>Add Guftin usernames. Once you send the surprise, they will receive an invitation to add birthday wishes, photos and memories.</Text>
     <View style={{flexDirection:'row',gap:8,alignItems:'center',marginTop:14}}>
-     <View style={{flex:1}}><TextInput value={birthdayInviteUsername} onChangeText={setBirthdayInviteUsername} placeholder="@username" placeholderTextColor="#91a79a" autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={()=>void addBirthdayInvitee()} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white}}/></View>
+     <View style={{flex:1}}><TextInput value={birthdayInviteUsername} onChangeText={setBirthdayInviteUsername} placeholder="@username" placeholderTextColor="#aaa4dc" autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={()=>void addBirthdayInvitee()} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white}}/></View>
      <Button disabled={birthdayInviteBusy||!birthdayInviteUsername.trim()} onPress={()=>void addBirthdayInvitee()} style={{backgroundColor:colors.purple,paddingHorizontal:17}}><Text style={{color:'#fff',fontWeight:'900'}}>{birthdayInviteBusy?'…':'＋ Add'}</Text></Button>
     </View>
     <Text style={{fontSize:10,color:colors.muted,marginTop:8}}>You can add more than one friend. You can also send the surprise without adding anyone yet.</Text>
@@ -788,7 +790,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
        <Label>ALBUM DESCRIPTION</Label><Field value={description} onChangeText={setDescription} placeholder="What memories will this album hold?" multiline/>
        <Label>INVITE FRIENDS TO CONTRIBUTE</Label>
        <View style={{flexDirection:'row',gap:8,alignItems:'center',marginBottom:10}}>
-        <View style={{flex:1}}><TextInput value={capsuleInviteUsername} onChangeText={setCapsuleInviteUsername} placeholder="@username" placeholderTextColor="#91a79a" autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={()=>void addCapsuleInvitee()} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white}}/></View>
+        <View style={{flex:1}}><TextInput value={capsuleInviteUsername} onChangeText={setCapsuleInviteUsername} placeholder="@username" placeholderTextColor="#aaa4dc" autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={()=>void addCapsuleInvitee()} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white}}/></View>
         <Button disabled={capsuleInviteBusy||!capsuleInviteUsername.trim()} onPress={()=>void addCapsuleInvitee()} style={{backgroundColor:colors.purple,paddingHorizontal:15}}><Text style={{color:'#fff',fontWeight:'900'}}>{capsuleInviteBusy?'…':'＋ Add'}</Text></Button>
        </View>
        {capsuleInvitees.length?capsuleInvitees.map((friend:any)=><View key={friend.id} style={{flexDirection:'row',alignItems:'center',paddingVertical:8,borderBottomWidth:1,borderColor:colors.line}}>
