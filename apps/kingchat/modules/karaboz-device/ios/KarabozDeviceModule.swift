@@ -1,6 +1,7 @@
 import ExpoModulesCore
 import Foundation
 import os
+import Metal
 
 public class KarabozDeviceModule: Module {
   public func definition() -> ModuleDefinition {
@@ -28,7 +29,8 @@ public class KarabozDeviceModule: Module {
         "lowMemory": thermal == "critical",
         "thermalState": thermal,
         "isLowRamDevice": false,
-        "supportedAbis": []
+        "supportedAbis": [],
+        "acceleratedInferenceAvailable": MTLCreateSystemDefaultDevice() != nil
       ]
     }
   }
