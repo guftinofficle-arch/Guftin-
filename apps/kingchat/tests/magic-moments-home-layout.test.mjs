@@ -20,7 +20,7 @@ describe('Magic Moments home layout', () => {
       assert.ok(screen.includes("title:'" + title + "'"), 'Missing moment type: ' + title);
     }
     assert.match(screen, /flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between'/);
-    assert.match(screen, /width:'48\.3%'/);
+    assert.match(screen, /width:'31\.8%'/);
   });
 
   it('provides the three home tabs and bottom navigation for Chats, Magic and Profile', () => {
