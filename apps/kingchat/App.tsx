@@ -977,6 +977,9 @@ function GuftinApp() {
   const flushPendingMediaRef=useRef<((force?:boolean)=>Promise<void>)|null>(null);
   const flushingPendingMessages=useRef(false);
   const flushingPendingMedia=useRef(false);
+  const flushPendingMessagesAgain=useRef(false);
+  const conversationE2eeRosterCache=useRef(new Map<string,{expiresAt:number;memberIds:string[];devices:any[]}>());
+  const conversationE2eeRosterRequests=useRef(new Map<string,Promise<{memberIds:string[];devices:any[]}>>());
   const onlineRef=useRef(false);
   const [isOnline,setIsOnline]=useState(true);
   useEffect(()=>{
@@ -2236,6 +2239,8 @@ function GuftinApp() {
           .update({revoked_at:new Date().toISOString()})
           .eq('id',device.id).eq('user_id',session.user.id).is('revoked_at',null);
         if(error){Alert.alert('Device not revoked',error.message);return;}
+        conversationE2eeRosterCache.current.clear();
+        conversationE2eeRosterRequests.current.clear();
         await loadRegisteredDevices();
       })()}
     ]);
@@ -2642,6 +2647,11 @@ function GuftinApp() {
         }
         scheduleInboxRefresh();
       })
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'kc_message_receipts'},payload=>{
+        const receipt=payload.new as any;
+        if(!receipt?.message_id||receipt.user_id===session.user.id)return;
+        setDeliveredByMessage(prev=>({...prev,[receipt.message_id]:receipt.delivered_at||new Date().toISOString()}));
+      })
       .on('postgres_changes',{event:'UPDATE',schema:'public',table:'kc_messages'},payload=>{
         const updated=payload.new as any;
         if(updated.deleted_at){
@@ -2851,9 +2861,38 @@ function GuftinApp() {
     };
   },[session,respondToCall,acceptCallWhenReady,loadInbox,joinCall,backgroundCallsEnabled]);
 
+  const getConversationE2eeRoster=useCallback(async(conversationId:string):Promise<{memberIds:string[];devices:any[]}>=>{
+    if(!session?.user?.id||!deviceIdentity)throw new Error('Secure chat is not ready.');
+    const cacheKey=session.user.id+':'+deviceIdentity.deviceId+':'+conversationId;
+    const cached=conversationE2eeRosterCache.current.get(cacheKey);
+    if(cached&&cached.expiresAt>Date.now())return {memberIds:cached.memberIds,devices:cached.devices};
+    const inFlight=conversationE2eeRosterRequests.current.get(cacheKey);
+    if(inFlight)return inFlight;
+    const request=(async()=>{
+      const {data,error}=await supabase.rpc('kc_get_conversation_e2ee_devices',{p_conversation_id:conversationId});
+      if(error)throw error;
+      const rows:any[]=Array.isArray(data)?data:[];
+      const memberIds=[...new Set(rows.map((row:any)=>row.member_user_id).filter(Boolean))] as string[];
+      if(!memberIds.includes(session.user.id))throw new Error('You are no longer a member of this conversation.');
+      const devices=rows.filter((row:any)=>row.device_id&&row.public_key).map((row:any)=>({
+        id:row.device_id,user_id:row.member_user_id,public_key:row.public_key
+      }));
+      const registeredUsers=new Set(devices.map((device:any)=>device.user_id));
+      if(memberIds.some(id=>!registeredUsers.has(id)))throw new Error('A conversation member has not registered a secure device yet.');
+      if(!devices.some((device:any)=>device.id===deviceIdentity.deviceId&&device.user_id===session.user.id))
+        throw new Error('This phone is not in the conversation encryption roster. Reopen Guftin and retry secure-device setup.');
+      conversationE2eeRosterCache.current.set(cacheKey,{expiresAt:Date.now()+10000,memberIds,devices});
+      return {memberIds,devices};
+    })();
+    conversationE2eeRosterRequests.current.set(cacheKey,request);
+    try{return await request;}
+    finally{if(conversationE2eeRosterRequests.current.get(cacheKey)===request)conversationE2eeRosterRequests.current.delete(cacheKey);}
+  },[session?.user?.id,deviceIdentity]);
+
   const loadMessages=useCallback(async(conversationId:string)=>{
     // Local pending IDs are not Postgres UUIDs; never query message history with them.
     if(!session||!isGuftinUuid(conversationId)||clearingConversationIds.current.has(conversationId))return;
+    if(onlineRef.current&&deviceIdentity)void getConversationE2eeRoster(conversationId).catch(()=>{});
     const loadGeneration=clearGenerationByConversation.current.get(conversationId)||0;
     const messageCacheKey='guftin-cache-messages:'+session.user.id+':'+conversationId;
     let cachedMessages:Message[]=[];
@@ -2988,7 +3027,7 @@ function GuftinApp() {
     const peer=(memberRows||[]).find((member:any)=>member.user_id!==session.user.id);
     setPeerLastReadAt(peer?.last_read_at||null);
     if(!readError)void loadInbox();
-  },[session,deviceIdentity,resolveMessage,loadInbox,showReadReceipts]);
+  },[session,deviceIdentity,resolveMessage,loadInbox,showReadReceipts,getConversationE2eeRoster]);
   loadMessagesRef.current=loadMessages;
 
   useEffect(()=>{
@@ -3841,7 +3880,8 @@ function GuftinApp() {
   };
 
   const flushPendingMessages=useCallback(async(force=false)=>{
-    if(!session||!deviceIdentity||e2eeStatus!=='ready'||!onlineRef.current||flushingPendingMessages.current)return;
+    if(!session||!deviceIdentity||e2eeStatus!=='ready'||!onlineRef.current)return;
+    if(flushingPendingMessages.current){flushPendingMessagesAgain.current=true;return;}
     flushingPendingMessages.current=true;
     try{
       const queueKey='guftin-pending-messages:'+session.user.id;
@@ -3877,17 +3917,8 @@ function GuftinApp() {
             });
           }
           if(!isGuftinUuid(pending.conversation_id))throw new Error('This saved message does not have a valid conversation. Reopen the contact and resend it.');
-          const {data:members,error:membersError}=await supabase.from('kc_conversation_members')
-            .select('user_id').eq('conversation_id',pending.conversation_id);
-          if(membersError)throw membersError;
-          const memberIds=[...new Set((members||[]).map((row:any)=>row.user_id))] as string[];
-          if(!memberIds.includes(session.user.id))throw new Error('You are no longer a member of this conversation.');
-          const {data:devices,error:devicesError}=await supabase.from('kc_e2ee_devices')
-            .select('id,user_id,public_key').in('user_id',memberIds).is('revoked_at',null);
-          if(devicesError)throw devicesError;
-          const registeredUsers=new Set((devices||[]).map((device:any)=>device.user_id));
-          if(memberIds.some(id=>!registeredUsers.has(id)))throw new Error('A conversation member has not registered a secure device yet.');
-          const encryptedBody=encryptMessageForDevices(pending.text,devices||[],deviceIdentity);
+          const {devices}=await getConversationE2eeRoster(pending.conversation_id);
+          const encryptedBody=encryptMessageForDevices(pending.text,devices,deviceIdentity);
           if(clearingConversationIds.current.has(pending.conversation_id))continue;
           const inserted=await supabase.from('kc_messages').insert({
             id:pending.id,conversation_id:pending.conversation_id,sender_id:session.user.id,
@@ -3936,8 +3967,12 @@ function GuftinApp() {
       if(remaining.length<queue.length)void loadInbox();
     }finally{
       flushingPendingMessages.current=false;
+      if(flushPendingMessagesAgain.current){
+        flushPendingMessagesAgain.current=false;
+        if(onlineRef.current)void Promise.resolve().then(()=>flushPendingMessagesRef.current?.(false));
+      }
     }
-  },[session,deviceIdentity,e2eeStatus,loadInbox]);
+  },[session,deviceIdentity,e2eeStatus,loadInbox,getConversationE2eeRoster]);
   flushPendingMessagesRef.current=flushPendingMessages;
 
   const queueOfflineMedia=async(conversationId:string,asset:any,messageType:'image'|'video'|'file',contentType:string,id:string,localId:string)=>{
@@ -5666,7 +5701,7 @@ function GuftinApp() {
           </View>:<Text style={{color:C.ink,fontSize:14,lineHeight:21}}>{item.body||'Attachment'}</Text>}
           {!item.deleted_at&&['image','video'].includes(item.message_type)&&item.attachment_url?<Btn onPress={()=>void saveMediaToGallery(item)} style={{marginTop:7,paddingVertical:6,paddingHorizontal:9,borderRadius:9,backgroundColor:C.paper,alignSelf:'flex-start'}}><Text style={{fontSize:11,color:C.green,fontWeight:'800'}}>↓ Save to gallery</Text></Btn>:null}
           <Text style={{textAlign:'right',fontSize:9,color:C.muted,marginTop:5}}>
-            {timeLabel(item.created_at)}{item.edited_at?' · Edited':''}{item.pending?' · Queued':item.mine ? " · " + (showReadReceipts && peerLastReadAt && new Date(peerLastReadAt).getTime() >= new Date(item.created_at).getTime() ? "✓✓ Read" : deliveredByMessage[item.id] ? "✓✓ Delivered" : "✓ Sent") : ""}
+            {timeLabel(item.created_at)}{item.edited_at?' · Edited':''}{item.pending?(isOnline?' · Sending…':' · Queued offline'):item.mine ? " · " + (showReadReceipts && peerLastReadAt && new Date(peerLastReadAt).getTime() >= new Date(item.created_at).getTime() ? "✓✓ Read" : deliveredByMessage[item.id] ? "✓✓ Delivered" : "✓ Sent") : ""}
           </Text>
           {item.pending?<Btn onPress={()=>{void flushPendingMessagesRef.current?.(true);void flushPendingMediaRef.current?.(true);}} style={{marginTop:6,alignSelf:'flex-end',paddingHorizontal:10,paddingVertical:5,borderRadius:9,backgroundColor:C.mint}}><Text style={{fontSize:10,color:C.green,fontWeight:'900'}}>↻ Retry sending</Text></Btn>:null}
         </TouchableOpacity>}/>
@@ -5679,7 +5714,7 @@ function GuftinApp() {
             <TextInput editable={true} value={draft} onChangeText={setDraft} onFocus={()=>requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:true}))} placeholder={!isOnline?'Offline · message will send when connected':active.kind==='channel'?'Write a channel update…':active.kind==='announcement'?'Write a community announcement…':recording?'Recording… tap ■ to send':'Write a message...'} multiline maxLength={4000} style={{flex:1,minHeight:48,maxHeight:110,backgroundColor:'#f6f6f6',borderRadius:25,paddingHorizontal:15,paddingVertical:12,color:C.ink,textAlignVertical:'center',borderWidth:1,borderColor:'#f0eee9'}}/>
             {active.kind!=='channel'&&active.kind!=='announcement'?<Btn disabled={scheduleBusy||sending} onPress={openScheduleComposer} style={{width:42,height:42,borderRadius:15,backgroundColor:'#f1f8f4',borderWidth:1,borderColor:'#d9eee2',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:C.green}}>◷</Text></Btn>:null}
             <Btn disabled={!draft.trim()||sending} onPress={()=>{void sendMessage();}} style={{backgroundColor:'#08a96b',width:54,height:54,borderRadius:28,alignItems:'center',justifyContent:'center',elevation:3}}>
-              {sending?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontSize:20}}>➤</Text>}
+              {sending&&(active.kind==='channel'||active.kind==='announcement')?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontSize:20}}>➤</Text>}
             </Btn>
           </>}
       </View>
