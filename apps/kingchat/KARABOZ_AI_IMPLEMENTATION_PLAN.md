@@ -194,14 +194,18 @@ The isolated Karaboz branch now includes the pinned llama.rn 0.12.0 dependency, 
 - [x] Added the Expo C++20 / iOS build configuration and EAS native-artifact preparation step.
 - [x] Implemented a local llama.cpp runtime adapter with model load, streamed chat completion, stop, unload, local-path-only validation, and iOS Metal-to-CPU fallback.
 - [ ] Runtime version and native build compatibility verified by successful CI and Android/iOS native builds.
-- [ ] Karaboz branch TypeScript workflow run observed and passed (no run was returned by GitHub Actions at this check).
+- [ ] Karaboz branch TypeScript + adaptive selector test workflow observed and passed.
 - [x] Runtime dependency added.
 - [x] Local text inference adapter implemented (requires a locally installed GGUF model to execute).
 - [x] Expo SDK 54 device/battery probing added: platform, model, manufacturer, year class, total RAM, CPU architecture, physical-device status, low-power mode and Android VM heap ceiling (diagnostic only).
 - [x] Local native Expo module added for live available memory, low-memory pressure, thermal state and accelerator capability (Android Kotlin + iOS Swift).
 - [x] Adaptive selector connected to live native memory/thermal/power profile, with a conservative total-RAM fallback if native telemetry is unavailable.
+- [x] Adaptive model ranking now validates model manifests (HTTPS sources, SHA-256, file size, capabilities, platform, and runtime-supported context length).
+- [x] User-selected tier is enforced as a maximum; thermal/power/low-memory caps prevent unsafe tier escalation.
+- [x] Adaptive preparation tries approved, already-installed local models in ranked order, verifies files, loads one model at a time, and falls back to a smaller local model after load failure.
+- [x] Added automated adaptive selector tests and CI test execution.
 - [ ] Native module autolinking, Kotlin/Swift compilation and physical-device telemetry accuracy verified by Android/iOS builds and handset tests.
-- [ ] Model manager implemented.
+- [ ] Model manager implemented (download/resume/consent/storage lifecycle remains a separate next task).
 - [ ] Karaboz UI and local conversation store implemented.
 - [ ] Android and iOS physical-device offline tests passed.
 
