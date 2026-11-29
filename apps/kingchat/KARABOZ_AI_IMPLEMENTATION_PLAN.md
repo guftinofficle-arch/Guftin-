@@ -181,7 +181,7 @@ If no model can run safely, show a clear compatibility message. Never silently s
 
 ## 12. Current status
 
-The isolated Karaboz branch now includes the pinned llama.rn 0.12.0 dependency, Expo config plugin, EAS native-artifact preparation, and a concrete llama.cpp adapter for local GGUF inference. The adapter validates local file paths, loads one model, streams tokens, supports stop/unload, and retries iOS Metal load on CPU if Metal initialization fails. Android uses the portable CPU backend in this first integration; Android OpenCL/Hexagon acceleration is intentionally disabled. The adapter is not yet connected to a model downloader or Guftin chat screen. CI/typecheck and physical-device tests remain required before calling the runtime production-ready.
+The isolated Karaboz branch now includes the pinned llama.rn 0.12.0 dependency, repaired Expo plugin configuration, EAS native-artifact preparation, and a concrete llama.cpp adapter for local GGUF inference. The adapter validates local file paths, loads one model, streams tokens, supports stop/unload, and retries iOS Metal load on CPU if Metal initialization fails. Android uses the portable CPU backend in this first integration; Android OpenCL/Hexagon acceleration is intentionally disabled. The adapter is not yet connected to a model downloader or Guftin chat screen. CI/typecheck and physical-device tests remain required before calling the runtime production-ready. Device profiling now combines Expo device/battery APIs with a local native module for live memory, thermal state, low-memory status and iOS Metal capability; native compilation and real-device validation remain outstanding.
 
 - [x] Repository access verified.
 - [x] Target mobile app located at `apps/kingchat`.
@@ -197,7 +197,10 @@ The isolated Karaboz branch now includes the pinned llama.rn 0.12.0 dependency, 
 - [ ] Karaboz branch TypeScript workflow run observed and passed (no run was returned by GitHub Actions at this check).
 - [x] Runtime dependency added.
 - [x] Local text inference adapter implemented (requires a locally installed GGUF model to execute).
-- [ ] Native device capability measurement wired into the selector and benchmarked (pure selector scaffold exists).
+- [x] Expo SDK 54 device/battery probing added: platform, model, manufacturer, year class, total RAM, CPU architecture, physical-device status, low-power mode and Android VM heap ceiling (diagnostic only).
+- [x] Local native Expo module added for live available memory, low-memory pressure, thermal state and accelerator capability (Android Kotlin + iOS Swift).
+- [x] Adaptive selector connected to live native memory/thermal/power profile, with a conservative total-RAM fallback if native telemetry is unavailable.
+- [ ] Native module autolinking, Kotlin/Swift compilation and physical-device telemetry accuracy verified by Android/iOS builds and handset tests.
 - [ ] Model manager implemented.
 - [ ] Karaboz UI and local conversation store implemented.
 - [ ] Android and iOS physical-device offline tests passed.
