@@ -6,7 +6,19 @@ import nacl from 'tweetnacl';
 const KEY_PREFIX = 'karaboz.local.key.';
 const hex = (bytes: Uint8Array): string =>
   Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
-const utf8Encode = (value: string): Uint8Array => {\n  const binary = unescape(encodeURIComponent(value));\n  return Uint8Array.from(binary, (character) => character.charCodeAt(0));\n};\nconst utf8Decode = (bytes: Uint8Array): string => {\n  let binary = '';\n  const chunkSize = 8192;\n  for (let i = 0; i < bytes.length; i += chunkSize) {\n    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));\n  }\n  return decodeURIComponent(escape(binary));\n};\nconst unhex = (value: string): Uint8Array => {
+const utf8Encode = (value: string): Uint8Array => {
+  const binary = unescape(encodeURIComponent(value));
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+};
+const utf8Decode = (bytes: Uint8Array): string => {
+  let binary = '';
+  const chunkSize = 8192;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return decodeURIComponent(escape(binary));
+};
+const unhex = (value: string): Uint8Array => {
   if (value.length % 2 !== 0 || !/^[a-f0-9]*$/i.test(value)) {
     throw new Error('Karaboz encrypted data is malformed.');
   }
