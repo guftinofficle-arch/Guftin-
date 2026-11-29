@@ -34,7 +34,7 @@ class KarabozDeviceModule : Module() {
           digest.update(buffer, 0, count)
         }
       }
-      digest.digest().joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, "0") }.equals(expectedSha256, ignoreCase = true)
+      digest.digest().joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }.equals(expectedSha256, ignoreCase = true)
     }
 
     AsyncFunction("getRuntimeInfo") {
