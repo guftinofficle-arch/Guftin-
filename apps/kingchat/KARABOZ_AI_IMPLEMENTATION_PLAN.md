@@ -181,15 +181,18 @@ If no model can run safely, show a clear compatibility message. Never silently s
 
 ## 12. Current status
 
+The first code scaffold is committed on the isolated Karaboz branch: shared types, a conservative pure model-selection function, and interfaces for local inference/model storage. These are not yet connected to a native inference engine or the Guftin UI and have not been typechecked or device-tested.
+
 - [x] Repository access verified.
 - [x] Target mobile app located at `apps/kingchat`.
 - [x] Expo / React Native versions and New Architecture checked.
 - [x] Dedicated implementation branch created.
 - [x] Implementation plan documented.
+- [x] Initial Karaboz feature folder, shared model/device types, adaptive selector logic, and local-runtime service contracts added.
 - [ ] Runtime version and native build compatibility verified.
 - [ ] Runtime dependency added.
 - [ ] Local text inference prototype implemented.
-- [ ] Adaptive selector implemented and benchmarked.
+- [ ] Native device capability measurement wired into the selector and benchmarked (pure selector scaffold exists).
 - [ ] Model manager implemented.
 - [ ] Karaboz UI and local conversation store implemented.
 - [ ] Android and iOS physical-device offline tests passed.
