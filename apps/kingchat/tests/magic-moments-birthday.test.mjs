@@ -5,32 +5,39 @@ import { describe, it } from 'node:test';
 
 const screen = readFileSync(path.join(process.cwd(), 'src', 'features', 'magic-moments', 'MagicMomentsScreen.tsx'), 'utf8');
 
-describe('Magic Moments Birthday Surprise flow', () => {
-  it('opens a dedicated birthday introduction page from the Birthday occasion', () => {
+describe('Magic Moments Birthday Surprise and Editor', () => {
+  it('opens the dedicated Birthday Surprise introduction page', () => {
     assert.match(screen, /id:'birthday',title:'Birthday Surprise'/);
-    assert.match(screen, /if\(k\.id==='birthday'\)\{setBirthdayName\(''\);setBirthdayIntroOpen\(true\);\}/);
     assert.match(screen, /Make a birthday unforgettable/);
     assert.match(screen, /Create Birthday Surprise/);
   });
 
-  it('opens a dedicated birthday creation form from the introduction page', () => {
-    assert.match(screen, /setKind\('birthday'\);setBirthdayName\(''\).*setCreateOpen\(true\)/);
-    assert.match(screen, /BIRTHDAY PERSON'S NAME/);
-    assert.match(screen, /YOUR BIRTHDAY MESSAGE/);
-    assert.match(screen, /BIRTHDAY DATE & REVEAL TIME/);
-    assert.match(screen, /placeholder=\{birthdayName\.trim\(\)\?'Happy Birthday,/);
+  it('opens the Birthday Editor with name, photo, date and greeting fields', () => {
+    assert.match(screen, /Birthday Editor/);
+    assert.match(screen, /WHOSE BIRTHDAY IS IT\?/);
+    assert.match(screen, /chooseBirthdayPhoto/);
+    assert.match(screen, /BIRTHDAY DATE/);
+    assert.match(screen, /BIRTHDAY GREETING MESSAGE/);
   });
 
-  it('requires the birthday person's name and a valid future reveal time', () => {
+  it('offers selectable card designs and a live card preview', () => {
+    assert.match(screen, /BIRTHDAY_CARD_DESIGNS/);
+    assert.match(screen, /CHOOSE A CARD DESIGN/);
+    assert.match(screen, /BIRTHDAY CARD PREVIEW/);
+    assert.match(screen, /setBirthdayCardDesign\(design\.id\)/);
+  });
+
+  it('saves the birthday card design, selected photo and birthday date to a real moment', () => {
+    assert.match(screen, /birthday_card_design:birthdayCardDesign/);
+    assert.match(screen, /cover_object_path:coverPath/);
+    assert.match(screen, /birthdayDate\.trim\(\)\+'T09:00:00\+05:00'/);
+    assert.match(screen, /selected\.cover_signed_url/);
+  });
+
+  it('uses Next and validates required birthday editor fields before saving', () => {
+    assert.match(screen, /kind==='birthday'\?'Next':'Create Magic Moment'/);
     assert.match(screen, /Birthday name required/);
-    assert.match(screen, /kind==='birthday'&&!revealAt\.trim\(\)/);
-    assert.match(screen, /date\.getTime\(\)<=Date\.now\(\)/);
-  });
-
-  it('creates a real scheduled moment and stores birthday-specific details', () => {
-    assert.match(screen, /creator_id:userId,kind,title:momentTitle,description:description\.trim\(\)/);
-    assert.match(screen, /birthday_person_name:birthdayName\.trim\(\)/);
-    assert.match(screen, /status:date&&\['secret_surprise','birthday','capsule','anniversary'\]\.includes\(kind\)\?'scheduled':'draft'/);
-    assert.match(screen, /await load\(\);await openMoment\(data\)/);
+    assert.match(screen, /Birthday photo required/);
+    assert.match(screen, /Birthday date required/);
   });
 });
