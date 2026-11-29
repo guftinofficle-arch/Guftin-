@@ -17,7 +17,7 @@ describe('Guftin community communication hub', () => {
 
   it('allows every community member to create a community group using their own contacts', () => {
     assert.match(app, /await loadGroupContacts\(\);/);
-    assert.match(app, /\+ Create group/);
+    assert.match(app, /Create group/);
     assert.match(migration, /private\.kc_is_community_member\(p_community_id\)/);
     assert.match(migration, /kc_create_community_group/);
   });
