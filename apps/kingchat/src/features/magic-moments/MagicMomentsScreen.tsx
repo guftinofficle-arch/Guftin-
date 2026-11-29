@@ -66,6 +66,13 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  const [birthdayDate,setBirthdayDate]=useState('');
  const [birthdayRevealDate,setBirthdayRevealDate]=useState('');
  const [birthdayRevealTime,setBirthdayRevealTime]=useState('09:00');
+ const [dateModal,setDateModal]=useState(false);
+ const [dateTarget,setDateTarget]=useState<'birthday'|'reveal'>('birthday');
+ const [dateMonth,setDateMonth]=useState(new Date());
+ const [dateSelected,setDateSelected]=useState(new Date());
+ const [timeModal,setTimeModal]=useState(false);
+ const [timeHour,setTimeHour]=useState(9);
+ const [timeMinute,setTimeMinute]=useState(0);
  const [birthdayPreviewOpen,setBirthdayPreviewOpen]=useState(false);
  const [birthdayInviteUsername,setBirthdayInviteUsername]=useState('');
  const [birthdayInvitees,setBirthdayInvitees]=useState<any[]>([]);
@@ -202,6 +209,22 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    setItems(signed);setComments(commentResult.data||[]);setMembers(memberResult.data||[]);setMyMembership((memberResult.data||[]).find((m:any)=>m.user_id===userId)||null);setScheduledMessageInfo(scheduleResult.data||null);
   }catch(e:any){Alert.alert('Could not open memory',e.message||'Please try again.');}
   finally{setBusy(false);}
+ };
+
+ const openBirthdayCalendar=(target:'birthday'|'reveal')=>{
+  const raw=target==='birthday'?birthdayDate:birthdayRevealDate;
+  const parsed=raw&&/^\d{4}-\d{2}-\d{2}$/.test(raw)?new Date(raw+'T12:00:00'):new Date();
+  const chosen=Number.isNaN(parsed.getTime())?new Date():parsed;
+  setDateTarget(target);setDateSelected(chosen);setDateMonth(new Date(chosen.getFullYear(),chosen.getMonth(),1));setDateModal(true);
+ };
+ const saveBirthdayCalendarDate=()=>{
+  const y=dateSelected.getFullYear(),m=String(dateSelected.getMonth()+1).padStart(2,'0'),d=String(dateSelected.getDate()).padStart(2,'0');
+  if(dateTarget==='birthday')setBirthdayDate(y+'-'+m+'-'+d);else setBirthdayRevealDate(y+'-'+m+'-'+d);
+  setDateModal(false);
+ };
+ const openBirthdayClock=()=>{
+  const p=birthdayRevealTime.split(':').map(Number);
+  setTimeHour(Number.isFinite(p[0])?p[0]:9);setTimeMinute(Number.isFinite(p[1])?p[1]:0);setTimeModal(true);
  };
 
  const chooseBirthdayPhoto=async()=>{
@@ -682,10 +705,12 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    <View style={{backgroundColor:colors.panel,borderRadius:18,padding:15,borderWidth:1,borderColor:colors.line,marginTop:13}}>
     <Text style={{fontSize:15,fontWeight:'900',color:colors.white}}>⏰ Surprise reveal schedule</Text>
     <Text style={{fontSize:11,color:colors.muted,lineHeight:17,marginTop:4}}>Birthday date is separate from the reveal time. Set a future date and time to keep the surprise locked until then.</Text>
-    <Label>REVEAL DATE (YYYY-MM-DD)</Label>
-    <TextInput value={birthdayRevealDate} onChangeText={setBirthdayRevealDate} placeholder="2027-01-01" placeholderTextColor="#aaa4dc" keyboardType="numbers-and-punctuation" maxLength={10} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
+    <Label>REVEAL DATE</Label>
+    <TouchableOpacity onPress={()=>openBirthdayCalendar('reveal')} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,marginBottom:8}}><Text style={{color:colors.white,fontWeight:'800'}}>📅 {birthdayRevealDate||'Open calendar'}</Text></TouchableOpacity>
+    <TextInput value={birthdayRevealDate} onChangeText={setBirthdayRevealDate} placeholder="Or type YYYY-MM-DD" placeholderTextColor="#aaa4dc" keyboardType="numbers-and-punctuation" maxLength={10} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
     <Label>REVEAL TIME (24-HOUR, PAKISTAN TIME)</Label>
-    <TextInput value={birthdayRevealTime} onChangeText={setBirthdayRevealTime} placeholder="09:00" placeholderTextColor="#aaa4dc" keyboardType="numbers-and-punctuation" maxLength={5} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:5}}/>
+    <TouchableOpacity onPress={openBirthdayClock} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,marginBottom:8}}><Text style={{color:colors.white,fontWeight:'800'}}>🕒 {birthdayRevealTime} · Open clock</Text></TouchableOpacity>
+    <TextInput value={birthdayRevealTime} onChangeText={setBirthdayRevealTime} placeholder="Or type HH:MM" placeholderTextColor="#aaa4dc" keyboardType="numbers-and-punctuation" maxLength={5} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:5}}/>
     <Text style={{fontSize:10,color:colors.muted}}>Example: 09:30 means 9:30 AM. The reveal date and time must be in the future.</Text>
    </View>
    <View style={{backgroundColor:colors.panel2,borderRadius:15,padding:13,marginTop:13}}>
@@ -800,6 +825,33 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     <Text style={{fontSize:20}}>👤</Text><Text style={{fontSize:10,color:colors.muted,fontWeight:'700',marginTop:3}}>Profile</Text>
    </TouchableOpacity>
   </View>:null}
+  <Modal visible={dateModal} transparent animationType="fade" onRequestClose={()=>setDateModal(false)}>
+   <View style={{flex:1,backgroundColor:'#000b',justifyContent:'center',padding:20}}><View style={{backgroundColor:colors.panel,borderRadius:20,padding:16,borderWidth:1,borderColor:colors.line}}>
+    <Text style={{color:colors.white,fontSize:18,fontWeight:'900'}}>Select {dateTarget==='birthday'?'Birthday':'Reveal'} Date</Text>
+    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginVertical:14}}>
+     <TouchableOpacity onPress={()=>setDateMonth(v=>new Date(v.getFullYear(),v.getMonth()-1,1))}><Text style={{color:colors.gold,fontSize:25}}>‹</Text></TouchableOpacity>
+     <Text style={{color:colors.white,fontWeight:'900'}}>{dateMonth.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</Text>
+     <TouchableOpacity onPress={()=>setDateMonth(v=>new Date(v.getFullYear(),v.getMonth()+1,1))}><Text style={{color:colors.gold,fontSize:25}}>›</Text></TouchableOpacity>
+    </View>
+    <View style={{flexDirection:'row',flexWrap:'wrap'}}>
+     {['S','M','T','W','T','F','S'].map((d,i)=><Text key={'w'+i} style={{width:'14.28%',textAlign:'center',color:colors.muted,paddingVertical:7}}>{d}</Text>)}
+     {Array.from({length:new Date(dateMonth.getFullYear(),dateMonth.getMonth(),1).getDay()},(_,i)=><View key={'b'+i} style={{width:'14.28%',height:40}}/>)}
+     {Array.from({length:new Date(dateMonth.getFullYear(),dateMonth.getMonth()+1,0).getDate()},(_,i)=>{const day=i+1,active=dateSelected.getFullYear()===dateMonth.getFullYear()&&dateSelected.getMonth()===dateMonth.getMonth()&&dateSelected.getDate()===day;return <TouchableOpacity key={day} onPress={()=>setDateSelected(new Date(dateMonth.getFullYear(),dateMonth.getMonth(),day))} style={{width:'14.28%',height:40,alignItems:'center',justifyContent:'center',borderRadius:20,backgroundColor:active?colors.purple:'transparent'}}><Text style={{color:colors.white,fontWeight:active?'900':'500'}}>{day}</Text></TouchableOpacity>;})}
+    </View>
+    <View style={{flexDirection:'row',gap:8,marginTop:14}}><Button onPress={()=>setDateModal(false)} style={{flex:1}}><Text style={{color:colors.white}}>Cancel</Text></Button><Button onPress={saveBirthdayCalendarDate} style={{flex:1,backgroundColor:colors.purple}}><Text style={{color:'#fff',fontWeight:'900'}}>Select date</Text></Button></View>
+   </View></View>
+  </Modal>
+  <Modal visible={timeModal} transparent animationType="fade" onRequestClose={()=>setTimeModal(false)}>
+   <View style={{flex:1,backgroundColor:'#000b',justifyContent:'center',padding:24}}><View style={{backgroundColor:colors.panel,borderRadius:20,padding:20,borderWidth:1,borderColor:colors.line}}>
+    <Text style={{color:colors.white,fontSize:18,fontWeight:'900',textAlign:'center'}}>Choose Reveal Time</Text>
+    <View style={{flexDirection:'row',justifyContent:'center',alignItems:'center',gap:24,marginVertical:24}}>
+     <View style={{alignItems:'center',gap:9}}><TouchableOpacity onPress={()=>setTimeHour(v=>(v+1)%24)}><Text style={{color:colors.gold,fontSize:28}}>＋</Text></TouchableOpacity><Text style={{color:colors.white,fontSize:38,fontWeight:'900'}}>{String(timeHour).padStart(2,'0')}</Text><TouchableOpacity onPress={()=>setTimeHour(v=>(v+23)%24)}><Text style={{color:colors.gold,fontSize:28}}>－</Text></TouchableOpacity><Text style={{color:colors.muted}}>HOUR</Text></View>
+     <Text style={{color:colors.gold,fontSize:35}}>:</Text>
+     <View style={{alignItems:'center',gap:9}}><TouchableOpacity onPress={()=>setTimeMinute(v=>(v+5)%60)}><Text style={{color:colors.gold,fontSize:28}}>＋</Text></TouchableOpacity><Text style={{color:colors.white,fontSize:38,fontWeight:'900'}}>{String(timeMinute).padStart(2,'0')}</Text><TouchableOpacity onPress={()=>setTimeMinute(v=>(v+55)%60)}><Text style={{color:colors.gold,fontSize:28}}>－</Text></TouchableOpacity><Text style={{color:colors.muted}}>MINUTE</Text></View>
+    </View>
+    <Button onPress={()=>{setBirthdayRevealTime(String(timeHour).padStart(2,'0')+':'+String(timeMinute).padStart(2,'0'));setTimeModal(false);}} style={{backgroundColor:colors.purple}}><Text style={{color:'#fff',fontWeight:'900'}}>Set time</Text></Button>
+   </View></View>
+  </Modal>
   <Modal visible={createOpen} transparent animationType="slide" onRequestClose={()=>setCreateOpen(false)}>
    <View style={{flex:1,backgroundColor:'#1b1447',justifyContent:'flex-end'}}><View style={{backgroundColor:colors.panel,borderTopLeftRadius:24,borderTopRightRadius:24,borderWidth:1,borderColor:'#51408c',padding:17,height:'100%'}}>
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:colors.white,fontSize:20,fontWeight:'900'}}>{kind==='birthday'?'Birthday Editor':'Create '+kindInfo.title}</Text><TouchableOpacity onPress={()=>setCreateOpen(false)}><Text style={{color:colors.gold,fontSize:25}}>×</Text></TouchableOpacity></View>
@@ -816,7 +868,9 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
         {birthdayPhotoAsset?.uri?<Image source={{uri:birthdayPhotoAsset.uri}} style={{width:'100%',height:190,borderRadius:12}} resizeMode="cover"/>:<><Text style={{fontSize:34}}>📷</Text><Text style={{color:colors.gold,fontSize:13,fontWeight:'900',marginTop:8}}>Choose a birthday photo</Text><Text style={{color:colors.muted,fontSize:10,marginTop:3}}>Select a photo from your device</Text></>}
        </TouchableOpacity>
        {birthdayPhotoAsset?.uri?<TouchableOpacity onPress={()=>setBirthdayPhotoAsset(null)} style={{alignSelf:'flex-end',padding:6,marginTop:-8,marginBottom:9}}><Text style={{fontSize:10,color:'#b34d55',fontWeight:'800'}}>Remove photo</Text></TouchableOpacity>:null}
-       <Label>BIRTHDAY DATE</Label><Field value={birthdayDate} onChangeText={setBirthdayDate} placeholder="YYYY-MM-DD"/>
+       <Label>BIRTHDAY DATE</Label>
+       <TouchableOpacity onPress={()=>openBirthdayCalendar('birthday')} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,marginBottom:8}}><Text style={{color:colors.white,fontWeight:'800'}}>📅 {birthdayDate||'Open calendar'}</Text></TouchableOpacity>
+       <Field value={birthdayDate} onChangeText={setBirthdayDate} placeholder="Or type YYYY-MM-DD"/>
        <Text style={{fontSize:10,color:colors.muted,lineHeight:15,marginTop:-5,marginBottom:13}}>The birthday countdown is set for 9:00 AM Pakistan time on this date.</Text>
        <Label>BIRTHDAY GREETING MESSAGE</Label><Field value={description} onChangeText={setDescription} placeholder="Write your birthday wishes…" multiline/>
        <Label>CHOOSE A CARD DESIGN</Label>

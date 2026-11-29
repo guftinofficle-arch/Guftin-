@@ -34,7 +34,9 @@ describe('Magic Moments Birthday Surprise flow', () => {
     assert.match(screen, /birthdayRevealDate\.trim\(\)\+'T'\+birthdayRevealTime\.trim\(\)/);
     assert.match(screen, /Reveal schedule required/);
     assert.match(screen, /Surprise reveal schedule/);
-    assert.match(screen, /Choose \{dateTarget==='birthday'\?'Birthday':'Reveal'\} Date/);
+    assert.match(screen, /openBirthdayCalendar/);
+    assert.match(screen, /openBirthdayClock/);
+    assert.match(screen, /Select \{dateTarget==='birthday'\?'Birthday':'Reveal'\} Date/);
     assert.match(screen, /Choose Reveal Time/);
     assert.match(screen, /Open calendar/);
     assert.match(screen, /Open clock/);
