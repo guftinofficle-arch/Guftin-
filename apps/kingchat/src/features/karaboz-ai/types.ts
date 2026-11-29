@@ -45,6 +45,4 @@ export interface KarabozModelManifest {
 export interface KarabozModelSelection {
   model: KarabozModelManifest | null;
   reason: string;
-  /** The app must explain the model size and storage requirement before downloading. */
-  requiresDownloadConsent: boolean;
 }
