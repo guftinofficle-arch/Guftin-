@@ -9,6 +9,10 @@ on:
       - ".github/workflows/karaboz-typecheck.yml"
   workflow_dispatch:
 
+concurrency:
+  group: karaboz-typecheck-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
