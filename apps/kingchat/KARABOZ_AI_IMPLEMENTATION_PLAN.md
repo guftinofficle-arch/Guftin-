@@ -181,7 +181,7 @@ If no model can run safely, show a clear compatibility message. Never silently s
 
 ## 12. Current status
 
-The first code scaffold is committed on the isolated Karaboz branch: shared types, a conservative pure model-selection function, and interfaces for local inference/model storage. These are not yet connected to a native inference engine or the Guftin UI and have not been typechecked or device-tested.
+The isolated Karaboz branch now includes the pinned llama.rn 0.12.0 dependency, Expo config plugin, EAS native-artifact preparation, and a concrete llama.cpp adapter for local GGUF inference. The adapter validates local file paths, loads one model, streams tokens, supports stop/unload, and retries iOS Metal load on CPU if Metal initialization fails. Android uses the portable CPU backend in this first integration; Android OpenCL/Hexagon acceleration is intentionally disabled. The adapter is not yet connected to a model downloader or Guftin chat screen. CI/typecheck and physical-device tests remain required before calling the runtime production-ready.
 
 - [x] Repository access verified.
 - [x] Target mobile app located at `apps/kingchat`.
@@ -190,10 +190,13 @@ The first code scaffold is committed on the isolated Karaboz branch: shared type
 - [x] Implementation plan documented.
 - [x] Initial Karaboz feature folder, shared model/device types, adaptive selector logic, and local-runtime service contracts added.
 - [x] Dedicated TypeScript-check workflow added for the isolated Karaboz branch.
-- [ ] Runtime version and native build compatibility verified.
+- [x] Added the pinned llama.rn 0.12.0 native dependency and Expo config plugin (New Architecture required; app already has it enabled).
+- [x] Added the Expo C++20 / iOS build configuration and EAS native-artifact preparation step.
+- [x] Implemented a local llama.cpp runtime adapter with model load, streamed chat completion, stop, unload, local-path-only validation, and iOS Metal-to-CPU fallback.
+- [ ] Runtime version and native build compatibility verified by successful CI and Android/iOS native builds.
 - [ ] Karaboz branch TypeScript workflow run observed and passed (no run was returned by GitHub Actions at this check).
-- [ ] Runtime dependency added.
-- [ ] Local text inference prototype implemented.
+- [x] Runtime dependency added.
+- [x] Local text inference adapter implemented (requires a locally installed GGUF model to execute).
 - [ ] Native device capability measurement wired into the selector and benchmarked (pure selector scaffold exists).
 - [ ] Model manager implemented.
 - [ ] Karaboz UI and local conversation store implemented.
