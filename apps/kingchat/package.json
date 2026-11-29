@@ -12,7 +12,8 @@
     "patch:callkeep": "node scripts/patch-callkeep-android.js",
     "eas-build-post-install": "npm run prepare:assets && npm run patch:callkeep && npm run patch:expo-fullscreen && npm run prepare:karaboz-native",
     "patch:expo-fullscreen": "node scripts/patch-expo-fullscreen.js",
-    "prepare:karaboz-native": "node ./node_modules/llama.rn/install/download-native-artifacts.js"
+    "prepare:karaboz-native": "node ./node_modules/llama.rn/install/download-native-artifacts.js",
+    "test:karaboz-model": "tsx src/features/karaboz-ai/modelSelector.test.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -59,7 +60,8 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "tsx": "^4.20.6"
   },
   "expo": {
     "doctor": {
