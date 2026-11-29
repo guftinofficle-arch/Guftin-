@@ -48,29 +48,30 @@ export function selectKarabozModel({
     };
   }
 
-  if (device.availableMemoryMB == null || !Number.isFinite(device.availableMemoryMB)) {
+  const memoryBudgetMB = device.availableMemoryMB ?? device.modelMemoryBudgetMB;
+  if (memoryBudgetMB == null || !Number.isFinite(memoryBudgetMB) || memoryBudgetMB <= 0) {
     return {
       model: null,
-      reason: 'Available device memory could not be measured. Karaboz will not guess and risk closing Guftin.',
+      reason: 'The device memory budget could not be estimated safely. Karaboz will not guess and risk closing Guftin.',
     };
   }
 
   const conservativeTierCap: KarabozModelTier =
     device.lowPowerMode || device.thermalState === 'serious'
       ? 'lite'
-      : device.thermalState === 'fair'
-        ? 'standard'
-        : 'advanced';
+      : device.thermalState === 'nominal'
+        ? 'advanced'
+        : 'standard';
 
   const allowedTierRank = TIER_RANK[conservativeTierCap];
   const eligible = models.filter((model) => {
     if (!model.supportedPlatforms.includes(device.platform)) return false;
     if (!model.capabilities.includes(requiredCapability)) return false;
     if (TIER_RANK[model.tier] > allowedTierRank) return false;
-    if (device.availableMemoryMB! < model.minimumAvailableMemoryMB) return false;
+    if (memoryBudgetMB < model.minimumAvailableMemoryMB) return false;
 
     const requiredMemory = model.estimatedRuntimeMemoryMB + memoryReserveMB;
-    if (device.availableMemoryMB! < requiredMemory) return false;
+    if (memoryBudgetMB < requiredMemory) return false;
 
     return true;
   });
@@ -98,6 +99,6 @@ export function selectKarabozModel({
 
   return {
     model,
-    reason: `Selected the ${model.tier} local model using the current device memory and thermal profile.`,
+    reason: `Selected the ${model.tier} local model using the current device memory budget, power mode, and thermal profile.`,
   };
 }
