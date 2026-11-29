@@ -16,8 +16,11 @@ export type KarabozThermalState =
 
 export interface KarabozDeviceProfile {
   platform: 'android' | 'ios';
-  /** Available memory at selection time, not the device's advertised total RAM. */
+  /** Actual free memory if a platform API provides it; currently unavailable in Expo SDK 54. */
   availableMemoryMB: number | null;
+  /** Conservative estimate for model memory only; never presented as actual free RAM. */
+  modelMemoryBudgetMB: number | null;
+  /** Total physical RAM reported by the operating system. */
   totalMemoryMB: number | null;
   architecture: string | null;
   thermalState: KarabozThermalState;
