@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ur">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071522">
+<meta name="description" content="Karaboz AI — your personal learning assistant inside Guftin.">
+<title>Karaboz AI — Guftin</title>
+<style>
+:root{color-scheme:dark;--bg:#071522;--panel:#0d2233;--panel2:#102b3e;--line:rgba(190,225,235,.13);--text:#eef8fa;--muted:#9bb3bf;--mint:#42dec5;--blue:#6aaeff;--bad:#ff8792;--good:#5ce0ac;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--text);background:radial-gradient(ellipse at 8% 0%,rgba(39,160,155,.2),transparent 40%),radial-gradient(ellipse at 100% 90%,rgba(48,101,180,.17),transparent 35%),var(--bg)}button,input,textarea{font:inherit}button{cursor:pointer}a{color:var(--mint);text-decoration:none}.shell{max-width:1050px;margin:auto;padding:20px 16px 32px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.brand{display:flex;align-items:center;gap:11px;font-weight:850;letter-spacing:.04em}.mark{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,#35d6bf,#548fff);color:#06202a;font-size:23px;box-shadow:0 10px 28px #2dd5be25}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.18em;font-weight:650}.top a{font-size:13px}.panel{background:linear-gradient(145deg,rgba(16,43,62,.96),rgba(8,27,42,.98));border:1px solid var(--line);border-radius:22px;box-shadow:0 24px 60px #0003}.auth{max-width:440px;margin:8vh auto;padding:26px}.auth h1{margin:0 0 8px;font-size:27px}.muted{color:var(--muted);font-size:13px;line-height:1.65}.field{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:#061725;color:var(--text);padding:13px 14px;outline:none}.field:focus{border-color:var(--mint);box-shadow:0 0 0 3px #42dec51a}label{display:block;margin-top:16px;font-size:12px;color:#c7dbe2}.btn{border:0;border-radius:12px;padding:12px 16px;background:linear-gradient(100deg,#2bc5b3,#64dccc);color:#05232b;font-weight:800}.btn:disabled{opacity:.55;cursor:wait}.btn.secondary{background:#19384b;color:#d9edf1;border:1px solid var(--line)}.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}.full{width:100%;margin-top:18px}.error{color:#ffadb5}.success{color:var(--good)}.app[hidden],.auth[hidden]{display:none}.hero{padding:20px 22px;margin-bottom:15px;display:flex;align-items:center;justify-content:space-between;gap:15px}.hero h1{font-size:clamp(22px,4vw,32px);margin:0 0 6px}.count{padding:9px 13px;border:1px solid #42dec544;background:#42dec510;color:#b9fff1;border-radius:99px;font-size:12px;white-space:nowrap}.tabs{display:flex;gap:8px;padding:6px;background:#061725;border:1px solid var(--line);border-radius:14px;margin-bottom:14px}.tab{flex:1;border:0;border-radius:10px;padding:12px 8px;background:transparent;color:var(--muted);font-weight:750}.tab.active{background:#183b4d;color:#dffff9;box-shadow:inset 0 0 0 1px #42dec533}.workspace{min-height:60vh;display:grid;grid-template-rows:1fr auto;overflow:hidden}.messages{padding:18px;display:flex;flex-direction:column;gap:12px;min-height:340px;max-height:58vh;overflow:auto}.bubble{max-width:min(88%,760px);padding:13px 15px;border-radius:16px;white-space:pre-wrap;line-height:1.65;font-size:14px;overflow-wrap:anywhere}.bubble.user{align-self:flex-end;background:#164c56;border:1px solid #42dec52b;border-bottom-right-radius:5px}.bubble.ai{align-self:flex-start;background:#102b40;border:1px solid var(--line);border-bottom-left-radius:5px}.bubble .who{font-size:10px;color:var(--mint);font-weight:800;letter-spacing:.1em;margin-bottom:5px}.empty{margin:auto;text-align:center;max-width:430px;padding:25px}.empty .orb{width:74px;height:74px;border-radius:24px;margin:0 auto 15px;display:grid;place-items:center;background:linear-gradient(135deg,#2bc5b3,#548fff);color:#05232b;font-size:36px;box-shadow:0 14px 38px #2bc5b333}.composer{padding:13px;border-top:1px solid var(--line);display:flex;gap:9px;align-items:flex-end;background:#071a29}.composer textarea{resize:vertical;min-height:48px;max-height:130px;margin:0}.composer .btn{min-width:76px;height:48px}.teach{padding:20px}.teach h2{margin:0 0 6px}.teach textarea{min-height:110px;resize:vertical}.teach .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.check{display:flex;gap:9px;align-items:flex-start;margin-top:15px;color:var(--muted);font-size:12px;line-height:1.5}.check input{margin-top:3px;accent-color:var(--mint)}.foot{margin-top:15px;text-align:center;color:#7895a3;font-size:11px;line-height:1.6}.status{font-size:12px;margin-top:12px;min-height:18px}
+@media(max-width:620px){.shell{padding:12px 11px 24px}.hero{align-items:flex-start;padding:17px}.messages{padding:13px;max-height:56vh}.bubble{max-width:94%}.teach{padding:16px}.teach .row{grid-template-columns:1fr}.composer{padding:10px}.composer .btn{min-width:62px}.top{margin-bottom:13px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="top"><div class="brand"><div class="mark">✦</div><div>KARABOZ AI<small>POWERED BY GUFTIN</small></div></div><a href="/">← Back to Guftin</a></header>
+<section id="auth" class="panel auth">
+<h1>Karaboz میں خوش آمدید</h1>
+<p class="muted">اپنے موجودہ Guftin اکاؤنٹ سے سائن اِن کریں۔ آپ کی ذاتی تربیتی مثالیں صرف آپ کے اکاؤنٹ میں محفوظ ہوں گی۔</p>
+<label for="email">ای میل</label><input id="email" class="field" type="email" autocomplete="username" placeholder="name@example.com">
+<label for="password">پاس ورڈ</label><input id="password" class="field" type="password" autocomplete="current-password" placeholder="اپنا Guftin پاس ورڈ">
+<button id="login" class="btn full">Sign in</button><div id="authStatus" class="status muted" role="status"></div>
+</section>
+<section id="app" class="app" hidden>
+<div class="panel hero"><div><h1>آپ کا اپنا Karaboz</h1><div class="muted">پوچھیں، سکھائیں، اور اپنے محفوظ کردہ علم سے جواب بہتر بنائیں۔</div></div><div class="count" id="lessonCount">0 اسباق</div></div>
+<div class="tabs"><button class="tab active" id="chatTab">✦ چیٹ</button><button class="tab" id="teachTab">＋ سکھائیں</button></div>
+<section id="chatPanel" class="panel workspace">
+<div id="messages" class="messages"><div class="empty"><div class="orb">✦</div><h2>Karaboz سے بات شروع کریں</h2><p class="muted">یہ آپ کا ذاتی AI معاون ہے۔ ابھی اپنے سوالات پوچھیں؛ آپ کے سکھائے ہوئے متعلقہ اسباق جواب میں استعمال ہوں گے۔</p></div></div>
+<form id="chatForm" class="composer"><textarea id="message" class="field" rows="1" maxlength="8000" placeholder="اپنا سوال لکھیں…" required></textarea><button id="send" class="btn" type="submit">بھیجیں</button></form>
+</section>
+<section id="teachPanel" class="panel teach" hidden>
+<h2>Karaboz کو نیا سبق سکھائیں</h2><p class="muted">ایک سوال اور اس کا درست/پسندیدہ جواب درج کریں۔ یہ مثال آپ کے اکاؤنٹ میں محفوظ ہوگی اور متعلقہ سوال پر جواب کے وقت دیکھی جائے گی۔</p>
+<form id="teachForm">
+<label for="prompt">سوال یا ہدایت</label><textarea id="prompt" class="field" maxlength="10000" required placeholder="مثلاً پاکستان کا دارالحکومت کیا ہے؟"></textarea>
+<label for="response">درست جواب یا مطلوبہ انداز</label><textarea id="response" class="field" maxlength="10000" required placeholder="مثلاً پاکستان کا دارالحکومت اسلام آباد ہے۔"></textarea>
+<div class="row"><div><label for="language">زبان</label><select id="language" class="field"><option value="auto">خودکار</option><option value="ur">اردو</option><option value="en">English</option><option value="hi">हिन्दी</option><option value="mixed">مکس</option></select></div><div><label for="topic">موضوع</label><input id="topic" class="field" maxlength="80" placeholder="عمومی معلومات، سائنس…"></div></div>
+<label class="check"><input id="permission" type="checkbox" required><span>میں تصدیق کرتا/کرتی ہوں کہ یہ مواد میرا اپنا ہے یا مجھے اسے استعمال کرنے کی اجازت ہے، اور اس میں نجی پیغامات یا ذاتی معلومات شامل نہیں۔</span></label>
+<button id="saveLesson" class="btn full" type="submit">سبق محفوظ کریں</button><div id="teachStatus" class="status muted" role="status"></div>
+</form></section>
+<div class="foot">محفوظ شدہ مثالیں خودبخود ماڈل کے وزن نہیں بدلتیं۔ یہ ذاتی knowledge base ہے؛ اصل model fine-tuning الگ عمل ہے۔ AI کے جواب کی اہم معلومات کی تصدیق کریں۔</div>
+</section>
+</div>
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+const supabase=createClient("https://oyjemlbsmffvofefgxvd.supabase.co","sb_publishable_cJwVyQs551sviwX7hPzDHQ_mhla0wDr",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+let history=[];
+function status(id,text,kind="muted"){const el=$(id);el.textContent=text;el.className="status "+kind}
+function bubble(role,text){const box=document.createElement("div");box.className="bubble "+(role==="user"?"user":"ai");const who=document.createElement("div");who.className="who";who.textContent=role==="user"?"آپ":"KARABOZ";const body=document.createElement("div");body.textContent=text;box.append(who,body);$("messages").append(box);$("messages").scrollTop=$("messages").scrollHeight}
+function switchTab(which){const chat=which==="chat";$("chatTab").classList.toggle("active",chat);$("teachTab").classList.toggle("active",!chat);$("chatPanel").hidden=!chat;$("teachPanel").hidden=chat}
+async function invoke(body){const {data,error}=await supabase.functions.invoke("karaboz-ai",{body});if(error)throw new Error(error.message||"سرور سے رابطہ نہیں ہو سکا۔");if(data?.error)throw new Error(data.error);return data}
+async function refreshStats(){try{const data=await invoke({action:"stats"});$("lessonCount").textContent=(data.lessons||0)+" اسباق"}catch(e){$("lessonCount").textContent="اعداد دستیاب نہیں"}}
+async function showApp(){ $("auth").hidden=true;$("app").hidden=false;await refreshStats()}
+$("login").addEventListener("click",async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||!password){status("authStatus","ای میل اور پاس ورڈ درج کریں۔","error");return}$("login").disabled=true;status("authStatus","سائن اِن ہو رہا ہے…");try{const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;await showApp()}catch(e){status("authStatus",e.message||"سائن اِن نہیں ہو سکا۔","error")}finally{$("login").disabled=false}});
+$("chatTab").addEventListener("click",()=>switchTab("chat"));$("teachTab").addEventListener("click",()=>switchTab("teach"));
+$("chatForm").addEventListener("submit",async e=>{e.preventDefault();const message=$("message").value.trim();if(!message)return;$("message").value="";$("send").disabled=true;bubble("user",message);history.push({role:"user",content:message});const pending=document.createElement("div");pending.className="bubble ai";pending.textContent="Karaboz سوچ رہا ہے…";$("messages").append(pending);$("messages").scrollTop=$("messages").scrollHeight;try{const data=await invoke({action:"chat",message});pending.remove();bubble("assistant",data.reply);history.push({role:"assistant",content:data.reply});if(history.length>20)history=history.slice(-20)}catch(err){pending.remove();bubble("assistant","معذرت، جواب حاصل نہیں ہو سکا: "+err.message)}finally{$("send").disabled=false;$("message").focus()}});
+$("teachForm").addEventListener("submit",async e=>{e.preventDefault();if(!$("permission").checked){status("teachStatus","اجازت کی تصدیق ضروری ہے۔","error");return}const payload={action:"teach",prompt:$("prompt").value.trim(),response:$("response").value.trim(),language:$("language").value,topic:$("topic").value.trim()||"general",permission_confirmed:true};$("saveLesson").disabled=true;status("teachStatus","سبق محفوظ ہو رہا ہے…");try{const data=await invoke(payload);$("teachForm").reset();status("teachStatus","سبق محفوظ ہوگیا۔ متعلقہ سوالات پر یہ مثال استعمال ہو سکتی ہے۔","success");$("lessonCount").textContent=(data.lessons||0)+" اسباق"}catch(err){status("teachStatus",err.message,"error")}finally{$("saveLesson").disabled=false}});
+supabase.auth.getSession().then(({data})=>{if(data.session)showApp()});
+supabase.auth.onAuthStateChange((_event,session)=>{if(session)showApp();else{$("app").hidden=true;$("auth").hidden=false;history=[]}});
+</script>
+</body>
+</html>
