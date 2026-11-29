@@ -43,5 +43,9 @@ jobs:
         run: npm run test:karaboz-language
       - name: Safe AI tools tests
         run: npm run test:karaboz-tools
+      - name: Privacy and offline boundary regression tests
+        run: npm run test:karaboz-privacy
+      - name: Adaptive selection performance smoke test
+        run: npm run test:karaboz-performance
       - name: Model manager lifecycle tests
         run: npm run test:karaboz-manager

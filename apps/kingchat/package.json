@@ -16,7 +16,9 @@
     "test:karaboz-model": "tsx src/features/karaboz-ai/modelSelector.test.ts",
     "test:karaboz-language": "tsx src/features/karaboz-ai/languageIntelligence.test.ts",
     "test:karaboz-manager": "tsx src/features/karaboz-ai/modelManager.test.ts",
-    "test:karaboz-tools": "tsx src/features/karaboz-ai/aiTools.test.ts"
+    "test:karaboz-tools": "tsx src/features/karaboz-ai/aiTools.test.ts",
+    "test:karaboz-privacy": "node scripts/test-karaboz-privacy.mjs",
+    "test:karaboz-performance": "tsx src/features/karaboz-ai/performance.test.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

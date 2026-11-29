@@ -1,0 +1,220 @@
+name: Karaboz Privacy, Offline, Regression and Production Builds
+
+on:
+  push:
+    branches:
+      - feature/karaboz-ai-adaptive-ondevice
+    paths:
+      - "apps/kingchat/**"
+      - ".github/workflows/karaboz-production-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: karaboz-production-validation
+  cancel-in-progress: false
+
+jobs:
+  quality-gates:
+    name: Privacy, offline and regression gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/kingchat
+    steps:
+      - name: Checkout Karaboz branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.23.3"
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+      - name: Prepare assets and native patches
+        run: |
+          npm run prepare:assets
+          npm run patch:callkeep
+          npm run patch:expo-fullscreen
+      - name: Validate Expo configuration syntax
+        run: node --check app.config.js
+      - name: Validate effective production identifiers
+        run: |
+          npx expo config --json > .qa-expo-config.json
+          node - <<'NODE'
+          const config = require('./.qa-expo-config.json');
+          if (config.version !== '1.6.2') throw new Error('Unexpected Guftin version: ' + config.version);
+          if (config.android?.package !== 'com.guftin.app' || config.android?.versionCode !== 48) throw new Error('Android production identifiers mismatch.');
+          if (config.ios?.bundleIdentifier !== 'com.guftin.app' || config.ios?.buildNumber !== '18') throw new Error('iOS production identifiers mismatch.');
+          console.log('Guftin 1.6.2 identifiers verified: Android 48 / iOS 18.');
+          NODE
+      - name: TypeScript validation
+        run: npm run typecheck
+      - name: Adaptive model selection regression tests
+        run: npm run test:karaboz-model
+      - name: Multilingual prompt regression tests
+        run: npm run test:karaboz-language
+      - name: Calculator and allowlisted tools tests
+        run: npm run test:karaboz-tools
+      - name: Model manager lifecycle regression tests
+        run: npm run test:karaboz-manager
+      - name: Privacy and offline boundary tests
+        run: npm run test:karaboz-privacy
+      - name: Adaptive selector performance smoke test
+        run: npm run test:karaboz-performance
+      - name: Export Android JavaScript bundle
+        run: npx expo export --platform android --output-dir .qa-export-android
+      - name: Export iOS JavaScript bundle
+        run: npx expo export --platform ios --output-dir .qa-export-ios
+
+  android-production:
+    name: Signed Android production APK and Play Store AAB
+    needs: quality-gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: apps/kingchat
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.EXPO_PUBLIC_EAS_PROJECT_ID || secrets.EXPO_PUBLIC_EAS_PROJECT_ID || '814cd723-8bea-4288-84b5-d489fdb37269' }}
+      EAS_LOCAL_BUILD_ARTIFACTS_DIR: ${{ github.workspace }}/apps/kingchat/dist
+    steps:
+      - name: Checkout Karaboz branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+      - name: Require Expo production credentials
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::Missing EXPO_TOKEN GitHub Actions secret."; exit 1; fi
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.23.3"
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android 36 toolchain
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.1.12297006" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.1.12297006" >> "$GITHUB_ENV"
+      - name: Install dependencies and prepare native runtime
+        run: |
+          npm install --no-audit --no-fund
+          npm run prepare:assets
+          npm run patch:callkeep
+          npm run patch:expo-fullscreen
+          npm run prepare:karaboz-native
+      - name: Verify Expo account and linked project
+        run: |
+          npx --yes eas-cli@latest whoami
+          npx --yes eas-cli@latest project:info
+      - name: Build signed production APK
+        run: |
+          mkdir -p dist
+          npx --yes eas-cli@latest build --platform android --profile production --local --non-interactive --freeze-credentials --output ./dist/Guftin-1.6.2-production.apk
+          test -s ./dist/Guftin-1.6.2-production.apk
+      - name: Verify APK certificate and package metadata
+        env:
+          EXPECTED_ANDROID_CERT_SHA256: ${{ vars.GUFTIN_ANDROID_CERT_SHA256 || secrets.GUFTIN_ANDROID_CERT_SHA256 || '1e3a51e0307556bd26f59f95cc0a3cd7e45f7056dc2333bec95c013026b0b32a' }}
+        run: |
+          set -euo pipefail
+          APK="./dist/Guftin-1.6.2-production.apk"
+          SIGNATURE_OUTPUT="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" 2>&1)"
+          printf '%s\n' "$SIGNATURE_OUTPUT"
+          ACTUAL="$(printf '%s\n' "$SIGNATURE_OUTPUT" | sed -nE 's/.*certificate SHA-256 digest: ([[:xdigit:]:]+).*/\1/p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED="$(printf '%s' "$EXPECTED_ANDROID_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then echo "::error::Android signing certificate mismatch. Expected $EXPECTED, got ${ACTUAL:-none}."; exit 1; fi
+          BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -n 1)"
+          echo "$BADGING"
+          echo "$BADGING" | grep -Fq "name='com.guftin.app'"
+          echo "$BADGING" | grep -Fq "versionCode='48'"
+          echo "$BADGING" | grep -Fq "versionName='1.6.2'"
+      - name: Build signed Google Play Store AAB
+        run: |
+          npx --yes eas-cli@latest build --platform android --profile play-store --local --non-interactive --freeze-credentials --output ./dist/Guftin-1.6.2-play-store.aab
+          test -s ./dist/Guftin-1.6.2-play-store.aab
+          jarsigner -verify -verbose -certs ./dist/Guftin-1.6.2-play-store.aab
+      - name: Upload Android production artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Guftin-1.6.2-Android-Production
+          path: |
+            apps/kingchat/dist/Guftin-1.6.2-production.apk
+            apps/kingchat/dist/Guftin-1.6.2-play-store.aab
+          if-no-files-found: error
+          retention-days: 30
+
+  ios-production:
+    name: Signed iOS production IPA
+    needs: quality-gates
+    runs-on: macos-15
+    timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: apps/kingchat
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID || secrets.ADMOB_IOS_APP_ID }}
+      EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.EXPO_PUBLIC_EAS_PROJECT_ID || secrets.EXPO_PUBLIC_EAS_PROJECT_ID || '814cd723-8bea-4288-84b5-d489fdb37269' }}
+      EAS_LOCAL_BUILD_ARTIFACTS_DIR: ${{ github.workspace }}/apps/kingchat/dist
+    steps:
+      - name: Checkout Karaboz branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+      - name: Require Expo and iOS production configuration
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::Missing EXPO_TOKEN GitHub Actions secret."; exit 1; fi
+          if [ -z "$ADMOB_IOS_APP_ID" ] || [ "$ADMOB_IOS_APP_ID" = "ca-app-pub-3940256099942544~1458002511" ]; then echo "::error::Set the real ADMOB_IOS_APP_ID variable/secret; the Google sample ID is rejected."; exit 1; fi
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.23.3"
+      - name: Install dependencies and prepare native runtime
+        run: |
+          npm install --no-audit --no-fund
+          npm run prepare:assets
+          npm run patch:callkeep
+          npm run patch:expo-fullscreen
+          npm run prepare:karaboz-native
+      - name: Verify Expo account and linked project
+        run: |
+          npx --yes eas-cli@latest whoami
+          npx --yes eas-cli@latest project:info
+      - name: Build signed iOS production IPA
+        run: |
+          mkdir -p dist
+          npx --yes eas-cli@latest build --platform ios --profile production --local --non-interactive --output ./dist/Guftin-1.6.2-production.ipa
+          test -s ./dist/Guftin-1.6.2-production.ipa
+      - name: Verify IPA signature and bundle identifier
+        run: |
+          set -euo pipefail
+          mkdir -p .qa-ipa
+          unzip -q ./dist/Guftin-1.6.2-production.ipa -d .qa-ipa
+          APP="$(find .qa-ipa/Payload -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$APP"
+          codesign --verify --deep --strict "$APP"
+          BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")"
+          BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")"
+          echo "Bundle: $BUNDLE_ID; version: $VERSION; build: $BUILD"
+          test "$BUNDLE_ID" = "com.guftin.app"
+          test "$VERSION" = "1.6.2"
+          test "$BUILD" = "18"
+      - name: Upload iOS production IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Guftin-1.6.2-iOS-Production
+          path: apps/kingchat/dist/Guftin-1.6.2-production.ipa
+          if-no-files-found: error
+          retention-days: 30

@@ -1,4 +1,4 @@
-import { calculate } from './aiTools';
+import { calculate } from './calculator';
 const checks: Array<[string, () => boolean]> = [
  ['precedence', () => calculate('2 + 3 * 4') === 14],
  ['parentheses', () => calculate('(2 + 3) * 4') === 20],
