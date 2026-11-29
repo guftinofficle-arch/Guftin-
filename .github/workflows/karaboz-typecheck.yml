@@ -37,3 +37,5 @@ jobs:
         run: node --check app.config.js
       - name: TypeScript validation
         run: npm run typecheck
+      - name: Adaptive model selection tests
+        run: npm run test:karaboz-model
