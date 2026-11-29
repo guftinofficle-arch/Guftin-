@@ -41,7 +41,7 @@ for each row execute function private.kc_enforce_community_announcement_sender()
 
 -- Any community member may create a group inside the community. Group participants
 -- must still be contacts selected by the creator; group ownership remains with creator.
-create or replace function public.kc_create_community_group(p_community_id uuid,p_title text,p_member_ids uuid[])
+create or replace function public.kc_create_community_group(p_community_id uuid,p_title text,p_member_ids uuid[] default '{}'::uuid[])
 returns uuid language plpgsql security definer set search_path='' as $$
 declare
   v_id uuid;
