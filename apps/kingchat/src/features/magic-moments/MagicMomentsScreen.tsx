@@ -415,7 +415,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    {comments.map(row=><View key={row.id} style={{backgroundColor:colors.panel,borderRadius:12,padding:12,marginBottom:7}}><Text style={{color:colors.white}}>{row.body}</Text><Text style={{color:colors.muted,fontSize:10,marginTop:5}}>{new Date(row.created_at).toLocaleString()}</Text></View>)}
    <Field value={comment} onChangeText={setComment} placeholder="Write a comment…"/>
    <Button disabled={!comment.trim()} onPress={()=>void postComment()} style={{backgroundColor:colors.purple}}><Text style={{color:'#fff',fontWeight:'900'}}>Post comment</Text></Button>
-  </ScrollView>:birthdayIntroOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:36}}>
+  </ScrollView>:birthdayIntroOpen&&!birthdayPreviewOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:36}}>
    <View style={{backgroundColor:'#eaf7ef',borderRadius:25,padding:20,borderWidth:1,borderColor:colors.line,overflow:'hidden'}}>
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
      <Text style={{fontSize:10,color:colors.gold,fontWeight:'900',letterSpacing:1.3}}>A LITTLE MAGIC FOR THEIR BIG DAY</Text>
