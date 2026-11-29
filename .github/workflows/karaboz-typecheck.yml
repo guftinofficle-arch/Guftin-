@@ -41,5 +41,7 @@ jobs:
         run: npm run test:karaboz-model
       - name: Multilingual prompt tests
         run: npm run test:karaboz-language
-      - name: Safe AI tools tests\n        run: npm run test:karaboz-tools\n      - name: Model manager lifecycle tests
+      - name: Safe AI tools tests
+        run: npm run test:karaboz-tools
+      - name: Model manager lifecycle tests
         run: npm run test:karaboz-manager
