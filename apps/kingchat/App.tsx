@@ -3155,13 +3155,13 @@ function GuftinApp() {
   const loadCommunityDetails=async(community:any)=>{
     if(!community?.id||!session?.user?.id)return;
     const communityCacheKey='guftin-cache-community:'+session.user.id+':'+community.id;
-    setSelectedCommunity(community);setCommunityDetailsLoading(true);setCommunityInviteCode('');
+    setSelectedCommunity(community);setCommunityDetailsLoading(true);setCommunityInviteCode('');setCommunityMembers([]);
     try{
       const cachedRaw=await AsyncStorage.getItem(communityCacheKey);
       if(cachedRaw){
         const cached=JSON.parse(cachedRaw);
         if(cached&&Array.isArray(cached.members)&&Array.isArray(cached.groups)){
-          setCommunityMembers(cached.members);
+          setCommunityMembers(community.role==='owner'?cached.members:[]);
           setCommunityGroups(cached.groups);
           setCommunityAnnouncementConversationId(cached.announcementConversationId||null);
           if(cached.inviteCode)setCommunityInviteCode(cached.inviteCode);
@@ -5160,9 +5160,15 @@ function GuftinApp() {
     setChatDetailsLoading(true);
     try{
       let canViewGroupRoster=true;
+      let canManageGroup=false;
       if(active.kind==='group'){
-        const {data:communityLink,error:communityLinkError}=await supabase.from('kc_community_groups').select('community_id').eq('conversation_id',active.id).maybeSingle();
+        const [{data:communityLink,error:communityLinkError},{data:myGroupMembership,error:myGroupMembershipError}]=await Promise.all([
+          supabase.from('kc_community_groups').select('community_id').eq('conversation_id',active.id).maybeSingle(),
+          supabase.from('kc_conversation_members').select('role').eq('conversation_id',active.id).eq('user_id',session.user.id).maybeSingle()
+        ]);
         if(communityLinkError)throw communityLinkError;
+        if(myGroupMembershipError)throw myGroupMembershipError;
+        canManageGroup=myGroupMembership?.role==='owner'||myGroupMembership?.role==='admin';
         if(communityLink?.community_id){
           const {data:communityOwner,error:communityOwnerError}=await supabase.from('kc_communities').select('owner_id').eq('id',communityLink.community_id).single();
           if(communityOwnerError)throw communityOwnerError;
@@ -5187,7 +5193,7 @@ function GuftinApp() {
       }));
       const groupPhotoSigned=conversation.photo_url?await getSignedMediaUrl(conversation.photo_url):null;
       setGroupEditTitle(conversation.title||'');
-      setChatDetails({conversation:{...conversation,photo_signed_url:groupPhotoSigned},canViewRoster:canViewGroupRoster,members:details.map((m:any)=>({...m,role:m.user_id===conversation.created_by?'owner':m.role}))});
+      setChatDetails({conversation:{...conversation,photo_signed_url:groupPhotoSigned},canViewRoster:canViewGroupRoster,canManageGroup:canManageGroup||conversation.created_by===session.user.id,members:details.map((m:any)=>({...m,role:m.user_id===conversation.created_by?'owner':m.role}))});
       setChatDetailsOpen(true);
     }catch(e:any){
       Alert.alert('Details could not load',e?.message||'Please try again.');
@@ -5703,7 +5709,7 @@ function GuftinApp() {
           {chatDetails.conversation.kind==='group'?<>
             <View style={{backgroundColor:C.white,borderRadius:18,padding:16,marginBottom:12}}>
               <Text style={{fontSize:14,fontWeight:'900',color:C.ink,marginBottom:10}}>Group management</Text>
-              <TextInput value={groupEditTitle} onChangeText={setGroupEditTitle} maxLength={60} placeholder="Group name" style={{backgroundColor:C.paper,borderRadius:12,padding:12,color:C.ink}}/><Btn disabled={groupAdminBusy} onPress={()=>void saveGroupDetails()} style={{backgroundColor:C.green,padding:11,borderRadius:11,marginTop:8,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'900'}}>Save group name</Text></Btn><Btn disabled={groupAdminBusy} onPress={()=>void chooseGroupPhoto()} style={{backgroundColor:C.mint,padding:11,borderRadius:11,marginTop:8,alignItems:'center'}}><Text style={{color:C.green,fontWeight:'900'}}>Change group logo / photo</Text></Btn>
+              {chatDetails.canManageGroup?<><TextInput value={groupEditTitle} onChangeText={setGroupEditTitle} maxLength={60} placeholder="Group name" style={{backgroundColor:C.paper,borderRadius:12,padding:12,color:C.ink}}/><Btn disabled={groupAdminBusy} onPress={()=>void saveGroupDetails()} style={{backgroundColor:C.green,padding:11,borderRadius:11,marginTop:8,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'900'}}>Save group name</Text></Btn><Btn disabled={groupAdminBusy} onPress={()=>void chooseGroupPhoto()} style={{backgroundColor:C.mint,padding:11,borderRadius:11,marginTop:8,alignItems:'center'}}><Text style={{color:C.green,fontWeight:'900'}}>Change group logo / photo</Text></Btn></>:<Text style={{fontSize:11,color:C.muted}}>Only the group owner or an admin can change its name or photo.</Text>}
             </View>
             {chatDetails.canViewRoster===false?<View style={{backgroundColor:C.white,borderRadius:18,padding:16}}><Text style={{fontSize:12,color:C.muted}}>This community group’s member list is private and can only be viewed by the community owner.</Text></View>:<View style={{backgroundColor:C.white,borderRadius:18,padding:16}}>
               <Text style={{fontSize:14,fontWeight:'900',color:C.ink,marginBottom:8}}>Participants · {chatDetails.members.length}</Text>
