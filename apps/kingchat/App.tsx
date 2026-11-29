@@ -279,7 +279,7 @@ const THEMES:any = {
   sunset:{ink:'#472b2b',muted:'#987c73',green:'#d45b42',mint:'#ffede4',paper:'#fff7f2',white:'#fff',line:'#f3e4dc',red:'#b63f4b'},
   night:{ink:'#edf3ff',muted:'#9baac0',green:'#77b9ff',mint:'#223d5d',paper:'#101a2b',white:'#1a2940',line:'#2a3b54',red:'#ff8894'}
 };
-type Chat = { id:string; name:string; avatar:string; avatarUrl?:string; color:string; last:string; time:string; unread:number; online:boolean; kind:string; lastAt:number; communityId?:string; isCommunityAdmin?:boolean; isOfficial?:boolean; isVerified?:boolean; isChannelOwner?:boolean; inviteCode?:string; isPublic?:boolean; ownerId?:string; description?:string; hasConversationActivity?:boolean; hasCallActivity?:boolean; pendingContactId?:string; hasPendingActivity?:boolean };
+type Chat = { id:string; name:string; avatar:string; avatarUrl?:string; color:string; last:string; time:string; unread:number; online:boolean; kind:string; lastAt:number; communityId?:string; communityRole?:string; isCommunityAdmin?:boolean; isOfficial?:boolean; isVerified?:boolean; isChannelOwner?:boolean; inviteCode?:string; isPublic?:boolean; ownerId?:string; description?:string; hasConversationActivity?:boolean; hasCallActivity?:boolean; pendingContactId?:string; hasPendingActivity?:boolean };
 type Message = { id:string; conversation_id:string; sender_id:string|null; body:string|null; message_type:string; attachment_url?:string|null; created_at:string; edited_at?:string|null; mine:boolean; deleted_at?:string|null; pending?:boolean };
 const sortInboxChats=(items:Chat[])=>items.slice().sort((a,b)=>(Number(!!b.isOfficial)-Number(!!a.isOfficial))||((Number(b.lastAt)||0)-(Number(a.lastAt)||0)));
 const isGuftinUuid=(value:any):value is string=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
@@ -5159,9 +5159,19 @@ function GuftinApp() {
     if(!active||!session||chatDetailsLoading)return;
     setChatDetailsLoading(true);
     try{
+      let canViewGroupRoster=true;
+      if(active.kind==='group'){
+        const {data:communityLink,error:communityLinkError}=await supabase.from('kc_community_groups').select('community_id').eq('conversation_id',active.id).maybeSingle();
+        if(communityLinkError)throw communityLinkError;
+        if(communityLink?.community_id){
+          const {data:communityOwner,error:communityOwnerError}=await supabase.from('kc_communities').select('owner_id').eq('id',communityLink.community_id).single();
+          if(communityOwnerError)throw communityOwnerError;
+          canViewGroupRoster=communityOwner?.owner_id===session.user.id;
+        }
+      }
       const [{data:conversation,error:conversationError},{data:members,error:membersError}]=await Promise.all([
         supabase.from('kc_conversations').select('id,kind,title,photo_url,created_at,created_by').eq('id',active.id).single(),
-        supabase.from('kc_conversation_members').select('user_id,role,joined_at').eq('conversation_id',active.id)
+        canViewGroupRoster?supabase.from('kc_conversation_members').select('user_id,role,joined_at').eq('conversation_id',active.id):Promise.resolve({data:[],error:null})
       ]);
       if(conversationError)throw conversationError;
       if(membersError)throw membersError;
