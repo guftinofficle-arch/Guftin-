@@ -30,7 +30,10 @@ describe('Magic Moments Birthday Surprise flow', () => {
   it('saves the birthday card design, selected photo and birthday date to a real moment', () => {
     assert.match(screen, /birthday_card_design:birthdayCardDesign/);
     assert.match(screen, /cover_object_path:coverPath/);
-    assert.match(screen, /birthdayDate\.trim\(\)\+'T09:00:00\+05:00'/);
+    assert.match(screen, /birthday_date:birthdayDate\.trim\(\)/);
+    assert.match(screen, /birthdayRevealDate\.trim\(\)\+'T'\+birthdayRevealTime\.trim\(\)/);
+    assert.match(screen, /Reveal schedule required/);
+    assert.match(screen, /Surprise reveal schedule/);
     assert.match(screen, /selected\.cover_signed_url/);
   });
 

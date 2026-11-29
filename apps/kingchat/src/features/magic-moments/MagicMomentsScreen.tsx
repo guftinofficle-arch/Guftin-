@@ -64,6 +64,8 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  const [birthdayIntroOpen,setBirthdayIntroOpen]=useState(false);
  const [birthdayName,setBirthdayName]=useState('');
  const [birthdayDate,setBirthdayDate]=useState('');
+ const [birthdayRevealDate,setBirthdayRevealDate]=useState('');
+ const [birthdayRevealTime,setBirthdayRevealTime]=useState('09:00');
  const [birthdayPreviewOpen,setBirthdayPreviewOpen]=useState(false);
  const [birthdayInviteUsername,setBirthdayInviteUsername]=useState('');
  const [birthdayInvitees,setBirthdayInvitees]=useState<any[]>([]);
@@ -247,12 +249,18 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   if(kind==='birthday'&&!/^\d{4}-\d{2}-\d{2}$/.test(birthdayDate.trim()))return Alert.alert('Date format','Enter the date as YYYY-MM-DD.');
   const momentTitle=kind==='birthday'?(title.trim()||('Happy Birthday, '+birthdayName.trim()+'!')):title.trim();
   if(!momentTitle)return Alert.alert('Add a title','Enter a name for this moment.');
+  if(kind==='birthday'&&mode==='send'&&!birthdayRevealDate.trim())return Alert.alert('Reveal schedule required','Choose a future reveal date and time before sending this surprise.');
   setBusy(true);
   try{
    let date:Date|null=null;
    if(kind==='birthday'){
-    date=new Date(birthdayDate.trim()+'T09:00:00+05:00');
-    if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==birthdayDate.trim())throw new Error('Enter a real birthday date in YYYY-MM-DD format.');
+    const birthdayCheck=new Date(birthdayDate.trim()+'T12:00:00+05:00');
+    if(Number.isNaN(birthdayCheck.getTime())||birthdayCheck.toISOString().slice(0,10)!==birthdayDate.trim())throw new Error('Enter a real birthday date in YYYY-MM-DD format.');
+    if(birthdayRevealDate.trim()){
+     if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthdayRevealDate.trim())||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(birthdayRevealTime.trim()))throw new Error('Enter a valid reveal date and time.');
+     date=new Date(birthdayRevealDate.trim()+'T'+birthdayRevealTime.trim()+':00+05:00');
+     if(Number.isNaN(date.getTime())||date.getTime()<=Date.now())throw new Error('Reveal time must be in the future. Choose a later date and time.');
+    }else date=null;
    }else{
     date=revealAt.trim()?new Date(revealAt.trim()):null;
     if(revealAt.trim()&&(!date||Number.isNaN(date.getTime())))throw new Error('Enter reveal date/time in ISO format, e.g. 2027-01-01T09:00:00+05:00.');
@@ -270,7 +278,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     recipient_id:recipientId,reveal_at:date?.toISOString()||null,
     timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',
     status:mode==='draft'?'draft':date&&['secret_surprise','birthday','capsule','anniversary'].includes(kind)?'scheduled':'draft',
-    settings:{reveal_requires_owner:true,created_from:'guftin_mobile',...(kind==='birthday'?{birthday_person_name:birthdayName.trim(),birthday_card_design:birthdayCardDesign,pending_invitee_ids:mode==='draft'?birthdayInvitees.map((item:any)=>item.id):[]}: {})}
+    settings:{reveal_requires_owner:true,created_from:'guftin_mobile',...(kind==='birthday'?{birthday_person_name:birthdayName.trim(),birthday_date:birthdayDate.trim(),birthday_card_design:birthdayCardDesign,pending_invitee_ids:mode==='draft'?birthdayInvitees.map((item:any)=>item.id):[]}: {})}
    }).select().single();
    if(error)throw error;
    if(kind==='birthday'&&birthdayPhotoAsset?.uri){
@@ -294,7 +302,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
      await writeMomentNotification({recipient_id:invitee.id,moment_id:data.id,notification_type:'invite',title:kind==='birthday'?'A Birthday Surprise invitation':kind==='capsule'?'A Memory Capsule invitation':'A Magic Moment invitation',body:kind==='birthday'?'You have been invited to add a birthday wish or memory.':kind==='capsule'?'You have been invited to add photos, videos and written memories to a shared capsule.':'You have been invited to share a memory in Guftin.',safe_payload:{moment_id:data.id}});
     }
    }
-   setCreateOpen(false);setBirthdayIntroOpen(false);setBirthdayPreviewOpen(false);setTitle('');setDescription('');setRevealAt('');setRecipient('');setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayInvitees([]);setBirthdayInviteUsername('');setCapsuleInvitees([]);setCapsuleInviteUsername('');setCapsuleIntroOpen(false);
+   setCreateOpen(false);setBirthdayIntroOpen(false);setBirthdayPreviewOpen(false);setTitle('');setDescription('');setRevealAt('');setRecipient('');setBirthdayName('');setBirthdayDate('');setBirthdayRevealDate('');setBirthdayRevealTime('09:00');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setBirthdayInvitees([]);setBirthdayInviteUsername('');setCapsuleInvitees([]);setCapsuleInviteUsername('');setCapsuleIntroOpen(false);
    await load();await openMoment(data);
    if(kind==='birthday'&&mode==='draft')Alert.alert('Draft saved','Your Birthday Surprise is saved privately. No friends have been notified.');
    else if(kind==='birthday'&&mode==='send')Alert.alert('Surprise sent','Your Birthday Surprise is saved and invitations have been sent.');
@@ -614,7 +622,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
      <View style={{flex:1}}><Text style={{fontSize:12,fontWeight:'900',color:colors.white}}>{heading}</Text><Text style={{fontSize:11,color:colors.muted,lineHeight:16,marginTop:3}}>{detail}</Text></View>
     </View>)}
    </View>
-   <Button onPress={()=>{setKind('birthday');setBirthdayName('');setBirthdayDate('');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setTitle('');setDescription('');setRevealAt('');setRecipient('');setCreateOpen(true);}} style={{backgroundColor:'#8d43ff',paddingVertical:17,borderRadius:16,marginTop:15}}>
+   <Button onPress={()=>{setKind('birthday');setBirthdayName('');setBirthdayDate('');setBirthdayRevealDate('');setBirthdayRevealTime('09:00');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setTitle('');setDescription('');setRevealAt('');setRecipient('');setCreateOpen(true);}} style={{backgroundColor:'#8d43ff',paddingVertical:17,borderRadius:16,marginTop:15}}>
     <Text style={{color:'#fff',fontSize:15,fontWeight:'900'}}>🎂  Create Birthday Surprise</Text>
    </Button>
    <Text style={{color:colors.muted,fontSize:10,textAlign:'center',marginTop:9}}>You can invite contributors and add more birthday memories after creating it.</Text>
@@ -670,6 +678,15 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
       <TouchableOpacity onPress={()=>setBirthdayInvitees(current=>current.filter((item:any)=>item.id!==friend.id))} style={{padding:8}}><Text style={{color:'#b34d55',fontSize:11,fontWeight:'900'}}>Remove</Text></TouchableOpacity>
      </View>)}
     </View>:<Text style={{fontSize:11,color:colors.muted,textAlign:'center',paddingVertical:16}}>No friends added yet.</Text>}
+   </View>
+   <View style={{backgroundColor:colors.panel,borderRadius:18,padding:15,borderWidth:1,borderColor:colors.line,marginTop:13}}>
+    <Text style={{fontSize:15,fontWeight:'900',color:colors.white}}>⏰ Surprise reveal schedule</Text>
+    <Text style={{fontSize:11,color:colors.muted,lineHeight:17,marginTop:4}}>Birthday date is separate from the reveal time. Set a future date and time to keep the surprise locked until then.</Text>
+    <Label>REVEAL DATE (YYYY-MM-DD)</Label>
+    <TextInput value={birthdayRevealDate} onChangeText={setBirthdayRevealDate} placeholder="2027-01-01" placeholderTextColor="#aaa4dc" keyboardType="numbers-and-punctuation" maxLength={10} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:12}}/>
+    <Label>REVEAL TIME (24-HOUR, PAKISTAN TIME)</Label>
+    <TextInput value={birthdayRevealTime} onChangeText={setBirthdayRevealTime} placeholder="09:00" placeholderTextColor="#aaa4dc" keyboardType="numbers-and-punctuation" maxLength={5} style={{backgroundColor:'#100d32',borderWidth:1,borderColor:colors.line,borderRadius:12,padding:13,color:colors.white,marginBottom:5}}/>
+    <Text style={{fontSize:10,color:colors.muted}}>Example: 09:30 means 9:30 AM. The reveal date and time must be in the future.</Text>
    </View>
    <View style={{backgroundColor:colors.panel2,borderRadius:15,padding:13,marginTop:13}}>
     <Text style={{fontSize:12,color:colors.white,fontWeight:'900'}}>💌 How this works</Text>
