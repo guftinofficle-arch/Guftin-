@@ -26,7 +26,7 @@ public class KarabozDeviceModule: Module {
 
       return [
         "availableMemoryMB": Double(availableBytes) / (1024.0 * 1024.0),
-        "lowMemory": thermal == "critical",
+        "lowMemory": availableBytes < (256 * 1024 * 1024),
         "thermalState": thermal,
         "isLowRamDevice": false,
         "supportedAbis": [],
