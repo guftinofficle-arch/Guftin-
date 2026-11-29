@@ -8,7 +8,7 @@ import { HolospaceTimelineScreen } from '../holospace/HolospaceTimelineScreen';
 type MomentKind='birthday'|'capsule'|'future_message'|'secret_surprise'|'together'|'anniversary';
 type Moment=any;
 const KINDS:{id:MomentKind;title:string;subtitle:string;emoji:string}[]=[
- {id:'birthday',title:'Magic Birthday',subtitle:'Collect wishes, photos and videos for a birthday reveal',emoji:'🎂'},
+ {id:'birthday',title:'Birthday Surprise',subtitle:'Create a birthday surprise with wishes, photos and videos',emoji:'🎂'},
  {id:'capsule',title:'Memory Capsule',subtitle:'Keep a private collection of memories for later',emoji:'🕰️'},
  {id:'future_message',title:'Future Message',subtitle:'Send an encrypted message to a future date',emoji:'💌'},
  {id:'secret_surprise',title:'Secret Surprise',subtitle:'Hide a surprise until its reveal time',emoji:'🎁'},
@@ -31,6 +31,8 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  const [comment,setComment]=useState('');
  const [busy,setBusy]=useState(false);
  const [createOpen,setCreateOpen]=useState(false);
+ const [birthdayIntroOpen,setBirthdayIntroOpen]=useState(false);
+ const [birthdayName,setBirthdayName]=useState('');
  const [kind,setKind]=useState<MomentKind>('birthday');
  const [title,setTitle]=useState('');
  const [description,setDescription]=useState('');
@@ -125,9 +127,12 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  };
 
  const createMoment=async()=>{
-  if(!title.trim())return Alert.alert('Add a title','Enter a name for this moment.');
+  if(kind==='birthday'&&!birthdayName.trim())return Alert.alert('Birthday name required','Enter the name of the person this surprise is for.');
+  const momentTitle=kind==='birthday'?(title.trim()||('Happy Birthday, '+birthdayName.trim()+'!')):title.trim();
+  if(!momentTitle)return Alert.alert('Add a title','Enter a name for this moment.');
   setBusy(true);
   try{
+   if(kind==='birthday'&&!revealAt.trim())throw new Error('Add the birthday date and reveal time to schedule this surprise.');
    const date=revealAt.trim()?new Date(revealAt.trim()):null;
    if(revealAt.trim()&&(!date||Number.isNaN(date.getTime())))throw new Error('Enter reveal date/time in ISO format, e.g. 2027-01-01T09:00:00+05:00.');
    if(date&&date.getTime()<=Date.now())throw new Error('Reveal time must be in the future.');
@@ -139,11 +144,11 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     recipientId=recipientProfile.id;
    }
    const {data,error}=await supabase.from('magic_moments').insert({
-    creator_id:userId,kind,title:title.trim(),description:description.trim(),
+    creator_id:userId,kind,title:momentTitle,description:description.trim(),
     recipient_id:recipientId,reveal_at:date?.toISOString()||null,
     timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',
     status:date&&['secret_surprise','birthday','capsule','anniversary'].includes(kind)?'scheduled':'draft',
-    settings:{reveal_requires_owner:true,created_from:'guftin_mobile'}
+    settings:{reveal_requires_owner:true,created_from:'guftin_mobile',...(kind==='birthday'?{birthday_person_name:birthdayName.trim()}: {})}
    }).select().single();
    if(error)throw error;
    if(recipientId){
@@ -151,7 +156,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     if(memberError&&memberError.code!=='23505')throw memberError;
     await writeMomentNotification({recipient_id:recipientId,moment_id:data.id,notification_type:'invite',title:'A Magic Moment invitation',body:'You have been invited to share a memory in Guftin.',safe_payload:{moment_id:data.id}});
    }
-   setCreateOpen(false);setTitle('');setDescription('');setRevealAt('');setRecipient('');
+   setCreateOpen(false);setBirthdayIntroOpen(false);setTitle('');setDescription('');setRevealAt('');setRecipient('');setBirthdayName('');
    await load();await openMoment(data);
   }catch(e:any){Alert.alert('Moment not created',e.message||'Please try again.');}
   finally{setBusy(false);}
@@ -288,7 +293,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   }catch(e:any){Alert.alert('Could not accept invitation',e.message||'Please try again.');}
   finally{setBusy(false);}
  };
- const closeMoment=()=>{setSelected(null);setItems([]);setComments([]);setMembers([]);setMyMembership(null);};
+ const closeMoment=()=>{setSelected(null);setItems([]);setComments([]);setMembers([]);setMyMembership(null);setBirthdayIntroOpen(false);};
  const statusColor=(s:string)=>s==='revealed'?'#087e55':s==='scheduled'?'#9a6b08':s==='cancelled'?'#c74768':colors.muted;
 
  if(holospaceTimelineOpen)return <HolospaceTimelineScreen userId={userId} onClose={()=>setHolospaceTimelineOpen(false)}/>;
@@ -296,9 +301,9 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
  return <View style={{flex:1,backgroundColor:colors.bg}}>
   <StatusBar barStyle="dark-content" backgroundColor={colors.bg}/>
   <View style={{paddingHorizontal:16,paddingTop:9,paddingBottom:12,minHeight:66,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:colors.line,backgroundColor:colors.panel,elevation:3,shadowColor:'#17633f',shadowOpacity:0.06,shadowRadius:5,shadowOffset:{width:0,height:2}}}>
-   <TouchableOpacity accessibilityRole="button" accessibilityLabel={selected?'Back to Magic Moments':'Back to chats'} onPress={selected?closeMoment:onBack} style={{width:42,height:42,borderRadius:15,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:27,fontWeight:'700'}}>‹</Text></TouchableOpacity>
-   <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:colors.white,fontSize:21,fontWeight:'900'}}>Magic Moments</Text><Text numberOfLines={1} style={{color:colors.muted,fontSize:11,marginTop:2}}>Make memories that last</Text></View>
-   {!selected?<Button onPress={()=>setCreateOpen(true)} style={{backgroundColor:colors.purple,paddingHorizontal:14,marginLeft:9}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Button>:null}
+   <TouchableOpacity accessibilityRole="button" accessibilityLabel={selected?'Back to Magic Moments':birthdayIntroOpen?'Back to occasions':'Back to chats'} onPress={selected?closeMoment:birthdayIntroOpen?()=>setBirthdayIntroOpen(false):onBack} style={{width:42,height:42,borderRadius:15,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center',marginRight:10}}><Text style={{color:colors.gold,fontSize:27,fontWeight:'700'}}>‹</Text></TouchableOpacity>
+   <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:colors.white,fontSize:21,fontWeight:'900'}}>{birthdayIntroOpen?'Birthday Surprise':'Magic Moments'}</Text><Text numberOfLines={1} style={{color:colors.muted,fontSize:11,marginTop:2}}>{birthdayIntroOpen?'Make their birthday unforgettable':'Make memories that last'}</Text></View>
+   {!selected&&!birthdayIntroOpen?<Button onPress={()=>setCreateOpen(true)} style={{backgroundColor:colors.purple,paddingHorizontal:14,marginLeft:9}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Button>:null}
   </View>
   {selected?<ScrollView contentContainerStyle={{padding:16,paddingBottom:40}}>
    <View style={{backgroundColor:colors.panel,borderRadius:20,padding:18,borderWidth:1,borderColor:colors.line}}>
@@ -339,13 +344,54 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
    {comments.map(row=><View key={row.id} style={{backgroundColor:colors.panel,borderRadius:12,padding:12,marginBottom:7}}><Text style={{color:colors.white}}>{row.body}</Text><Text style={{color:colors.muted,fontSize:10,marginTop:5}}>{new Date(row.created_at).toLocaleString()}</Text></View>)}
    <Field value={comment} onChangeText={setComment} placeholder="Write a comment…"/>
    <Button disabled={!comment.trim()} onPress={()=>void postComment()} style={{backgroundColor:colors.purple}}><Text style={{color:'#fff',fontWeight:'900'}}>Post comment</Text></Button>
+  </ScrollView>:birthdayIntroOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:36}}>
+   <View style={{backgroundColor:'#eaf7ef',borderRadius:25,padding:20,borderWidth:1,borderColor:colors.line,overflow:'hidden'}}>
+    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+     <Text style={{fontSize:10,color:colors.gold,fontWeight:'900',letterSpacing:1.3}}>A LITTLE MAGIC FOR THEIR BIG DAY</Text>
+     <Text style={{fontSize:25}}>✨</Text>
+    </View>
+    <View style={{alignItems:'center',paddingTop:13,paddingBottom:10}}>
+     <Text style={{fontSize:62}}>🎂</Text>
+     <Text style={{fontSize:27,fontWeight:'900',color:colors.white,textAlign:'center',marginTop:8}}>Make a birthday unforgettable</Text>
+     <Text style={{fontSize:13,color:colors.muted,lineHeight:20,textAlign:'center',marginTop:9}}>Create a personal surprise filled with warm wishes, favourite photos and little memories from the people who matter.</Text>
+    </View>
+    <View style={{backgroundColor:'#ffffff',borderRadius:21,padding:16,borderWidth:1,borderColor:'#d6ecdf',marginTop:8}}>
+     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+      <Text style={{fontSize:10,fontWeight:'900',color:colors.gold,letterSpacing:1}}>A SPECIAL BIRTHDAY CARD</Text>
+      <Text style={{fontSize:18}}>🎈</Text>
+     </View>
+     <Text style={{fontSize:25,fontWeight:'900',color:'#173b2c',textAlign:'center',marginTop:12}}>Happy Birthday!</Text>
+     <Text style={{fontSize:12,color:colors.muted,textAlign:'center',marginTop:5}}>A surprise made just for you</Text>
+     <View style={{flexDirection:'row',gap:7,marginTop:16,alignItems:'center',justifyContent:'center'}}>
+      <View style={{width:'29%',height:88,borderRadius:13,backgroundColor:'#d7f0e1',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:28}}>🎁</Text></View>
+      <View style={{width:'29%',height:104,borderRadius:13,backgroundColor:'#fff0c9',alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:'#f4d88b'}}><Text style={{fontSize:36}}>🎂</Text></View>
+      <View style={{width:'29%',height:88,borderRadius:13,backgroundColor:'#e8e1fb',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:28}}>🎉</Text></View>
+     </View>
+     <Text style={{fontSize:10,color:colors.muted,textAlign:'center',marginTop:12}}>Wishes • Photos • Videos • Shared memories</Text>
+    </View>
+   </View>
+   <View style={{backgroundColor:colors.panel,borderRadius:19,padding:16,marginTop:14,borderWidth:1,borderColor:colors.line}}>
+    <Text style={{fontSize:15,fontWeight:'900',color:colors.white,marginBottom:12}}>Make it special with Guftin</Text>
+    {[
+     ['💌','Personal birthday message','Add a title and a heartfelt note for the birthday person.'],
+     ['📸','Collect photos and videos','Invite friends to contribute their favourite memories.'],
+     ['⏳','Choose the reveal time','Set the birthday date and watch the countdown together.']
+    ].map(([emoji,heading,detail])=><View key={heading} style={{flexDirection:'row',alignItems:'flex-start',gap:11,marginBottom:13}}>
+     <View style={{width:39,height:39,borderRadius:13,backgroundColor:colors.panel2,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20}}>{emoji}</Text></View>
+     <View style={{flex:1}}><Text style={{fontSize:12,fontWeight:'900',color:colors.white}}>{heading}</Text><Text style={{fontSize:11,color:colors.muted,lineHeight:16,marginTop:3}}>{detail}</Text></View>
+    </View>)}
+   </View>
+   <Button onPress={()=>{setKind('birthday');setBirthdayName('');setTitle('');setDescription('');setRevealAt('');setRecipient('');setCreateOpen(true);}} style={{backgroundColor:'#087e55',paddingVertical:17,borderRadius:16,marginTop:15}}>
+    <Text style={{color:'#fff',fontSize:15,fontWeight:'900'}}>🎂  Create Birthday Surprise</Text>
+   </Button>
+   <Text style={{color:colors.muted,fontSize:10,textAlign:'center',marginTop:9}}>You can invite contributors and add more birthday memories after creating it.</Text>
   </ScrollView>:<ScrollView contentContainerStyle={{padding:16,paddingBottom:30}}>
    {notifications.length?<View style={{backgroundColor:'#eaf7ef',borderRadius:15,padding:13,marginBottom:14}}><Label>NEW NOTIFICATIONS</Label>{notifications.map(n=><TouchableOpacity key={n.id} onPress={()=>{void markRead(n.id);const m=moments.find(x=>x.id===n.moment_id);if(m)void openMoment(m);}} style={{paddingVertical:8,borderBottomWidth:1,borderColor:'#554d7a'}}><Text style={{color:colors.white,fontWeight:'800'}}>{n.title}</Text><Text style={{color:colors.muted,fontSize:11,marginTop:3}}>{n.body}</Text></TouchableOpacity>)}</View>:null}
    <Button onPress={()=>setHolospaceTimelineOpen(true)} style={{backgroundColor:'#eaf7ef',borderWidth:1,borderColor:colors.line,marginBottom:15,flexDirection:'row',gap:9}}>
     <Text style={{color:colors.gold,fontSize:14,fontWeight:'900'}}>🌌  Open HoloSpace Memory Timeline</Text>
    </Button>
    <Text style={{color:colors.white,fontSize:18,fontWeight:'900',marginBottom:4}}>Create a moment worth keeping</Text><Text style={{color:colors.muted,fontSize:12,lineHeight:18,marginBottom:15}}>Choose a memory space, invite the people involved, then add words, photos or videos.</Text>
-   {KINDS.map(k=><TouchableOpacity key={k.id} onPress={()=>{setKind(k.id);setTitle('');setDescription('');setRevealAt('');setRecipient('');setCreateOpen(true);}} style={{backgroundColor:colors.panel,borderWidth:1,borderColor:colors.line,borderRadius:17,padding:15,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12}}>
+   {KINDS.map(k=><TouchableOpacity key={k.id} onPress={()=>{setKind(k.id);setTitle('');setDescription('');setRevealAt('');setRecipient('');if(k.id==='birthday'){setBirthdayName('');setBirthdayIntroOpen(true);}else{setBirthdayIntroOpen(false);setCreateOpen(true);}}} style={{backgroundColor:colors.panel,borderWidth:1,borderColor:colors.line,borderRadius:17,padding:15,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12}}>
     <View style={{width:48,height:48,borderRadius:15,backgroundColor:'#d9f2e2',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:25}}>{k.emoji}</Text></View><View style={{flex:1}}><Text style={{color:colors.white,fontSize:14,fontWeight:'900'}}>{k.title}</Text><Text style={{color:colors.muted,fontSize:11,marginTop:4,lineHeight:16}}>{k.subtitle}</Text></View><Text style={{color:colors.gold,fontSize:20}}>›</Text>
    </TouchableOpacity>)}
    <Text style={{color:colors.white,fontWeight:'900',fontSize:17,marginTop:14,marginBottom:9}}>My Memories & Shared With Me</Text>
@@ -354,14 +400,23 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   </ScrollView>}
   <Modal visible={createOpen} transparent animationType="slide" onRequestClose={()=>setCreateOpen(false)}>
    <View style={{flex:1,backgroundColor:'#ffffff',justifyContent:'flex-end'}}><View style={{backgroundColor:colors.panel,borderTopLeftRadius:0,borderTopRightRadius:0,padding:20,height:'100%'}}>
-    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:colors.white,fontSize:20,fontWeight:'900'}}>Create {kindInfo.title}</Text><TouchableOpacity onPress={()=>setCreateOpen(false)}><Text style={{color:colors.gold,fontSize:25}}>×</Text></TouchableOpacity></View>
+    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:colors.white,fontSize:20,fontWeight:'900'}}>{kind==='birthday'?'Create Birthday Surprise':'Create '+kindInfo.title}</Text><TouchableOpacity onPress={()=>setCreateOpen(false)}><Text style={{color:colors.gold,fontSize:25}}>×</Text></TouchableOpacity></View>
     <ScrollView keyboardShouldPersistTaps="handled" style={{marginTop:15}}>
-     <Label>MOMENT TYPE</Label><ScrollView horizontal showsHorizontalScrollIndicator={false}>{KINDS.map(k=><Button key={k.id} onPress={()=>setKind(k.id)} style={{marginRight:7,backgroundColor:kind===k.id?colors.purple:colors.panel2}}><Text style={{color:'#fff',fontSize:11}}>{k.emoji} {k.title}</Text></Button>)}</ScrollView>
-     <View style={{height:14}}/><Label>TITLE</Label><Field value={title} onChangeText={setTitle} placeholder="Give this moment a title"/>
-     <Label>DESCRIPTION / MESSAGE</Label><Field value={description} onChangeText={setDescription} placeholder="Add a description…" multiline/>
-     {['birthday','capsule','secret_surprise','anniversary'].includes(kind)?<><Label>OPTIONAL REVEAL DATE & TIME</Label><Field value={revealAt} onChangeText={setRevealAt} placeholder="2027-01-01T09:00:00+05:00"/></>:null}
-     <Label>RECIPIENT USERNAME (OPTIONAL)</Label><Field value={recipient} onChangeText={setRecipient} placeholder="@username"/>
-     <Button disabled={busy||!title.trim()} onPress={()=>void createMoment()} style={{backgroundColor:colors.purple,marginTop:5}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Creating…':'Create Magic Moment'}</Text></Button>
+     {kind==='birthday'?<>
+      <View style={{backgroundColor:colors.panel2,borderRadius:14,padding:12,marginBottom:15}}><Text style={{fontSize:12,color:colors.white,fontWeight:'800'}}>🎉 Your birthday surprise starts here</Text><Text style={{fontSize:11,color:colors.muted,lineHeight:16,marginTop:4}}>Add the birthday person's name, a personal message and the reveal date. You can invite friends to add wishes and photos once the surprise is created.</Text></View>
+      <Label>BIRTHDAY PERSON'S NAME</Label><Field value={birthdayName} onChangeText={setBirthdayName} placeholder="Who is this surprise for?"/>
+      <Label>SURPRISE TITLE (OPTIONAL)</Label><Field value={title} onChangeText={setTitle} placeholder={birthdayName.trim()?'Happy Birthday, '+birthdayName.trim()+'!':'A special birthday surprise'}/>
+      <Label>YOUR BIRTHDAY MESSAGE</Label><Field value={description} onChangeText={setDescription} placeholder="Write a warm birthday message…" multiline/>
+      <Label>BIRTHDAY DATE & REVEAL TIME</Label><Field value={revealAt} onChangeText={setRevealAt} placeholder="2027-01-01T09:00:00+05:00"/>
+      <Text style={{fontSize:10,color:colors.muted,lineHeight:15,marginTop:-5,marginBottom:13}}>Use the birthday reveal date and time in Pakistan time (+05:00). Example: 2027-01-01T09:00:00+05:00</Text>
+     </>:<>
+      <Label>MOMENT TYPE</Label><ScrollView horizontal showsHorizontalScrollIndicator={false}>{KINDS.filter(k=>k.id!=='birthday').map(k=><Button key={k.id} onPress={()=>setKind(k.id)} style={{marginRight:7,backgroundColor:kind===k.id?colors.purple:colors.panel2}}><Text style={{color:'#fff',fontSize:11}}>{k.emoji} {k.title}</Text></Button>)}</ScrollView>
+      <View style={{height:14}}/><Label>TITLE</Label><Field value={title} onChangeText={setTitle} placeholder="Give this moment a title"/>
+      <Label>DESCRIPTION / MESSAGE</Label><Field value={description} onChangeText={setDescription} placeholder="Add a description…" multiline/>
+      {['capsule','secret_surprise','anniversary'].includes(kind)?<><Label>OPTIONAL REVEAL DATE & TIME</Label><Field value={revealAt} onChangeText={setRevealAt} placeholder="2027-01-01T09:00:00+05:00"/></>:null}
+      <Label>RECIPIENT USERNAME (OPTIONAL)</Label><Field value={recipient} onChangeText={setRecipient} placeholder="@username"/>
+     </>}
+     <Button disabled={busy||!title.trim()} onPress={()=>void createMoment()} style={{backgroundColor:colors.purple,marginTop:5}}><Text style={{color:'#fff',fontWeight:'900'}}>{busy?'Creating…':kind==='birthday'?'Create Birthday Surprise':'Create Magic Moment'}</Text></Button>
     </ScrollView>
    </View></View>
   </Modal>
