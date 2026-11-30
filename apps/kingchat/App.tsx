@@ -38,6 +38,7 @@ import { File, Paths } from 'expo-file-system';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ExpoCrypto from 'expo-crypto';
 import { DeviceIdentity, E2EE_MEDIA_PREFIX, E2EE_PREFIX, decryptCallKeyForDevice, decryptMediaForDevice, decryptMessageForDevice, encryptCallKeyForDevices, encryptMediaForDevices, encryptMessageForDevices, loadOrCreateDeviceIdentity } from './src/lib/e2ee';
+import { E2EE_MEDIA_V2_PREFIX, decryptMediaFileForDevice, encryptMediaFileForDevices, uploadResumableMediaFile } from './src/lib/mediaTransfer';
 import { AudioSession, AndroidAudioTypePresets, LiveKitRoom, VideoTrack, isTrackReference, registerGlobals, useLocalParticipant, useParticipants, useRoomContext, useRNE2EEManager, useTracks } from '@livekit/react-native';
 import { Track } from 'livekit-client';
 
@@ -1004,6 +1005,7 @@ function GuftinApp() {
   const [refreshing,setRefreshing]=useState(false);
   const [sending,setSending]=useState(false);
   const [mediaPreparing,setMediaPreparing]=useState(false);
+  const [mediaTransferStatus,setMediaTransferStatus]=useState<Record<string,string>>({});
   const [statuses,setStatuses]=useState<any[]>([]);
   const [selectedStatus,setSelectedStatus]=useState<any|null>(null);
   const [statusOpening,setStatusOpening]=useState(false);
@@ -1694,8 +1696,21 @@ function GuftinApp() {
       cached.message_type===raw.message_type&&!cached.pending&&!raw.deleted_at&&
       typeof cached.body==='string'&&cached.body.length>0&&
       !cached.body.startsWith(E2EE_PREFIX)&&!cached.body.startsWith(E2EE_MEDIA_PREFIX)&&
-      !cached.body.startsWith('🔒');
-    if(typeof body==='string'&&body.startsWith(E2EE_MEDIA_PREFIX)){
+      !cached.body.startsWith(E2EE_MEDIA_V2_PREFIX)&&!cached.body.startsWith('🔒');
+    if(typeof body==='string'&&body.startsWith(E2EE_MEDIA_V2_PREFIX)){
+      try{
+        if(!attachment_url||!deviceIdentity)throw new Error('The local encryption key is not available.');
+        const envelope=JSON.parse(body.slice(E2EE_MEDIA_V2_PREFIX.length));
+        const ext=(String(envelope.fileName||'attachment').split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
+        const encryptedFile=new File(Paths.cache,'guftin-download-'+raw.id+'.enc');
+        if(encryptedFile.exists)encryptedFile.delete();
+        await File.downloadFileAsync(attachment_url,encryptedFile);
+        const localFile=new File(Paths.document,'kc_'+raw.id+'.'+ext);
+        const decrypted=await decryptMediaFileForDevice(encryptedFile,localFile,body,deviceIdentity);
+        if(encryptedFile.exists)encryptedFile.delete();
+        attachment_url=localFile.uri;body=decrypted.fileName;
+      }catch(e:any){attachment_url=null;body='Media is unavailable on this device.';}
+    }else if(typeof body==='string'&&body.startsWith(E2EE_MEDIA_PREFIX)){
       try{
         if(!attachment_url||!deviceIdentity)throw new Error('The local encryption key is not available.');
         const response=await fetch(attachment_url);
@@ -2923,6 +2938,15 @@ function GuftinApp() {
             try{
               const encryptedFile=new File(pending.localFileUri);
               if(!encryptedFile.exists)continue;
+              if(typeof pending.localBody==='string'&&pending.localBody.startsWith(E2EE_MEDIA_V2_PREFIX)){
+                const envelope=JSON.parse(pending.localBody.slice(E2EE_MEDIA_V2_PREFIX.length));
+                const fileName=String(envelope.fileName||pending.fileName||'attachment');
+                const ext=(fileName.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
+                const previewFile=new File(Paths.document,'guftin_media_'+pending.id+'.'+ext);
+                if(!previewFile.exists)await decryptMediaFileForDevice(encryptedFile,previewFile,pending.localBody,deviceIdentity);
+                pendingMediaItems.push({id:pending.localId,conversation_id:conversationId,sender_id:session.user.id,body:pending.message_type==='video'?'Video':pending.message_type==='image'?'Photo':(pending.fileName||'Document'),message_type:pending.message_type,attachment_url:previewFile.uri,created_at:pending.created_at,mine:true,pending:true});
+                continue;
+              }
               const cipher=new Uint8Array(await encryptedFile.arrayBuffer());
               const opened=decryptMediaForDevice(cipher,pending.localBody,deviceIdentity);
               cipher.fill(0);
@@ -3979,32 +4003,21 @@ function GuftinApp() {
     if(!session||!deviceIdentity)throw new Error('Secure chat is not ready.');
     if(clearingConversationIds.current.has(conversationId))throw new Error('This chat is being cleared. Please try again in a moment.');
     const sourceFile=new File(asset.uri);
-    const plainBytes=new Uint8Array(await sourceFile.arrayBuffer());
     const selfDevice={id:deviceIdentity.deviceId,user_id:session.user.id,public_key:deviceIdentity.publicKeyHex};
-    const localEncrypted=encryptMediaForDevices(
-      plainBytes,[selfDevice],deviceIdentity,contentType,
-      asset.fileName||('attachment.'+(messageType==='video'?'mp4':messageType==='image'?'jpg':'bin'))
-    );
-    plainBytes.fill(0);
+    const fileName=asset.fileName||('attachment.'+(messageType==='video'?'mp4':messageType==='image'?'jpg':'bin'));
     const localPath=new File(Paths.document,'guftin-pending-'+id+'.enc');
-    if(localPath.exists)localPath.delete();
-    localPath.create();
-    await localPath.write(localEncrypted.ciphertext);
-    localEncrypted.ciphertext.fill(0);
-    const entry={
-      id,localId,conversation_id:conversationId,message_type:messageType,contentType,
-      fileName:asset.fileName||('attachment.'+(messageType==='video'?'mp4':messageType==='image'?'jpg':'bin')),
-      localBody:localEncrypted.body,localFileUri:localPath.uri,created_at:new Date().toISOString()
-    };
-    if(clearingConversationIds.current.has(conversationId))throw new Error('This chat is being cleared. Please try again in a moment.');
-    const queueKey='guftin-pending-media:'+session.user.id;
-    let queue:any[]=[];
-    try{const raw=await AsyncStorage.getItem(queueKey);queue=raw?JSON.parse(raw):[];if(!Array.isArray(queue))queue=[];}catch{queue=[];}
-    if(clearingConversationIds.current.has(conversationId))throw new Error('This chat is being cleared. Please try again in a moment.');
-    queue.push(entry);
-    await AsyncStorage.setItem(queueKey,JSON.stringify(queue));
-    void AsyncStorage.setItem('guftin-cache-messages:'+session.user.id+':'+conversationId,
-      JSON.stringify(messages[conversationId]||[])).catch(()=>{});
+    try{
+      const encrypted=await encryptMediaFileForDevices(sourceFile,localPath,[selfDevice],deviceIdentity,contentType,fileName,
+        p=>setMediaTransferStatus(prev=>({...prev,[localId]:'Encrypting '+p+'%'})));
+      const entry={id,localId,conversation_id:conversationId,message_type:messageType,contentType,fileName,localBody:encrypted.body,localFileUri:localPath.uri,created_at:new Date().toISOString()};
+      if(clearingConversationIds.current.has(conversationId))throw new Error('This chat is being cleared. Please try again in a moment.');
+      const queueKey='guftin-pending-media:'+session.user.id;
+      let queue:any[]=[];
+      try{const raw=await AsyncStorage.getItem(queueKey);queue=raw?JSON.parse(raw):[];if(!Array.isArray(queue))queue=[];}catch{queue=[];}
+      if(clearingConversationIds.current.has(conversationId))throw new Error('This chat is being cleared. Please try again in a moment.');
+      queue.push(entry);await AsyncStorage.setItem(queueKey,JSON.stringify(queue));
+      void AsyncStorage.setItem('guftin-cache-messages:'+session.user.id+':'+conversationId,JSON.stringify(messages[conversationId]||[])).catch(()=>{});
+    }catch(error){if(localPath.exists)localPath.delete();throw error;}
   };
 
   const flushPendingMedia=useCallback(async(force=false)=>{
@@ -4042,6 +4055,65 @@ function GuftinApp() {
             });
           }
           if(!isGuftinUuid(pending.conversation_id))throw new Error('This saved attachment does not have a valid conversation. Reopen the contact and resend it.');
+          if(typeof pending.localBody==='string'&&pending.localBody.startsWith(E2EE_MEDIA_V2_PREFIX)){
+            const localEncrypted=new File(pending.localFileUri);
+            if(!localEncrypted.exists)throw new Error('The saved offline media file is missing on this phone.');
+            let outboundBody=pending.outboundBody as string|undefined;
+            let outboundFileUri=pending.outboundFileUri as string|undefined;
+            let objectPath=pending.objectPath as string|undefined;
+            let outboundFile=outboundFileUri?new File(outboundFileUri):null;
+            if(!outboundBody||!outboundFileUri||!objectPath||!outboundFile?.exists){
+              const {memberIds,devices}=await getConversationE2eeRoster(pending.conversation_id);
+              if(!memberIds.includes(session.user.id))throw new Error('You are no longer a member of this conversation.');
+              const plaintextFile=new File(Paths.cache,'guftin-plain-'+pending.id+'.tmp');
+              try{
+                await decryptMediaFileForDevice(localEncrypted,plaintextFile,pending.localBody,deviceIdentity);
+                objectPath=session.user.id+'/'+pending.conversation_id+'/queued_'+pending.id+'.enc';
+                outboundFile=new File(Paths.document,'guftin-outbound-'+pending.id+'.enc');
+                const outgoing=await encryptMediaFileForDevices(plaintextFile,outboundFile,devices,deviceIdentity,pending.contentType,pending.fileName);
+                outboundBody=outgoing.body;outboundFileUri=outboundFile.uri;
+                pending.outboundBody=outboundBody;pending.outboundFileUri=outboundFileUri;pending.objectPath=objectPath;pending.tusUploadUrl=undefined;
+                queue[index]=pending;await AsyncStorage.setItem(queueKey,JSON.stringify(queue));
+              }finally{if(plaintextFile.exists)plaintextFile.delete();}
+            }
+            if(!outboundBody||!outboundFileUri||!objectPath||!outboundFile?.exists)throw new Error('The encrypted upload file could not be prepared.');
+            const existing=await supabase.from('kc_messages').select('id,conversation_id,sender_id,message_type,attachment_url,created_at').eq('id',pending.id).maybeSingle();
+            if(existing.error)throw existing.error;
+            let saved=existing.data;
+            if(!saved){
+              if(clearingConversationIds.current.has(pending.conversation_id))continue;
+              const {data:signed}=await supabase.storage.from('chat-media').createSignedUrl(objectPath,60);
+              if(!signed?.signedUrl){
+                await uploadResumableMediaFile(supabase,outboundFile,objectPath,'application/octet-stream',pending.tusUploadUrl,
+                  async(url)=>{pending.tusUploadUrl=url;queue[index]=pending;await AsyncStorage.setItem(queueKey,JSON.stringify(queue));},
+                  (uploaded,total)=>{const pct=Math.floor((uploaded/Math.max(1,total))*100);setMediaTransferStatus(prev=>({...prev,[pending.localId]:'Uploading '+pct+'%'}));}
+                );
+              }
+              if(clearingConversationIds.current.has(pending.conversation_id))continue;
+              const inserted=await supabase.from('kc_messages').insert({id:pending.id,conversation_id:pending.conversation_id,sender_id:session.user.id,body:outboundBody,message_type:pending.message_type,attachment_url:objectPath})
+                .select('id,conversation_id,sender_id,message_type,attachment_url,created_at').single();
+              saved=inserted.data;
+              if(inserted.error){
+                if(inserted.error.code==='23505'){
+                  const duplicate=await supabase.from('kc_messages').select('id,conversation_id,sender_id,message_type,attachment_url,created_at').eq('id',pending.id).maybeSingle();
+                  if(duplicate.error||!duplicate.data)throw inserted.error;
+                  saved=duplicate.data;
+                }else throw inserted.error;
+              }
+            }
+            if(!saved)throw new Error('The media message was not confirmed by the server.');
+            const meta=JSON.parse(pending.localBody.slice(E2EE_MEDIA_V2_PREFIX.length));
+            const extension=(String(meta.fileName||pending.fileName||'mp4').split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
+            const previewFile=new File(Paths.document,'guftin_media_'+pending.id+'.'+extension);
+            await decryptMediaFileForDevice(localEncrypted,previewFile,pending.localBody,deviceIdentity);
+            const sentItem:Message={...saved,body:pending.message_type==='video'?'Video':(pending.fileName||'Photo'),attachment_url:previewFile.uri,mine:true,pending:false};
+            setMessages(prev=>({...prev,[pending.conversation_id]:[...(prev[pending.conversation_id]||[]).filter(item=>item.id!==pending.localId&&item.id!==pending.id),sentItem]}));
+            void dispatchPush('message',saved.id);
+            if(localEncrypted.exists)localEncrypted.delete();
+            if(outboundFile.exists)outboundFile.delete();
+            setMediaTransferStatus(prev=>{const next={...prev};delete next[pending.localId];return next;});
+            continue;
+          }
           let outboundBody=pending.outboundBody as string|undefined;
           let outboundFileUri=pending.outboundFileUri as string|undefined;
           let objectPath=pending.objectPath as string|undefined;
@@ -4135,6 +4207,7 @@ function GuftinApp() {
           const attempts=(Number(pending.attempts)||0)+1;
           const transient=isConnectivityFailure(error);
           const delay=Math.min(transient?120000:900000,(transient?5000:30000)*Math.pow(2,Math.min(attempts-1,6)));
+          setMediaTransferStatus(prev=>({...prev,[pending.localId]:'Paused · will retry'}));
           remaining.push({...pending,attempts,nextAttemptAt:Date.now()+delay,lastError:String(error?.message||error||'Upload failed').slice(0,180)});
           remaining.push(...queue.slice(index+1));
           if(!transient)console.warn('Pending media paused with backoff:',error?.message||error);
@@ -4269,7 +4342,7 @@ function GuftinApp() {
     try{
       let asset=selectedAsset;
       if(!asset){
-        const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images','videos'],allowsEditing:false,quality:0.85,videoMaxDuration:60});
+        const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images','videos'],allowsEditing:false,quality:1});
         if(result.canceled||!result.assets?.length)return;
         asset=result.assets[0];
       }
@@ -5701,7 +5774,7 @@ function GuftinApp() {
           </View>:<Text style={{color:C.ink,fontSize:14,lineHeight:21}}>{item.body||'Attachment'}</Text>}
           {!item.deleted_at&&['image','video'].includes(item.message_type)&&item.attachment_url?<Btn onPress={()=>void saveMediaToGallery(item)} style={{marginTop:7,paddingVertical:6,paddingHorizontal:9,borderRadius:9,backgroundColor:C.paper,alignSelf:'flex-start'}}><Text style={{fontSize:11,color:C.green,fontWeight:'800'}}>↓ Save to gallery</Text></Btn>:null}
           <Text style={{textAlign:'right',fontSize:9,color:C.muted,marginTop:5}}>
-            {timeLabel(item.created_at)}{item.edited_at?' · Edited':''}{item.pending?(isOnline?' · Sending…':' · Queued offline'):item.mine ? " · " + (showReadReceipts && peerLastReadAt && new Date(peerLastReadAt).getTime() >= new Date(item.created_at).getTime() ? "✓✓ Read" : deliveredByMessage[item.id] ? "✓✓ Delivered" : "✓ Sent") : ""}
+            {timeLabel(item.created_at)}{item.edited_at?' · Edited':''}{item.pending?' · '+(mediaTransferStatus[item.id]||(isOnline?'Sending…':'Queued offline')):item.mine ? " · " + (showReadReceipts && peerLastReadAt && new Date(peerLastReadAt).getTime() >= new Date(item.created_at).getTime() ? "✓✓ Read" : deliveredByMessage[item.id] ? "✓✓ Delivered" : "✓ Sent") : ""}
           </Text>
           {item.pending?<Btn onPress={()=>{void flushPendingMessagesRef.current?.(true);void flushPendingMediaRef.current?.(true);}} style={{marginTop:6,alignSelf:'flex-end',paddingHorizontal:10,paddingVertical:5,borderRadius:9,backgroundColor:C.mint}}><Text style={{fontSize:10,color:C.green,fontWeight:'900'}}>↻ Retry sending</Text></Btn>:null}
         </TouchableOpacity>}/>
