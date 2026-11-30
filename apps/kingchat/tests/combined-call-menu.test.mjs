@@ -26,7 +26,7 @@ describe('compact chat call menu', () => {
   it('uses a compact single-line chat title and smaller header controls', () => {
     assert.match(app, /numberOfLines=\{1\} ellipsizeMode="tail" style=\{\{fontWeight:'600',fontSize:16,lineHeight:20/);
     assert.match(app, /minHeight:82,backgroundColor:'#079b5b'/);
-    assert.doesNotMatch(app, /TOOLS<\\/Text>/);
+    assert.doesNotMatch(app, /TOOLS/);
     assert.match(app, /label:'Chat tools',icon:'▦',run:\(\)=>setChatToolsOpen\(true\)/);
   });
 
