@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
 import NetInfo from '@react-native-community/netinfo';
 import {
-  Alert, Animated, AppState, BackHandler, FlatList, Image, KeyboardAvoidingView, Modal,
+  Alert, Animated, AppState, BackHandler, FlatList, Image, Keyboard, KeyboardAvoidingView, Modal,
   Platform, RefreshControl, ScrollView, Share, StatusBar, Switch, Text, TextInput, ToastAndroid,
   TouchableOpacity, View, useWindowDimensions
 } from 'react-native';
@@ -991,6 +991,7 @@ function GuftinApp() {
     activeConversationKindRef.current=active?.kind||null;
   },[active?.id,active?.kind]);
   const [draft,setDraft]=useState('');
+  const [chatKeyboardVisible,setChatKeyboardVisible]=useState(false);
   const [aiDraft,setAiDraft]=useState('');
   const [aiChatId,setAiChatId]=useState<string|null>(null);
   const [aiMessages,setAiMessages]=useState<Array<{role:string;content:string}>>([]);
@@ -1409,6 +1410,19 @@ function GuftinApp() {
   },[session?.user?.id,profile?.id,profile?.username,profileReady,settingsLoaded,pushPermissionReady]);
 
   useEffect(()=>{
+    const showSub=Keyboard.addListener('keyboardDidShow',event=>{
+      setChatKeyboardVisible(true);
+      Keyboard.scheduleLayoutAnimation(event);
+      requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:true}));
+    });
+    const hideSub=Keyboard.addListener('keyboardDidHide',event=>{
+      setChatKeyboardVisible(false);
+      Keyboard.scheduleLayoutAnimation(event);
+    });
+    return ()=>{showSub.remove();hideSub.remove();};
+  },[]);
+
+  useEffect(()=>{
     const onHardwareBack=()=>{
       if(liveCall){
         ToastAndroid.show('End the call with the in-app button first.',ToastAndroid.SHORT);
@@ -1417,6 +1431,7 @@ function GuftinApp() {
       if(statusComposer){setStatusComposer(false);return true;}
       if(addOpen){setAddOpen(false);return true;}
       if(settingsOpen){setSettingsOpen(false);return true;}
+      if(active&&chatKeyboardVisible){Keyboard.dismiss();return true;}
       if(active){setActive(null);return true;}
       if(searching){setSearching(false);setSearch('');return true;}
       if(tab!=='Chats'){setTab('Chats');return true;}
@@ -1425,7 +1440,7 @@ function GuftinApp() {
     };
     const subscription=BackHandler.addEventListener('hardwareBackPress',onHardwareBack);
     return ()=>subscription.remove();
-  },[liveCall,statusComposer,addOpen,settingsOpen,active,searching,tab]);
+  },[liveCall,statusComposer,addOpen,settingsOpen,active,searching,tab,chatKeyboardVisible]);
 
   useEffect(()=>{
     if(!session?.user?.id||!session.user.email||!session.user.email_confirmed_at)return;
@@ -3725,6 +3740,7 @@ function GuftinApp() {
         })()}
       ])});
     }
+    options.splice(Math.min(2,options.length),0,{text:'Chat tools',onPress:()=>setChatToolsOpen(true)});
     options.push({text:'Close',style:'cancel'});
     Alert.alert(active.isOfficial?'Guftin Official':'Channel options',active.description||'Channel updates are read-only for followers.',options);
   };
@@ -5717,23 +5733,23 @@ function GuftinApp() {
   if(active){
     const list=messages[active.id]||[];
     return <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={Platform.OS==='ios'?insets.top:0}>
-      <SafeAreaView style={{flex:1,backgroundColor:'#fbf5eb'}}>
+      <SafeAreaView edges={chatKeyboardVisible?['top','left','right']:['top','left','right','bottom']} style={{flex:1,backgroundColor:'#fbf5eb'}}>
       <StatusBar barStyle="light-content" backgroundColor="#078b55"/>
-      <View style={{minHeight:104,backgroundColor:'#079b5b',flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:10,borderBottomLeftRadius:25,borderBottomRightRadius:25,elevation:8,shadowColor:'#075b3b',shadowOpacity:.22,shadowRadius:10,shadowOffset:{width:0,height:4}}}>
-        <Btn onPress={()=>setActive(null)} style={{padding:0,width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:22,backgroundColor:'#ffffff24',borderWidth:1,borderColor:'#ffffff38'}}><Text style={{fontSize:25,lineHeight:30,color:'#fff',fontWeight:'700'}}>←</Text></Btn>
-        <View style={{padding:3,borderRadius:28,borderWidth:2,borderColor:'#b8f1c6'}}><Avatar label={active.avatar} color={active.color} size={48} online={active.online} uri={active.avatarUrl}/></View>
-        <Btn onPress={()=>active.kind==='channel'?showChannelOptions():void openChatDetails()} style={{flex:1,minWidth:0,marginLeft:11,marginRight:5,alignItems:'flex-start',justifyContent:'center'}}>
-          <View style={{flexDirection:'row',alignItems:'center',gap:5,width:'100%'}}><Text numberOfLines={2} ellipsizeMode="tail" style={{fontWeight:'900',fontSize:18,lineHeight:21,color:'#fff',flex:1,flexShrink:1}}>{active.name}</Text>{active.isVerified?<VerifiedBadge label={active.isOfficial?'Verified Guftin Official account':'Verified channel'}/>:null}</View>
+      <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={Platform.OS==='ios'?insets.top:0}>
+      <View style={{minHeight:82,backgroundColor:'#079b5b',flexDirection:'row',alignItems:'center',paddingHorizontal:8,paddingVertical:7,borderBottomLeftRadius:20,borderBottomRightRadius:20,elevation:8,shadowColor:'#075b3b',shadowOpacity:.22,shadowRadius:10,shadowOffset:{width:0,height:4}}}>
+        <Btn onPress={()=>{Keyboard.dismiss();setActive(null);}} style={{padding:0,width:36,height:40,alignItems:'center',justifyContent:'center',borderRadius:20,backgroundColor:'#ffffff24',borderWidth:1,borderColor:'#ffffff38'}}><Text style={{fontSize:21,lineHeight:25,color:'#fff',fontWeight:'700'}}>←</Text></Btn>
+        <View style={{padding:2,borderRadius:25,borderWidth:2,borderColor:'#b8f1c6',marginLeft:5}}><Avatar label={active.avatar} color={active.color} size={42} online={active.online} uri={active.avatarUrl}/></View>
+        <Btn onPress={()=>active.kind==='channel'?showChannelOptions():void openChatDetails()} style={{flex:1,minWidth:0,marginLeft:8,marginRight:4,alignItems:'flex-start',justifyContent:'center'}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:4,width:'100%'}}><Text numberOfLines={1} ellipsizeMode="tail" style={{fontWeight:'600',fontSize:16,lineHeight:20,color:'#fff',flex:1,flexShrink:1}}>{active.name}</Text>{active.isVerified?<VerifiedBadge label={active.isOfficial?'Verified Guftin Official account':'Verified channel'}/>:null}</View>
         </Btn>
-        {active.kind!=='channel'&&active.kind!=='announcement'?(outgoingCall?<Btn onPress={()=>void endCall(outgoingCall.id)} style={{backgroundColor:'#fde8e8',borderRadius:15,width:62,height:58,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#f3c6c6'}}><Text style={{fontSize:11,fontWeight:'900',color:C.red}}>Cancel</Text><Text style={{fontSize:9,color:C.red}}>call</Text></Btn>:combinedCallButtonEnabled?<Btn disabled={callBusy} onPress={()=>setCallMenuOpen(true)} style={{backgroundColor:'#087b4c',borderRadius:17,width:58,height:52,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#65e9a6'}}><Text style={{fontSize:19,color:'#fff'}}>☎</Text><Text style={{fontSize:10,fontWeight:'900',color:'#fff'}}>CALL</Text></Btn>:<>
-          <Btn disabled={callBusy} onPress={()=>void startCall('voice')} style={{backgroundColor:'#087b4c',borderRadius:28,width:48,height:48,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#42bf83'}}><Text style={{fontSize:20,color:C.green}}>☎</Text><Text style={{fontSize:10,fontWeight:'900',color:C.green}}>{active.kind==='group'?'Group call':'Call'}</Text></Btn>
-          <Btn disabled={callBusy} onPress={()=>void startCall('video')} style={{backgroundColor:'#087b4c',borderRadius:28,width:48,height:48,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#42bf83'}}><Text style={{fontSize:19,color:C.green}}>▣</Text><Text style={{fontSize:10,fontWeight:'900',color:C.green}}>Video</Text></Btn>
-          <Btn onPress={()=>setLiveverseOpen(true)} style={{backgroundColor:'#073e3b',borderRadius:16,width:49,height:48,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#65e9c0'}}>
+        {active.kind!=='channel'&&active.kind!=='announcement'?(outgoingCall?<Btn onPress={()=>void endCall(outgoingCall.id)} style={{backgroundColor:'#fde8e8',borderRadius:15,width:62,height:58,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#f3c6c6'}}><Text style={{fontSize:11,fontWeight:'900',color:C.red}}>Cancel</Text><Text style={{fontSize:9,color:C.red}}>call</Text></Btn>:combinedCallButtonEnabled?<Btn disabled={callBusy} onPress={()=>setCallMenuOpen(true)} style={{backgroundColor:'#087b4c',borderRadius:14,width:42,height:40,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#65e9a6',marginLeft:2}}><Text style={{fontSize:17,color:'#fff'}}>☎</Text><Text style={{fontSize:8,fontWeight:'900',color:'#fff'}}>CALL</Text></Btn>:<>
+          <Btn disabled={callBusy} onPress={()=>void startCall('voice')} style={{backgroundColor:'#087b4c',borderRadius:14,width:39,height:40,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#42bf83'}}><Text style={{fontSize:17,color:'#fff'}}>☎</Text><Text style={{fontSize:10,fontWeight:'900',color:C.green}}>{active.kind==='group'?'Group call':'Call'}</Text></Btn>
+          <Btn disabled={callBusy} onPress={()=>void startCall('video')} style={{backgroundColor:'#087b4c',borderRadius:14,width:39,height:40,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#42bf83'}}><Text style={{fontSize:17,color:'#fff'}}>▣</Text><Text style={{fontSize:10,fontWeight:'900',color:C.green}}>Video</Text></Btn>
+          <Btn onPress={()=>setLiveverseOpen(true)} style={{backgroundColor:'#073e3b',borderRadius:13,width:39,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#65e9c0'}}>
             <Text style={{fontSize:18,color:'#a4ffe0'}}>♫</Text><Text style={{fontSize:9,fontWeight:'900',color:'#a4ffe0'}}>LIVE</Text>
           </Btn>
         </>):null}
-        <Btn onPress={()=>setChatToolsOpen(true)} style={{backgroundColor:'#ffffff20',borderRadius:15,width:42,height:48,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#ffffff35'}}><Text style={{fontSize:19,color:'#fff'}}>▦</Text><Text style={{fontSize:8,color:'#fff',fontWeight:'900'}}>TOOLS</Text></Btn>
-        <Btn onPress={()=>active.kind==='channel'?showChannelOptions():setChatOptionsOpen(true)} style={{width:40,height:48,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:'#ffffff20'}}><Text style={{fontSize:25,fontWeight:'900',color:'#fff'}}>⋮</Text></Btn>
+        <Btn onPress={()=>active.kind==='channel'?showChannelOptions():setChatOptionsOpen(true)} style={{width:35,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:'#ffffff20',marginLeft:3}}><Text style={{fontSize:23,fontWeight:'800',color:'#fff'}}>⋮</Text></Btn>
       </View>
       <Modal visible={callMenuOpen} transparent animationType="fade" onRequestClose={()=>setCallMenuOpen(false)}>
         <View style={{flex:1,backgroundColor:'#0003',alignItems:'flex-end',justifyContent:'flex-start',paddingTop:insets.top+112,paddingHorizontal:12}}>
@@ -5760,7 +5776,7 @@ function GuftinApp() {
 　☆　◉　➤　♡
 ✉　☻　☆　⌁　◉
 　♡　➤　✉　☻</Text></View>
-      <FlatList ref={chatMessagesListRef} data={list} keyExtractor={m=>m.id} keyboardShouldPersistTaps="handled" style={{flex:1,backgroundColor:'transparent'}} contentContainerStyle={{padding:16,gap:13,flexGrow:1,justifyContent:list.length?'flex-end':'center'}}
+      <FlatList ref={chatMessagesListRef} data={list} keyExtractor={m=>m.id} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} style={{flex:1,backgroundColor:'transparent'}} contentContainerStyle={{padding:16,gap:13,flexGrow:1,justifyContent:list.length?'flex-end':'center'}}
         ListHeaderComponent={active.kind==='group'&&(groupPolls.length>0||groupEvents.length>0||groupCollabLoading)?<View style={{gap:10,marginBottom:10}}>{groupCollabLoading?<GuftinLoader color={C.green}/>:null}{groupPolls.map(poll=><View key={poll.id} style={{backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:15,padding:13}}><Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>{poll.question}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{poll.allows_multiple?'Multiple choices allowed':'Choose one option'} · {poll.kc_poll_votes?.length||0} votes</Text>{poll.options.map((option:any)=><Btn key={option.id} disabled={!!poll.closed_at||poll.myVoteOptionIds.includes(option.id)||!!poll.myVoteOptionIds.length&&!poll.allows_multiple} onPress={()=>void voteInGroupPoll(poll.id,option.id)} style={{backgroundColor:poll.myVoteOptionIds.includes(option.id)?C.mint:C.paper,borderRadius:10,padding:10,marginTop:7,alignItems:'flex-start'}}><Text style={{color:C.ink,fontSize:12,fontWeight:'800'}}>{option.label}　·　{option.voteCount}</Text></Btn>)}{poll.closed_at?<Text style={{fontSize:10,color:C.muted,marginTop:7}}>Poll closed</Text>:poll.creator_id===session?.user?.id?<Btn onPress={()=>Alert.alert('Close this poll?','Members will no longer be able to vote.',[{text:'Keep open',style:'cancel'},{text:'Close poll',style:'destructive',onPress:()=>void (async()=>{try{await upgrade20.closePoll(poll.id);await loadGroupPolls(active.id);}catch(error:any){Alert.alert('Poll not closed',error?.message||'Please try again.');}})()}])} style={{alignSelf:'flex-end',padding:7,marginTop:7}}><Text style={{fontSize:10,color:C.red,fontWeight:'900'}}>Close poll</Text></Btn>:null}</View>)}{groupEvents.map(event=><View key={event.id} style={{backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:15,padding:13}}><Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>{event.title}</Text><Text style={{fontSize:10,color:C.muted,marginTop:4}}>{new Date(event.starts_at).toLocaleString()} · Reminder {event.reminder_minutes} min before</Text>{event.details?<Text style={{fontSize:12,color:C.ink,marginTop:7}}>{event.details}</Text>:null}<Text style={{fontSize:10,color:C.muted,marginTop:7}}>{(event.kc_group_event_rsvps||[]).filter((r:any)=>r.response==='going').length} going · {(event.kc_group_event_rsvps||[]).filter((r:any)=>r.response==='maybe').length} maybe</Text><View style={{flexDirection:'row',gap:6,marginTop:9}}>{(['going','maybe','not_going'] as const).map(response=><Btn key={response} onPress={()=>void respondToGroupEvent(event.id,response)} style={{flex:1,padding:8,borderRadius:9,backgroundColor:(event.kc_group_event_rsvps||[]).some((r:any)=>r.user_id===session?.user?.id&&r.response===response)?C.mint:C.paper,alignItems:'center'}}><Text style={{fontSize:10,color:C.green,fontWeight:'900'}}>{response==='going'?'Going':response==='maybe'?'Maybe':'No'}</Text></Btn>)}</View>{event.creator_id===session?.user?.id?<Btn onPress={()=>cancelGroupEvent(event.id)} style={{marginTop:7,padding:7,alignSelf:'flex-end'}}><Text style={{fontSize:10,color:C.red,fontWeight:'900'}}>Cancel event</Text></Btn>:null}</View>)}</View>:null}
         ListEmptyComponent={<Text style={{textAlign:'center',color:C.muted}}>No messages yet. Send the first message.</Text>}
         renderItem={({item})=><TouchableOpacity activeOpacity={1} onLongPress={(active.kind==='channel'||active.kind==='announcement')&&!active.isChannelOwner?undefined:()=>deleteMessage(item)} delayLongPress={420} style={{alignSelf:item.mine?'flex-end':'flex-start',maxWidth:'86%',backgroundColor:item.mine?'#d2f8bd':'#fff',paddingHorizontal:16,paddingVertical:13,borderRadius:23,borderBottomRightRadius:item.mine?6:23,borderTopLeftRadius:item.mine?23:6,borderWidth:1,borderColor:item.mine?'#b7e9a2':'#eeeae3',elevation:2,shadowColor:'#8c806c',shadowOpacity:.10,shadowRadius:4,shadowOffset:{width:0,height:2}}}>
@@ -5784,7 +5800,7 @@ function GuftinApp() {
           :<>
             {active.kind!=='announcement'?<Btn disabled={mediaPreparing} onPress={()=>setAttachmentTrayOpen(v=>!v)} style={{width:44,height:44,borderRadius:23,backgroundColor:'#08a66a',alignItems:'center',justifyContent:'center',elevation:3}}><Text style={{fontSize:27,color:'#fff'}}>＋</Text></Btn>:null}
             {active.kind!=='channel'&&active.kind!=='announcement'?<Btn disabled={sending||recordingBusy} onPress={recording?stopVoiceRecording:startVoiceRecording} style={{width:42,height:42,borderRadius:15,backgroundColor:recording?'#fde8e8':C.paper,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:recording?C.red:C.green}}>{recording?'■':'🎙'}</Text></Btn>:null}
-            <TextInput editable={true} value={draft} onChangeText={setDraft} onFocus={()=>requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:true}))} placeholder={!isOnline?'Offline · message will send when connected':active.kind==='channel'?'Write a channel update…':active.kind==='announcement'?'Write a community announcement…':recording?'Recording… tap ■ to send':'Write a message...'} multiline maxLength={4000} style={{flex:1,minHeight:48,maxHeight:110,backgroundColor:'#f6f6f6',borderRadius:25,paddingHorizontal:15,paddingVertical:12,color:C.ink,textAlignVertical:'center',borderWidth:1,borderColor:'#f0eee9'}}/>
+            <TextInput editable={true} value={draft} onChangeText={setDraft} onFocus={()=>{requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:true}));}} placeholder={!isOnline?'Offline · message will send when connected':active.kind==='channel'?'Write a channel update…':active.kind==='announcement'?'Write a community announcement…':recording?'Recording… tap ■ to send':'Write a message...'} multiline maxLength={4000} style={{flex:1,minHeight:48,maxHeight:110,backgroundColor:'#f6f6f6',borderRadius:25,paddingHorizontal:15,paddingVertical:12,color:C.ink,textAlignVertical:'center',borderWidth:1,borderColor:'#f0eee9'}}/>
             {active.kind!=='channel'&&active.kind!=='announcement'?<Btn disabled={scheduleBusy||sending} onPress={openScheduleComposer} style={{width:42,height:42,borderRadius:15,backgroundColor:'#f1f8f4',borderWidth:1,borderColor:'#d9eee2',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:C.green}}>◷</Text></Btn>:null}
             <Btn disabled={!draft.trim()||sending} onPress={()=>{void sendMessage();}} style={{backgroundColor:'#08a96b',width:54,height:54,borderRadius:28,alignItems:'center',justifyContent:'center',elevation:3}}>
               {sending&&(active.kind==='channel'||active.kind==='announcement')?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontSize:20}}>➤</Text>}
@@ -5866,6 +5882,7 @@ function GuftinApp() {
             {[
               {label:'Chat info',icon:'ⓘ',run:()=>void openChatDetails()},
               ...((active as Chat|null)?.kind!=='channel'?[{label:'Schedule message',icon:'◷',run:()=>{setScheduleDraft(draft);const d=new Date(Date.now()+60*60*1000);const pad=(v:number)=>String(v).padStart(2,'0');setScheduleAtInput(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`);setScheduleComposerOpen(true);}}]:[]),
+              {label:'Chat tools',icon:'▦',run:()=>setChatToolsOpen(true)},
               ...((active as Chat|null)?.kind==='group'?[{label:'Create group poll',icon:'☷',run:()=>{setPollQuestion('');setPollOptionsText('');setPollCreateVisible(true);}},{label:'Create group event',icon:'▦',run:()=>{setEventTitle('');setEventDetails('');setEventStartsAt('');setEventCreateVisible(true);}}]:[]),
               ...((active as Chat|null)?.kind==='direct'?[{label:'Block contact',icon:'⊘',run:()=>Alert.alert('Block this contact?','They will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(active! as Chat)}])}]:[]),
               {label:'Chat PIN settings',icon:'▣',run:()=>void (async()=>{const chat=active! as Chat;const key=pinStorageKey('chat',chat.id);const stored=await SecureStore.getItemAsync(key);const disabled=await AsyncStorage.getItem('guftin-chat-lock-disabled:'+chat.id);Alert.alert('Chat PIN',chat.name,stored&&disabled!=='1'?[{text:'Unlock Chat',onPress:()=>startPinFlow('unlock-chat',chat)},{text:'Permanently Unlock',style:'destructive',onPress:()=>startPinFlow('remove-chat-lock',chat)},{text:'Cancel',style:'cancel'}]:[{text:'Lock Chat',onPress:()=>void (async()=>{await AsyncStorage.removeItem('guftin-chat-lock-disabled:'+chat.id);startPinFlow('set-chat',chat);})()},{text:'Cancel',style:'cancel'}]);})()},
@@ -5902,6 +5919,7 @@ function GuftinApp() {
           </View>
         </View>
       </View>:null}
+      </KeyboardAvoidingView>
       </SafeAreaView>
     </KeyboardAvoidingView>;
   }
