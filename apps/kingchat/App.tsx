@@ -973,6 +973,9 @@ function GuftinApp() {
   const activeConversationIdRef=useRef<string|null>(null);
   const activeConversationKindRef=useRef<string|null>(null);
   const chatMessagesListRef=useRef<FlatList<Message>|null>(null);
+  const scrollChatToLatest=useCallback(()=>{
+    requestAnimationFrame(()=>requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:false})));
+  },[]);
   const loadMessagesRef=useRef<((id:string)=>Promise<void>)|null>(null);
   const flushPendingMessagesRef=useRef<((force?:boolean)=>Promise<void>)|null>(null);
   const flushPendingMediaRef=useRef<((force?:boolean)=>Promise<void>)|null>(null);
@@ -3008,10 +3011,10 @@ function GuftinApp() {
     const isChannelHistory=activeConversationIdRef.current===conversationId&&activeConversationKindRef.current==='channel';
     if(isChannelHistory){
       try{
-        if(await AsyncStorage.getItem(channelHistoryKey)==='1')return;
+        if(await AsyncStorage.getItem(channelHistoryKey)==='1'){scrollChatToLatest();return;}
       }catch{}
     }
-    if(!onlineRef.current)return;
+    if(!onlineRef.current){scrollChatToLatest();return;}
     let data:any[]=[];
     if(isChannelHistory){
       // First visit: archive the channel's existing text history locally in pages.
@@ -3029,12 +3032,13 @@ function GuftinApp() {
         offset+=200;
       }
     }else{
+      // Fetch the newest 200 messages, then reverse them for chronological rendering.
       const result=await supabase.from('kc_messages')
         .select('id,conversation_id,sender_id,body,message_type,attachment_url,created_at,edited_at,deleted_at')
         .eq('conversation_id',conversationId)
-        .order('created_at',{ascending:true}).limit(200);
-      if(result.error){if(!isConnectivityFailure(result.error))Alert.alert('Messages could not load',result.error.message);return;}
-      data=result.data||[];
+        .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(200);
+      if(result.error){if(!isConnectivityFailure(result.error))Alert.alert('Messages could not load',result.error.message);scrollChatToLatest();return;}
+      data=(result.data||[]).slice().reverse();
     }
     const {data:hiddenRows}=await supabase.from('kc_message_hidden').select('message_id').eq('user_id',session.user.id);
     const hidden=new Set((hiddenRows||[]).map((row:any)=>row.message_id));
@@ -3060,6 +3064,7 @@ function GuftinApp() {
       .sort((a,b)=>new Date(a.created_at).getTime()-new Date(b.created_at).getTime());
     if(clearingConversationIds.current.has(conversationId)||(clearGenerationByConversation.current.get(conversationId)||0)!==loadGeneration)return;
     setMessages(prev=>({...prev,[conversationId]:combined}));
+    scrollChatToLatest();
     void AsyncStorage.setItem(messageCacheKey,JSON.stringify(combined)).catch(()=>{});
     if(isChannelHistory)void AsyncStorage.setItem(channelHistoryKey,'1').catch(()=>{});
     const ownMessageIds=visibleRows.filter((m:any)=>m.sender_id===session.user.id&&!m.deleted_at).map((m:any)=>m.id);
@@ -3082,7 +3087,7 @@ function GuftinApp() {
     const peer=(memberRows||[]).find((member:any)=>member.user_id!==session.user.id);
     setPeerLastReadAt(peer?.last_read_at||null);
     if(!readError)void loadInbox();
-  },[session,deviceIdentity,resolveMessage,loadInbox,showReadReceipts,getConversationE2eeRoster]);
+  },[session,deviceIdentity,resolveMessage,loadInbox,showReadReceipts,getConversationE2eeRoster,scrollChatToLatest]);
   loadMessagesRef.current=loadMessages;
 
   useEffect(()=>{
