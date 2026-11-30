@@ -5735,7 +5735,6 @@ function GuftinApp() {
     return <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={Platform.OS==='ios'?insets.top:0}>
       <SafeAreaView edges={chatKeyboardVisible?['top','left','right']:['top','left','right','bottom']} style={{flex:1,backgroundColor:'#fbf5eb'}}>
       <StatusBar barStyle="light-content" backgroundColor="#078b55"/>
-      <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={Platform.OS==='ios'?insets.top:0}>
       <View style={{minHeight:82,backgroundColor:'#079b5b',flexDirection:'row',alignItems:'center',paddingHorizontal:8,paddingVertical:7,borderBottomLeftRadius:20,borderBottomRightRadius:20,elevation:8,shadowColor:'#075b3b',shadowOpacity:.22,shadowRadius:10,shadowOffset:{width:0,height:4}}}>
         <Btn onPress={()=>{Keyboard.dismiss();setActive(null);}} style={{padding:0,width:36,height:40,alignItems:'center',justifyContent:'center',borderRadius:20,backgroundColor:'#ffffff24',borderWidth:1,borderColor:'#ffffff38'}}><Text style={{fontSize:21,lineHeight:25,color:'#fff',fontWeight:'700'}}>←</Text></Btn>
         <View style={{padding:2,borderRadius:25,borderWidth:2,borderColor:'#b8f1c6',marginLeft:5}}><Avatar label={active.avatar} color={active.color} size={42} online={active.online} uri={active.avatarUrl}/></View>
@@ -5919,7 +5918,6 @@ function GuftinApp() {
           </View>
         </View>
       </View>:null}
-      </KeyboardAvoidingView>
       </SafeAreaView>
     </KeyboardAvoidingView>;
   }
