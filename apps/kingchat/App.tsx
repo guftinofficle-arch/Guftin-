@@ -992,6 +992,7 @@ function GuftinApp() {
   },[active?.id,active?.kind]);
   const [draft,setDraft]=useState('');
   const [chatKeyboardVisible,setChatKeyboardVisible]=useState(false);
+  const chatInitialScrollPendingRef=useRef<string|null>(null);
   const [aiDraft,setAiDraft]=useState('');
   const [aiChatId,setAiChatId]=useState<string|null>(null);
   const [aiMessages,setAiMessages]=useState<Array<{role:string;content:string}>>([]);
@@ -1408,6 +1409,21 @@ function GuftinApp() {
     });
     return ()=>{active=false;};
   },[session?.user?.id,profile?.id,profile?.username,profileReady,settingsLoaded,pushPermissionReady]);
+
+  useEffect(()=>{
+    chatInitialScrollPendingRef.current=active?.id||null;
+  },[active?.id]);
+
+  useEffect(()=>{
+    const messageCount=active?.id?(messages[active.id]||[]).length:0;
+    if(!active?.id||!messageCount||chatInitialScrollPendingRef.current!==active.id)return;
+    const frame=requestAnimationFrame(()=>{
+      if(chatInitialScrollPendingRef.current!==active.id)return;
+      chatMessagesListRef.current?.scrollToEnd({animated:false});
+      chatInitialScrollPendingRef.current=null;
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[active?.id,active?.id?messages[active.id]?.length:0]);
 
   useEffect(()=>{
     const showSub=Keyboard.addListener('keyboardDidShow',event=>{
@@ -5775,7 +5791,7 @@ function GuftinApp() {
 　☆　◉　➤　♡
 ✉　☻　☆　⌁　◉
 　♡　➤　✉　☻</Text></View>
-      <FlatList ref={chatMessagesListRef} data={list} keyExtractor={m=>m.id} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} style={{flex:1,backgroundColor:'transparent'}} contentContainerStyle={{padding:16,gap:13,flexGrow:1,justifyContent:list.length?'flex-end':'center'}}
+      <FlatList ref={chatMessagesListRef} data={list} keyExtractor={m=>m.id} onContentSizeChange={()=>{if(chatInitialScrollPendingRef.current===active.id&&list.length){chatMessagesListRef.current?.scrollToEnd({animated:false});chatInitialScrollPendingRef.current=null;}}} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} style={{flex:1,backgroundColor:'transparent'}} contentContainerStyle={{padding:16,gap:13,flexGrow:1,justifyContent:list.length?'flex-end':'center'}}
         ListHeaderComponent={active.kind==='group'&&(groupPolls.length>0||groupEvents.length>0||groupCollabLoading)?<View style={{gap:10,marginBottom:10}}>{groupCollabLoading?<GuftinLoader color={C.green}/>:null}{groupPolls.map(poll=><View key={poll.id} style={{backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:15,padding:13}}><Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>{poll.question}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{poll.allows_multiple?'Multiple choices allowed':'Choose one option'} · {poll.kc_poll_votes?.length||0} votes</Text>{poll.options.map((option:any)=><Btn key={option.id} disabled={!!poll.closed_at||poll.myVoteOptionIds.includes(option.id)||!!poll.myVoteOptionIds.length&&!poll.allows_multiple} onPress={()=>void voteInGroupPoll(poll.id,option.id)} style={{backgroundColor:poll.myVoteOptionIds.includes(option.id)?C.mint:C.paper,borderRadius:10,padding:10,marginTop:7,alignItems:'flex-start'}}><Text style={{color:C.ink,fontSize:12,fontWeight:'800'}}>{option.label}　·　{option.voteCount}</Text></Btn>)}{poll.closed_at?<Text style={{fontSize:10,color:C.muted,marginTop:7}}>Poll closed</Text>:poll.creator_id===session?.user?.id?<Btn onPress={()=>Alert.alert('Close this poll?','Members will no longer be able to vote.',[{text:'Keep open',style:'cancel'},{text:'Close poll',style:'destructive',onPress:()=>void (async()=>{try{await upgrade20.closePoll(poll.id);await loadGroupPolls(active.id);}catch(error:any){Alert.alert('Poll not closed',error?.message||'Please try again.');}})()}])} style={{alignSelf:'flex-end',padding:7,marginTop:7}}><Text style={{fontSize:10,color:C.red,fontWeight:'900'}}>Close poll</Text></Btn>:null}</View>)}{groupEvents.map(event=><View key={event.id} style={{backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:15,padding:13}}><Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>{event.title}</Text><Text style={{fontSize:10,color:C.muted,marginTop:4}}>{new Date(event.starts_at).toLocaleString()} · Reminder {event.reminder_minutes} min before</Text>{event.details?<Text style={{fontSize:12,color:C.ink,marginTop:7}}>{event.details}</Text>:null}<Text style={{fontSize:10,color:C.muted,marginTop:7}}>{(event.kc_group_event_rsvps||[]).filter((r:any)=>r.response==='going').length} going · {(event.kc_group_event_rsvps||[]).filter((r:any)=>r.response==='maybe').length} maybe</Text><View style={{flexDirection:'row',gap:6,marginTop:9}}>{(['going','maybe','not_going'] as const).map(response=><Btn key={response} onPress={()=>void respondToGroupEvent(event.id,response)} style={{flex:1,padding:8,borderRadius:9,backgroundColor:(event.kc_group_event_rsvps||[]).some((r:any)=>r.user_id===session?.user?.id&&r.response===response)?C.mint:C.paper,alignItems:'center'}}><Text style={{fontSize:10,color:C.green,fontWeight:'900'}}>{response==='going'?'Going':response==='maybe'?'Maybe':'No'}</Text></Btn>)}</View>{event.creator_id===session?.user?.id?<Btn onPress={()=>cancelGroupEvent(event.id)} style={{marginTop:7,padding:7,alignSelf:'flex-end'}}><Text style={{fontSize:10,color:C.red,fontWeight:'900'}}>Cancel event</Text></Btn>:null}</View>)}</View>:null}
         ListEmptyComponent={<Text style={{textAlign:'center',color:C.muted}}>No messages yet. Send the first message.</Text>}
         renderItem={({item})=><TouchableOpacity activeOpacity={1} onLongPress={(active.kind==='channel'||active.kind==='announcement')&&!active.isChannelOwner?undefined:()=>deleteMessage(item)} delayLongPress={420} style={{alignSelf:item.mine?'flex-end':'flex-start',maxWidth:'86%',backgroundColor:item.mine?'#d2f8bd':'#fff',paddingHorizontal:16,paddingVertical:13,borderRadius:23,borderBottomRightRadius:item.mine?6:23,borderTopLeftRadius:item.mine?23:6,borderWidth:1,borderColor:item.mine?'#b7e9a2':'#eeeae3',elevation:2,shadowColor:'#8c806c',shadowOpacity:.10,shadowRadius:4,shadowOffset:{width:0,height:2}}}>
