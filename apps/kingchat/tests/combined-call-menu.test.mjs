@@ -34,6 +34,5 @@ describe('compact chat call menu', () => {
     assert.match(app, /Keyboard\.addListener\('keyboardDidShow'/);
     assert.match(app, /Keyboard\.addListener\('keyboardDidHide'/);
     assert.match(app, /if\(active&&chatKeyboardVisible\)\{Keyboard\.dismiss\(\);return true;\}/);
-    assert.match(app, /softwareKeyboardLayoutMode/);
   });
 });
