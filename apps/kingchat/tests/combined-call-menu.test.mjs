@@ -23,7 +23,17 @@ describe('compact chat call menu', () => {
     assert.match(app, /combinedCallButtonEnabled\?\s*<Btn/);
   });
 
-  it('uses a larger two-line title in the chat header', () => {
-    assert.match(app, /numberOfLines=\{2\} ellipsizeMode="tail" style=\{\{fontWeight:'900',fontSize:18,lineHeight:21/);
+  it('uses a compact single-line chat title and smaller header controls', () => {
+    assert.match(app, /numberOfLines=\{1\} ellipsizeMode="tail" style=\{\{fontWeight:'600',fontSize:16,lineHeight:20/);
+    assert.match(app, /minHeight:82,backgroundColor:'#079b5b'/);
+    assert.doesNotMatch(app, /TOOLS<\\/Text>/);
+    assert.match(app, /label:'Chat tools',icon:'▦',run:\(\)=>setChatToolsOpen\(true\)/);
+  });
+
+  it('moves the composer with keyboard events and lets Back dismiss the keyboard first', () => {
+    assert.match(app, /Keyboard\.addListener\('keyboardDidShow'/);
+    assert.match(app, /Keyboard\.addListener\('keyboardDidHide'/);
+    assert.match(app, /if\(active&&chatKeyboardVisible\)\{Keyboard\.dismiss\(\);return true;\}/);
+    assert.match(app, /softwareKeyboardLayoutMode/);
   });
 });
