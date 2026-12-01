@@ -128,13 +128,13 @@ jobs:
             --non-interactive \
             --freeze-credentials \
             --output ./dist/Guftin-1.6.2-GitHub.apk
-          test -s ./dist/Guftin-1.6.0-GitHub.apk
+          test -s ./dist/Guftin-1.6.2-GitHub.apk
 
       - name: Verify APK package, version and selected signing certificate
         shell: bash
         run: |
           set -euo pipefail
-          APK="./dist/Guftin-1.6.0-GitHub.apk"
+          APK="./dist/Guftin-1.6.2-GitHub.apk"
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
 
@@ -163,6 +163,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Guftin-1.6.2-Signed-Production-APK
-          path: apps/kingchat/dist/Guftin-1.6.0-GitHub.apk
+          path: apps/kingchat/dist/Guftin-1.6.2-GitHub.apk
           if-no-files-found: error
           retention-days: 30
