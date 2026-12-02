@@ -33,13 +33,13 @@ Changing app code alone cannot change the hosted Supabase email template or SMTP
 The app also handles an email address that already has an unconfirmed signup by requesting a fresh signup OTP instead of silently failing. If a prior pending signup exists, the user should verify using the password chosen for that original signup.
 
 
-## Official badge verification email
+## Official badge verification email — required live Supabase setting
 
-The Official badge owner flow uses Supabase Auth email OTP for the existing Guftin Official account. In the hosted Supabase Dashboard, open **Authentication → Email Templates → Magic Link** and set the subject to:
+The Official badge owner flow uses Supabase Auth email OTP for the existing Guftin Official account. **This template is a hosted Supabase Auth setting; changing app code or building a new APK does not change it.** Open the [Guftin Supabase Email Templates settings](https://supabase.com/dashboard/project/oyjemlbsmffvofefgxvd/auth/templates), select **Magic Link**, and set the subject to:
 
 `Guftin Official badge verification code`
 
-Replace the default magic-link body with this OTP template. Keep `{{ .Token }}` so Supabase sends a six-digit code, and keep the member/action variables so the message states exactly which account is being changed:
+Replace the default link-based body completely with this OTP template. The body must contain `{{ .Token }}` and must **not** contain `{{ .ConfirmationURL }}` or a clickable sign-in link. Supabase uses the Magic Link template for both email magic links and email OTP; `{{ .Token }}` makes the email show the six-digit code that the app's code-entry screen verifies. Keep the member/action variables so the message states exactly which account is being changed:
 
 ```html
 <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#102b27">
@@ -56,7 +56,7 @@ Replace the default magic-link body with this OTP template. Keep `{{ .Token }}` 
 
 The Android app verifies the six-digit email code and then the Guftin Official password using a separate Supabase Auth client configured with `persistSession: false`. This prevents the Official re-authentication from replacing the current app session. The app sends only the resulting OTP-authenticated and password-authenticated access tokens to the badge Edge Function. The Edge Function asks Supabase Auth to validate both tokens and checks that their signed JWT `amr` claims contain fresh `otp` and `password` methods issued after the matching badge challenge was created. The raw Official password is sent from the app directly to Supabase Auth over HTTPS; it is not sent to the badge Edge Function and is not stored in the application or badge tables.
 
-**Hosted template note:** changing this repository does not change the live Supabase email template. Save the Magic Link template above in the Supabase Dashboard before testing the six-digit badge flow.
+**Hosted template note:** changing this repository does not change the live Supabase email template. Save the Magic Link template above in the Supabase Dashboard before testing the six-digit badge flow. After saving, request a fresh code; emails already sent before the change will still contain their original link.
 
 ## Password reset OTP template
 

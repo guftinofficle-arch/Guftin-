@@ -115,4 +115,18 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.doesNotMatch(applicationMigration, /national_id|cnic|passport_number/i);
     assert.match(app, /Do not enter a national identity card number, passport number/);
   });
+  it('uses a real six-digit email OTP and validates numeric codes correctly', () => {
+    assert.match(app, /if\(!\/\^\\d\{6\}\$\/\.test\(officialBadgeCode\.trim\(\)\)\)/);
+    assert.match(app, /token:officialBadgeCode\.trim\(\)/);
+    assert.match(app, /type:'email'/);
+    assert.match(app, /keyboardType="number-pad"/);
+    assert.match(app, /autoComplete="one-time-code"/);
+    assert.match(edge, /authClient\.auth\.signInWithOtp\(\{/);
+    assert.match(edge, /options: \{ shouldCreateUser: false \}/);
+    assert.doesNotMatch(edge, /emailRedirectTo/);
+    const otpTemplate = emailDocs.split('## Official badge verification email')[1]?.split('## Password reset OTP template')[0] || '';
+    assert.match(otpTemplate, /Authentication → Email Templates → Magic Link/);
+    assert.match(otpTemplate, /\{\{ \.Token \}\}/);
+    assert.doesNotMatch(otpTemplate, /\{\{ \.ConfirmationURL \}\}/);
+  });
 });

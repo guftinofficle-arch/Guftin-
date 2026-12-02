@@ -3465,7 +3465,7 @@ function GuftinApp() {
 
   const completeOfficialBadgeVerification=async()=>{
     if(!officialBadgeTarget||!officialBadgeChallengeId){setOfficialBadgeError('Request a verification code first.');return;}
-    if(!/^\\d{6}$/.test(officialBadgeCode.trim())){setOfficialBadgeError('Enter the 6-digit email verification code.');return;}
+    if(!/^\d{6}$/.test(officialBadgeCode.trim())){setOfficialBadgeError('Enter the 6-digit email verification code.');return;}
     if(!officialBadgePassword){setOfficialBadgeError('Enter the Guftin Official account password.');return;}
     setOfficialBadgeBusy(true);setOfficialBadgeError('');
     const isolatedAuth=createIsolatedAuthClient();
