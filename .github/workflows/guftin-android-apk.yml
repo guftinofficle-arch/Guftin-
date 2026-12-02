@@ -107,6 +107,10 @@ jobs:
         working-directory: apps/kingchat
         run: npx expo prebuild --platform android --no-install
 
+      - name: Configure Maven Central mirror for Gradle plugin and dependency resolution
+        working-directory: apps/kingchat
+        run: node scripts/patch-gradle-maven-mirror.js
+
       - name: Configure Gradle memory for Android release build
         working-directory: apps/kingchat/android
         shell: bash
