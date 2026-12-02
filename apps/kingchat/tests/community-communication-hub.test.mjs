@@ -7,6 +7,7 @@ const root = process.cwd();
 const app = readFileSync(path.join(root, 'App.tsx'), 'utf8');
 const migration = readFileSync(path.join(root, 'supabase', 'migrations', '20261129100000_community_communication_privacy_and_controls.sql'), 'utf8');
 const latestCommunityMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202090000_guftin_community_roster_official_and_logo_rls.sql'), 'utf8');
+const ownerOnlyRosterMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202122000_guftin_community_roster_owner_only_and_group_photo_path.sql'), 'utf8');
 
 describe('Guftin community communication hub', () => {
   it('shows one Guftin Communication entry and keeps announcement/group chats inside the hub', () => {
@@ -30,12 +31,27 @@ describe('Guftin community communication hub', () => {
     assert.match(migration, /auth\.uid\(\) is distinct from v_owner_id/);
   });
 
-  it('shows the community member directory to members and disables manual Guftin Official additions', () => {
-    assert.match(latestCommunityMigration, /private\.kc_is_community_member\(p_community_id\)/);
+  it('restricts the community member roster to the owner in UI, RPC and direct table access', () => {
+    assert.match(ownerOnlyRosterMigration, /c\.owner_id = \(select auth\.uid\(\)\)/);
+    assert.match(ownerOnlyRosterMigration, /Only the community owner can view the member list/);
+    assert.match(ownerOnlyRosterMigration, /create policy kc_community_members_owner_read/);
+    assert.match(app, /selectedCommunity\?\.role==='owner'\?<View style=\{\{backgroundColor:C\.white,borderRadius:14/);
+    assert.match(app, /community\.role==='owner'\?supabase\.rpc\('kc_list_community_members'/);
+    assert.match(app, /members:community\.role==='owner'\?members:\[\]/);
     assert.match(latestCommunityMigration, /manual member additions are disabled/);
     assert.match(latestCommunityMigration, /community owner uploads own branding/);
-    assert.match(app, /Members \(/);
-    assert.match(app, /guftin official/);
+  });
+
+  it('moves community invitations into the header overflow menu and removes the invite card', () => {
+    assert.match(app, /setCommunityMenuOpen\(true\)/);
+    assert.match(app, /Community options/);
+    assert.match(app, /Share invitation link/);
+    assert.doesNotMatch(app, />Invite people</);
+  });
+
+  it('uses the UUID conversation folder before the groups folder for chat-media uploads', () => {
+    assert.match(app, /session\.user\.id\+'\/'\+active\.id\+'\/groups\//);
+    assert.doesNotMatch(app, /session\.user\.id\+'\/groups\/'\+active\.id/);
   });
 
   it('supports owner-controlled community name and logo updates plus existing group branding controls', () => {
