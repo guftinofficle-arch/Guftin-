@@ -10,9 +10,10 @@
     "typecheck": "tsc --noEmit",
     "prepare:assets": "node scripts/prepare-assets.js",
     "patch:callkeep": "node scripts/patch-callkeep-android.js",
-    "eas-build-post-install": "npm run prepare:assets && npm run patch:callkeep && npm run patch:expo-fullscreen",
+    "eas-build-post-install": "npm run prepare:assets && npm run patch:callkeep && npm run patch:expo-fullscreen && npm run patch:gradle-mirror",
     "patch:expo-fullscreen": "node scripts/patch-expo-fullscreen.js",
-    "test:features": "node --test tests/*.test.mjs"
+    "test:features": "node --test tests/*.test.mjs",
+    "patch:gradle-mirror": "node scripts/patch-gradle-maven-mirror.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
