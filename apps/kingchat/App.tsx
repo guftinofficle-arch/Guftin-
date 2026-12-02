@@ -3492,6 +3492,12 @@ function GuftinApp() {
     finally{setOfficialBadgeBusy(false);}
   };
 
+  useEffect(()=>{
+    if(!session?.user?.id||!isOnline)return;
+    void loadMyOfficialBadgeStatus();
+    if(canManageOfficialBadges)void loadOfficialBadgeApplications();
+  },[session?.user?.id,canManageOfficialBadges,isOnline]);
+
   const openChatActions=(item:Chat)=>{
     const options:any[]=[];
     if(canManageOfficialBadges&&item.kind==='direct'&&item.peerId){
@@ -5156,6 +5162,7 @@ function GuftinApp() {
   },[session?.user?.id,handleNativeCallAction]);
 
   const chooseProfilePhoto=async()=>{
+    if(profileIsOfficialBadge){Alert.alert('Official profile is locked','Your profile photo and name are locked while your Official badge is active. Request badge removal first.');return;}
     const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
     if(!permission.granted){Alert.alert('Permission needed','Allow photo access to choose a profile picture.');return;}
     const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.85});
@@ -5578,6 +5585,7 @@ function GuftinApp() {
     if(!session||savingProfile)return;
     const cleanUsername=profileUsername.trim().toLowerCase().replace(/^@/,'');
     const cleanName=profileName.trim();
+    if(profileIsOfficialBadge&&(cleanName!==(profile?.display_name||'')||cleanUsername!==(profile?.username||''))){Alert.alert('Official profile is locked','Your profile name, username and photo cannot be changed while your Official badge is active. Request badge removal first.');return;}
     if(cleanName.length<2||cleanName.length>40){Alert.alert('Name required','Use a name between 2 and 40 characters.');return;}
     if(!/^[a-z0-9_]{3,24}$/.test(cleanUsername)){Alert.alert('Username not valid','Use 3-24 lowercase letters, numbers or underscore.');return;}
     setSavingProfile(true);
@@ -6482,13 +6490,13 @@ function GuftinApp() {
     </ScrollView>:null}
     {tab==='You'?<ScrollView contentContainerStyle={{padding:22}}>
       <View style={{alignItems:'center',padding:25,backgroundColor:C.paper,borderRadius:22}}>
-        <Btn onPress={chooseProfilePhoto} style={{alignItems:'center'}}><Avatar label={initials(profile?.display_name||session.user.email||'KC')} color={C.green} size={88} uri={profileAvatarUrl}/><Text style={{color:C.green,fontWeight:'800',fontSize:12,marginTop:8}}>{profileUploading?'Uploading…':'Change profile photo'}</Text></Btn>
+        <Btn disabled={profileIsOfficialBadge} onPress={chooseProfilePhoto} style={{alignItems:'center',opacity:profileIsOfficialBadge?0.7:1}}><Avatar label={initials(profile?.display_name||session.user.email||'KC')} color={C.green} size={88} uri={profileAvatarUrl}/><Text style={{color:C.green,fontWeight:'800',fontSize:12,marginTop:8}}>{profileIsOfficialBadge?'Official profile photo · Locked':profileUploading?'Uploading…':'Change profile photo'}</Text></Btn>
         <Text style={{fontSize:20,fontWeight:'900',color:C.ink,marginTop:12}}>{profile?.display_name||'Your profile'}</Text>
         <Text style={{color:C.muted,fontSize:12,marginTop:4}}>{session.user.email||'Verified account'}</Text>
         <Text style={{color:C.green,fontSize:13,fontWeight:'800',marginTop:6}}>@{profile?.username}</Text>
       </View>
       <Text style={{fontWeight:'800',color:C.ink,marginTop:25,marginBottom:8}}>Display name</Text>
-      <TextInput value={profileName} onChangeText={setProfileName} placeholder="Your name" maxLength={40} style={{backgroundColor:C.paper,borderRadius:14,padding:15,color:C.ink}}/>
+      <TextInput editable={!profileIsOfficialBadge} value={profileName} onChangeText={setProfileName} placeholder="Your name" maxLength={40} style={{backgroundColor:C.paper,borderRadius:14,padding:15,color:C.ink,opacity:profileIsOfficialBadge?0.7:1}}/>
       <Text style={{fontWeight:'800',color:C.ink,marginTop:15,marginBottom:8}}>Username</Text>
       {<View style={{backgroundColor:C.paper,borderRadius:14,padding:15,borderWidth:1,borderColor:C.line}}>
           <Text style={{color:C.ink,fontWeight:'900'}}>@{profile?.username||'Not set'}</Text>
@@ -6497,6 +6505,29 @@ function GuftinApp() {
       <Text style={{fontWeight:'800',color:C.ink,marginTop:15,marginBottom:8}}>About</Text>
       <TextInput value={about} onChangeText={setAbout} placeholder="A little about you" maxLength={160} multiline style={{backgroundColor:C.paper,borderRadius:14,padding:15,color:C.ink,minHeight:75,textAlignVertical:'top'}}/>
       <Btn disabled={savingProfile||profileUploading} onPress={saveProfile} style={{backgroundColor:C.green,padding:15,borderRadius:14,alignItems:'center',marginTop:10}}>{savingProfile?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontWeight:'800'}}>Save profile</Text>}</Btn>
+
+      {!canManageOfficialBadges?<View style={{padding:16,backgroundColor:C.white,borderRadius:19,borderWidth:1,borderColor:C.line,marginTop:20,elevation:5,shadowColor:'#12452f',shadowOpacity:.12,shadowRadius:12,shadowOffset:{width:0,height:5}}}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+          <View style={{width:44,height:44,borderRadius:15,backgroundColor:C.mint,alignItems:'center',justifyContent:'center'}}>
+            <Text style={{fontSize:23,color:C.green}}>✓</Text>
+          </View>
+          <View style={{flex:1}}>
+            <Text style={{fontSize:16,fontWeight:'900',color:C.ink}}>Official badge</Text>
+            <Text style={{fontSize:11,color:C.muted,marginTop:3}}>{profileIsOfficialBadge?'Your account has an Official badge':'Build trust with an Official badge on your Guftin profile'}</Text>
+          </View>
+        </View>
+        {myOfficialBadgeApplication?.decision_message?<View style={{padding:12,borderRadius:12,backgroundColor:C.mint,marginTop:12}}>
+          <Text style={{fontSize:11,color:C.green,fontWeight:'900'}}>GUFTIN OFFICIAL UPDATE</Text>
+          <Text style={{fontSize:12,color:C.ink,lineHeight:18,marginTop:5}}>{myOfficialBadgeApplication.decision_message}</Text>
+        </View>:null}
+        {myOfficialBadgeApplication&&['pending','verified_pending_badge'].includes(myOfficialBadgeApplication.status)?<Text style={{color:C.muted,fontSize:11,marginTop:10}}>Request status: {myOfficialBadgeApplication.status==='pending'?'Under review':'Initial review passed · Final verification pending'}</Text>:null}
+        {profileIsOfficialBadge?<Text style={{color:C.muted,fontSize:11,lineHeight:17,marginTop:10}}>Your profile photo, display name and username are locked while this badge is active. You can request badge removal below.</Text>:null}
+        <Btn disabled={!!myOfficialBadgeApplication&&['pending','verified_pending_badge'].includes(myOfficialBadgeApplication.status)} onPress={openOfficialBadgeApplication} style={{backgroundColor:C.green,padding:14,borderRadius:13,alignItems:'center',marginTop:14,opacity:myOfficialBadgeApplication&&['pending','verified_pending_badge'].includes(myOfficialBadgeApplication.status)?0.55:1}}>
+          <Text style={{color:'#fff',fontWeight:'900'}}>{profileIsOfficialBadge?'Request to remove Official badge':'Apply for Official badge'}</Text>
+        </Btn>
+        <Text style={{fontSize:10,color:C.muted,lineHeight:15,marginTop:9}}>Applications are reviewed manually. A public website or creator profile link may help verify your account.</Text>
+      </View>:null}
+
       <View style={{padding:15,backgroundColor:C.mint,borderRadius:14,marginTop:18}}>
         <Text style={{fontWeight:'900',color:C.green}}>🔒 Message encryption</Text>
         <Text style={{color:C.ink,fontSize:12,lineHeight:18,marginTop:6}}>{e2eeStatus==='ready'?'This device has a private key stored locally. New text messages are encrypted for each registered conversation device before upload.':'This device encryption key is not available yet. Secure text sending is paused.'}</Text>
@@ -6729,6 +6760,14 @@ function GuftinApp() {
           </View>
           <Text style={{fontSize:22,color:C.green,fontWeight:'900'}}>›</Text>
         </Btn>
+
+        {canManageOfficialBadges?<Btn onPress={openOfficialBadgeRequests} style={{backgroundColor:C.mint,borderRadius:12,padding:13,marginBottom:12,borderWidth:1,borderColor:'#b9e4cd',flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+          <Text style={{color:C.green,fontWeight:'900'}}>✓  Official badge requests</Text>
+          <View style={{backgroundColor:officialBadgeApplications.filter((row:any)=>row.status==='pending').length?C.red:C.green,minWidth:24,paddingHorizontal:7,paddingVertical:3,borderRadius:12,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'900',fontSize:11}}>{officialBadgeApplications.filter((row:any)=>row.status==='pending').length}</Text></View>
+        </Btn>:<Btn onPress={()=>{setSettingsOpen(false);openOfficialBadgeApplication();}} style={{backgroundColor:C.mint,borderRadius:12,padding:13,marginBottom:12,borderWidth:1,borderColor:'#b9e4cd'}}>
+          <Text style={{color:C.green,fontWeight:'900'}}>✓  {profileIsOfficialBadge?'Request to remove Official badge':'Apply for an Official badge'}</Text>
+          <Text style={{color:C.muted,fontSize:10,marginTop:4}}>Request a manual review of your Guftin account</Text>
+        </Btn>}
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12,marginBottom:8,borderRadius:12,paddingHorizontal:10,backgroundColor:C.mint}}>
           <View style={{flex:1,paddingRight:12}}><Text style={{color:C.green,fontWeight:'900',fontSize:13}}>One Call button</Text><Text style={{color:C.muted,fontSize:11,marginTop:3}}>Combine voice, video and LIVEVERSE in one compact menu</Text></View>
           <Switch value={combinedCallButtonEnabled} onValueChange={setCombinedCallButtonEnabled} trackColor={{true:C.green}}/>
