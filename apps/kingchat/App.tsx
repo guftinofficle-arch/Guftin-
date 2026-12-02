@@ -414,6 +414,23 @@ const isConnectivityFailure=(error:any)=>{
 function Btn({children,onPress,onLongPress,style,disabled}:any) {
   return <TouchableOpacity disabled={disabled} onPress={onPress} onLongPress={onLongPress} delayLongPress={420} activeOpacity={.75} style={[style,disabled?{opacity:.55}:null]}>{children}</TouchableOpacity>;
 }
+function PremiumCallIcon({type,size=34}:any) {
+  const isVoice=type==='voice';
+  const faceColor=isVoice?'#c91738':'#087f67';
+  const edgeColor=isVoice?'#ffd27c':'#a9f5d8';
+  return <View style={{width:size,height:size,alignItems:'center',justifyContent:'center'}}>
+    <View style={{position:'absolute',width:size*.72,height:size*.72,borderRadius:size*.19,backgroundColor:edgeColor,transform:[{rotate:'45deg'}],opacity:.98}}/>
+    <View style={{width:size*.82,height:size*.82,borderRadius:size*.27,backgroundColor:faceColor,borderWidth:1,borderColor:isVoice?'#ffb5c2':'#8de7ca',alignItems:'center',justifyContent:'center',elevation:5,shadowColor:isVoice?'#8c1028':'#075b4b',shadowOpacity:.32,shadowRadius:5,shadowOffset:{width:0,height:2},overflow:'visible'}}>
+      <View pointerEvents="none" style={{position:'absolute',top:1,left:3,right:3,height:size*.24,borderRadius:size*.22,backgroundColor:'#ffffff',opacity:.16}}/>
+      {isVoice
+        ? <Text style={{fontSize:size*.52,lineHeight:size*.62,color:'#fff9ed',fontWeight:'900',includeFontPadding:false,textShadowColor:'#8e0924',textShadowRadius:2}}>✆</Text>
+        : <View style={{width:size*.48,height:size*.34,borderRadius:size*.09,backgroundColor:'#f5fffb',alignItems:'center',justifyContent:'center'}}>
+            <View style={{width:size*.16,height:size*.16,borderRadius:size*.08,borderWidth:1.5,borderColor:'#087f67'}}/>
+            <View style={{position:'absolute',right:-size*.13,top:size*.075,width:0,height:0,borderTopWidth:size*.095,borderBottomWidth:size*.095,borderLeftWidth:size*.16,borderTopColor:'transparent',borderBottomColor:'transparent',borderLeftColor:'#f5fffb'}}/>
+          </View>}
+    </View>
+  </View>;
+}
 function Avatar({label,color,size=52,online=false,uri}:any) {
   return <View style={{width:size,height:size,borderRadius:size*.34,backgroundColor:color,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
     {uri?<Image source={{uri}} style={{width:size,height:size,borderRadius:size*.34}}/>:<Text style={{color:'#fff',fontWeight:'900',fontSize:size*.25}}>{label}</Text>}
@@ -5804,9 +5821,9 @@ function GuftinApp() {
         <Btn onPress={()=>active.kind==='channel'?showChannelOptions():void openChatDetails()} style={{flex:1,minWidth:0,marginLeft:8,marginRight:4,alignItems:'flex-start',justifyContent:'center'}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:4,width:'100%'}}><Text numberOfLines={1} ellipsizeMode="tail" style={{fontWeight:'600',fontSize:16,lineHeight:20,color:'#fff',flex:1,flexShrink:1}}>{active.name}</Text>{active.isVerified?<VerifiedBadge label={active.isOfficial?'Verified Guftin Official account':'Verified channel'}/>:null}</View>
         </Btn>
-        {active.kind!=='channel'&&active.kind!=='announcement'?(outgoingCall?<Btn onPress={()=>void endCall(outgoingCall.id)} style={{backgroundColor:'#fde8e8',borderRadius:13,width:40,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#f3c6c6'}}><Text style={{fontSize:10,fontWeight:'900',color:C.red}}>End</Text></Btn>:combinedCallButtonEnabled?<Btn disabled={callBusy} onPress={()=>setCallMenuOpen(true)} style={{backgroundColor:'#087b4c',borderRadius:14,width:42,height:40,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#65e9a6',marginLeft:2}}><Text style={{fontSize:17,color:'#fff'}}>☎</Text><Text style={{fontSize:8,fontWeight:'900',color:'#fff'}}>CALL</Text></Btn>:<>
-          <Btn disabled={callBusy} onPress={()=>void startCall('voice')} style={{backgroundColor:'#087b4c',borderRadius:14,width:39,height:40,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#42bf83'}}><Text style={{fontSize:17,color:'#fff'}}>☎</Text><Text style={{fontSize:8,fontWeight:'900',color:'#fff'}}>{active.kind==='group'?'Group':'Call'}</Text></Btn>
-          <Btn disabled={callBusy} onPress={()=>void startCall('video')} style={{backgroundColor:'#087b4c',borderRadius:14,width:39,height:40,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#42bf83'}}><Text style={{fontSize:17,color:'#fff'}}>▣</Text><Text style={{fontSize:8,fontWeight:'900',color:'#fff'}}>Video</Text></Btn>
+        {active.kind!=='channel'&&active.kind!=='announcement'?(outgoingCall?<Btn onPress={()=>void endCall(outgoingCall.id)} style={{backgroundColor:'#fde8e8',borderRadius:13,width:40,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#f3c6c6'}}><Text style={{fontSize:10,fontWeight:'900',color:C.red}}>End</Text></Btn>:combinedCallButtonEnabled?<Btn disabled={callBusy} onPress={()=>setCallMenuOpen(true)} style={{backgroundColor:'#087b4c',borderRadius:14,width:42,height:40,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#65e9a6',marginLeft:2}}><PremiumCallIcon type="voice" size={30}/><Text style={{fontSize:8,fontWeight:'900',color:'#fff'}}>CALL</Text></Btn>:<>
+          <Btn disabled={callBusy} onPress={()=>void startCall('voice')} style={{backgroundColor:'#fff0f2',borderRadius:15,width:43,height:44,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#ffb7c3',marginLeft:2}}><PremiumCallIcon type="voice" size={30}/><Text style={{fontSize:8,fontWeight:'900',color:'#a60e2b'}}>{active.kind==='group'?'Group':'Call'}</Text></Btn>
+          <Btn disabled={callBusy} onPress={()=>void startCall('video')} style={{backgroundColor:'#e9fbf4',borderRadius:15,width:43,height:44,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#9ce8d0',marginLeft:2}}><PremiumCallIcon type="video" size={30}/><Text style={{fontSize:8,fontWeight:'900',color:'#086750'}}>Video</Text></Btn>
           <Btn onPress={()=>setLiveverseOpen(true)} style={{backgroundColor:'#073e3b',borderRadius:13,width:39,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#65e9c0'}}>
             <Text style={{fontSize:18,color:'#a4ffe0'}}>♫</Text><Text style={{fontSize:9,fontWeight:'900',color:'#a4ffe0'}}>LIVE</Text>
           </Btn>
@@ -5818,12 +5835,12 @@ function GuftinApp() {
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close call options" activeOpacity={1} onPress={()=>setCallMenuOpen(false)} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>
           <View style={{width:238,maxWidth:'90%',backgroundColor:'#fffdf8',borderRadius:19,padding:12,borderWidth:1,borderColor:'#cdebd8',elevation:18,shadowColor:'#064b32',shadowOpacity:.25,shadowRadius:16,shadowOffset:{width:0,height:7}}}>
             <Text style={{fontSize:13,fontWeight:'900',color:C.ink,marginBottom:8}}>Choose call type</Text>
-            <Btn disabled={callBusy} onPress={()=>{setCallMenuOpen(false);void startCall('video');}} style={{flexDirection:'row',alignItems:'center',gap:11,padding:11,borderRadius:13,backgroundColor:'#eaf7ef',marginBottom:7,opacity:callBusy?0.5:1}}>
-              <View style={{width:38,height:38,borderRadius:12,backgroundColor:'#d2f0df',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,color:C.green}}>▣</Text></View>
+            <Btn disabled={callBusy} onPress={()=>{setCallMenuOpen(false);void startCall('video');}} style={{flexDirection:'row',alignItems:'center',gap:11,padding:11,borderRadius:13,backgroundColor:'#effbf6',marginBottom:7,opacity:callBusy?0.5:1}}>
+              <PremiumCallIcon type="video" size={38}/>
               <View style={{flex:1}}><Text style={{color:C.ink,fontSize:13,fontWeight:'900'}}>Video call</Text><Text style={{color:C.muted,fontSize:10,marginTop:2}}>Start a video conversation</Text></View>
             </Btn>
-            <Btn disabled={callBusy} onPress={()=>{setCallMenuOpen(false);void startCall('voice');}} style={{flexDirection:'row',alignItems:'center',gap:11,padding:11,borderRadius:13,backgroundColor:'#eaf7ef',marginBottom:7,opacity:callBusy?0.5:1}}>
-              <View style={{width:38,height:38,borderRadius:12,backgroundColor:'#d2f0df',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,color:C.green}}>☎</Text></View>
+            <Btn disabled={callBusy} onPress={()=>{setCallMenuOpen(false);void startCall('voice');}} style={{flexDirection:'row',alignItems:'center',gap:11,padding:11,borderRadius:13,backgroundColor:'#fff1f3',marginBottom:7,opacity:callBusy?0.5:1}}>
+              <PremiumCallIcon type="voice" size={38}/>
               <View style={{flex:1}}><Text style={{color:C.ink,fontSize:13,fontWeight:'900'}}>Voice call</Text><Text style={{color:C.muted,fontSize:10,marginTop:2}}>Start an audio-only call</Text></View>
             </Btn>
             <Btn disabled={callBusy} onPress={()=>{setCallMenuOpen(false);setLiveverseOpen(true);}} style={{flexDirection:'row',alignItems:'center',gap:11,padding:11,borderRadius:13,backgroundColor:'#e8f8f3',opacity:callBusy?0.5:1}}>
@@ -6159,7 +6176,7 @@ function GuftinApp() {
         <Text style={{fontSize:11,color:C.muted,marginTop:5}}>Your recent voice and video calls</Text>
       </View>
       {callHistory.length===0?<Text style={{color:C.muted,textAlign:'center',padding:32}}>No calls yet. Start a call from any direct chat.</Text>:callHistory.map((call:any)=><View key={call.id} style={{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderBottomWidth:1,borderColor:C.line}}>
-        <View style={{width:43,height:43,borderRadius:15,backgroundColor:C.mint,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:19,color:C.green}}>{call.call_type==='video'?'▣':'☎'}</Text></View>
+        <PremiumCallIcon type={call.call_type==='video'?'video':'voice'} size={38}/>
         <View style={{flex:1}}>
           <Text style={{fontWeight:'900',color:C.ink}}>{call.peer_name}</Text>
           <Text style={{fontSize:11,color:C.muted,marginTop:3}}>{call.outgoing?'Outgoing':'Incoming'} {call.call_type==='video'?'video':'voice'} call · {call.status}</Text>
