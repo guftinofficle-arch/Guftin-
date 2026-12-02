@@ -9,7 +9,7 @@ import {
   TouchableOpacity, View, useWindowDimensions
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { supabase } from './src/lib/supabase';
+import { supabase, createIsolatedAuthClient } from './src/lib/supabase';
 import { upgrade20 } from './src/features/upgrade20';
 import { CallControlButton } from './src/features/calls/CallControlButton';
 import { isStatusActive } from './src/features/status/statusUtils';
@@ -3465,16 +3465,32 @@ function GuftinApp() {
 
   const completeOfficialBadgeVerification=async()=>{
     if(!officialBadgeTarget||!officialBadgeChallengeId){setOfficialBadgeError('Request a verification code first.');return;}
-    if(!/^\d{6}$/.test(officialBadgeCode.trim())){setOfficialBadgeError('Enter the 6-digit email verification code.');return;}
+    if(!/^\\d{6}$/.test(officialBadgeCode.trim())){setOfficialBadgeError('Enter the 6-digit email verification code.');return;}
     if(!officialBadgePassword){setOfficialBadgeError('Enter the Guftin Official account password.');return;}
     setOfficialBadgeBusy(true);setOfficialBadgeError('');
+    const isolatedAuth=createIsolatedAuthClient();
     try{
+      const {data:otpData,error:otpError}=await isolatedAuth.auth.verifyOtp({
+        email:'guftinofficle@gmail.com',
+        token:officialBadgeCode.trim(),
+        type:'email'
+      });
+      if(otpError||otpData?.user?.id!==session?.user?.id||!otpData?.session?.access_token){
+        throw new Error(otpError?.message||'The email code is incorrect or does not belong to Guftin Official.');
+      }
+      const {data:passwordData,error:passwordError}=await isolatedAuth.auth.signInWithPassword({
+        email:'guftinofficle@gmail.com',
+        password:officialBadgePassword
+      });
+      if(passwordError||passwordData?.user?.id!==session?.user?.id||!passwordData?.session?.access_token){
+        throw new Error('The email code was accepted, but the Guftin Official password did not match. Request a new code.');
+      }
       const {data:completeData,error:completeError}=await supabase.functions.invoke('official-badge-control',{
         body:{
           action:'complete',
           challenge_id:officialBadgeChallengeId,
-          token:officialBadgeCode.trim(),
-          password:officialBadgePassword
+          otp_access_token:otpData.session.access_token,
+          password_access_token:passwordData.session.access_token
         }
       });
       if(completeError)throw new Error(await getEdgeFunctionErrorMessage(completeError,'Could not save the Official badge change.'));
@@ -3489,7 +3505,10 @@ function GuftinApp() {
         ?`The Official badge has been given to ${completeData.target_name}.`
         :`The Official badge has been removed from ${completeData.target_name}.`);
     }catch(error:any){setOfficialBadgeError(error?.message||'Verification failed. Please try again.');}
-    finally{setOfficialBadgeBusy(false);}
+    finally{
+      try{await isolatedAuth.auth.signOut();}catch{}
+      setOfficialBadgeBusy(false);
+    }
   };
 
   useEffect(()=>{
