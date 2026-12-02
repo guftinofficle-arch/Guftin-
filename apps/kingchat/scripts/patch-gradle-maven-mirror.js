@@ -79,7 +79,7 @@ function addRepositoryLines(source, repositories, parentName) {
   const addMirror = !body.includes(MIRROR_URL);
   if (!addMirror && missing.length === 0) return { source, changed: false };
 
-  const newline = body.includes('\\r\\n') ? '\\r\\n' : '\\n';
+  const newline = body.includes('\r\n') ? '\r\n' : '\n';
   const repoIndent = indentationAt(source, repositories.start);
   const contentIndent = repoIndent + '  ';
   const lines = [...(addMirror ? [MIRROR_LINE] : []), ...missing];
@@ -95,11 +95,11 @@ function ensureRepositories(source, parentName, createParent = false) {
   if (!parent && createParent) {
     const inner = ['  ' + MIRROR_LINE, ...requiredRepositories(parentName).map(line => '  ' + line)];
     const block =
-      'pluginManagement {\\n' +
-      '  repositories {\\n' +
-      inner.map(line => '  ' + line + '\\n').join('') +
-      '  }\\n' +
-      '}\\n\\n';
+      'pluginManagement {\n' +
+      '  repositories {\n' +
+      inner.map(line => '  ' + line + '\n').join('') +
+      '  }\n' +
+      '}\n\n';
     return { source: block + source, changed: true };
   }
   if (!parent) return { source, changed: false };
@@ -109,7 +109,7 @@ function ensureRepositories(source, parentName, createParent = false) {
     const parentIndent = indentationAt(source, parent.start);
     const innerIndent = parentIndent + '  ';
     const contentIndent = innerIndent + '  ';
-    const newline = source.includes('\\r\\n') ? '\\r\\n' : '\\n';
+    const newline = source.includes('\r\n') ? '\r\n' : '\n';
     const lines = [MIRROR_LINE, ...requiredRepositories(parentName)];
     const block =
       newline + innerIndent + 'repositories {' +
