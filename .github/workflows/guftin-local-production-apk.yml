@@ -1,4 +1,4 @@
-name: Guftin 1.6.2 Signed Production APK — GitHub Local Build
+name: Guftin 1.6.3 Signed Production APK — GitHub Local Build
 
 on:
   push:
@@ -8,6 +8,12 @@ on:
       - feature/guftin-chat-memories-2026-11-28
     paths:
       - ".github/workflows/guftin-local-production-apk.yml"
+      - "apps/kingchat/App.tsx"
+      - "apps/kingchat/src/**"
+      - "apps/kingchat/supabase/migrations/**"
+      - "apps/kingchat/tests/**"
+      - "apps/kingchat/app.config.js"
+      - "apps/kingchat/package.json"
   workflow_dispatch:
     inputs:
       git_ref:
@@ -84,13 +90,13 @@ jobs:
           const fs = require('node:fs');
           const pkg = require('./package.json');
           const appConfig = fs.readFileSync('app.config.js', 'utf8');
-          if (pkg.version !== '1.6.2' ||
+          if (pkg.version !== '1.6.3' ||
               !/version:\s*"1\.6\.2"/.test(appConfig) ||
-              !/versionCode:\s*48/.test(appConfig) ||
+              !/versionCode:\s*49/.test(appConfig) ||
               !/package:\s*"com\.guftin\.app"/.test(appConfig)) {
-            throw new Error('Expected Guftin 1.6.2 / Android code 48 / com.guftin.app.');
+            throw new Error('Expected Guftin 1.6.3 / Android code 49 / com.guftin.app.');
           }
-          console.log('Validated Guftin 1.6.2, versionCode 48 and package com.guftin.app.');
+          console.log('Validated Guftin 1.6.3, versionCode 48 and package com.guftin.app.');
           NODE
 
       - name: Install Guftin dependencies
@@ -107,6 +113,9 @@ jobs:
 
       - name: TypeScript validation
         run: npm run typecheck
+
+      - name: Feature regression tests
+        run: npm run test:features
 
       - name: Prepare launcher, splash and call-ringtone assets
         run: |
@@ -127,14 +136,14 @@ jobs:
             --local \
             --non-interactive \
             --freeze-credentials \
-            --output ./dist/Guftin-1.6.2-GitHub.apk
-          test -s ./dist/Guftin-1.6.2-GitHub.apk
+            --output ./dist/Guftin-1.6.3-GitHub.apk
+          test -s ./dist/Guftin-1.6.3-GitHub.apk
 
       - name: Verify APK package, version and selected signing certificate
         shell: bash
         run: |
           set -euo pipefail
-          APK="./dist/Guftin-1.6.2-GitHub.apk"
+          APK="./dist/Guftin-1.6.3-GitHub.apk"
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
 
@@ -153,8 +162,8 @@ jobs:
           BADGING="$("$AAPT" dump badging "$APK" | head -n 1)"
           echo "$BADGING"
           echo "$BADGING" | grep -Fq "name='com.guftin.app'"
-          echo "$BADGING" | grep -Fq "versionCode='48'"
-          echo "$BADGING" | grep -Fq "versionName='1.6.2'"
+          echo "$BADGING" | grep -Fq "versionCode='49'"
+          echo "$BADGING" | grep -Fq "versionName='1.6.3'"
           sha256sum "$APK"
           ls -lh "$APK"
           echo "Signature and Android package metadata verified."
@@ -162,7 +171,7 @@ jobs:
       - name: Upload signed production APK
         uses: actions/upload-artifact@v4
         with:
-          name: Guftin-1.6.2-Signed-Production-APK
-          path: apps/kingchat/dist/Guftin-1.6.2-GitHub.apk
+          name: Guftin-1.6.3-Signed-Production-APK
+          path: apps/kingchat/dist/Guftin-1.6.3-GitHub.apk
           if-no-files-found: error
           retention-days: 30
