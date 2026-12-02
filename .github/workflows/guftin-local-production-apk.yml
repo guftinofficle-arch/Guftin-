@@ -12,6 +12,7 @@ on:
       - "apps/kingchat/src/**"
       - "apps/kingchat/supabase/migrations/**"
       - "apps/kingchat/tests/**"
+      - "apps/kingchat/scripts/**"
       - "apps/kingchat/app.config.js"
       - "apps/kingchat/package.json"
   workflow_dispatch:
