@@ -54,7 +54,7 @@ Replace the default magic-link body with this OTP template. Keep `{{ .Token }}` 
 </div>
 ```
 
-The app first verifies the six-digit code using an isolated, non-persistent Auth client, then checks the Guftin Official password with Supabase Auth. The app passes the separate OTP-authenticated and password-authenticated sessions to the Edge Function; the server validates both Supabase JWT signatures and their `amr` method claims before applying the badge change. The Official password is sent directly to Supabase Auth over HTTPS and is never sent to the badge Edge Function or stored in the badge tables.
+The Android app verifies the six-digit email code and then the Guftin Official password using a separate Supabase Auth client configured with `persistSession: false`. This prevents the Official re-authentication from replacing the current app session. The app sends only the resulting OTP-authenticated and password-authenticated access tokens to the badge Edge Function. The Edge Function asks Supabase Auth to validate both tokens and checks that their signed JWT `amr` claims contain fresh `otp` and `password` methods issued after the matching badge challenge was created. The raw Official password is sent from the app directly to Supabase Auth over HTTPS; it is not sent to the badge Edge Function and is not stored in the application or badge tables.
 
 **Hosted template note:** changing this repository does not change the live Supabase email template. Save the Magic Link template above in the Supabase Dashboard before testing the six-digit badge flow.
 
