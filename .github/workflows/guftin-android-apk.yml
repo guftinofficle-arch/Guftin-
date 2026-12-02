@@ -71,12 +71,12 @@ jobs:
           const pkg = require('./package.json');
           const appConfig = fs.readFileSync('app.config.js', 'utf8');
           if (pkg.version !== '1.6.3' ||
-              !/version:\s*"1\.6\.2"/.test(appConfig) ||
-              !/versionCode:\s*48/.test(appConfig) ||
+              !/version:\s*"1\.6\.3"/.test(appConfig) ||
+              !/versionCode:\s*49/.test(appConfig) ||
               !/package:\s*"com\.guftin\.app"/.test(appConfig)) {
             throw new Error('Guftin package/version metadata does not match the expected 1.6.3 / Android 49 release.');
           }
-          console.log('Validated Guftin 1.6.3, Android versionCode 48, package com.guftin.app.');
+          console.log('Validated Guftin 1.6.3, Android versionCode 49, package com.guftin.app.');
           NODE
 
       - name: Install JavaScript dependencies
