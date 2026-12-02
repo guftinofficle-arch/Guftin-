@@ -423,7 +423,7 @@ function PremiumCallIcon({type,size=34}:any) {
     <View style={{width:size*.82,height:size*.82,borderRadius:size*.27,backgroundColor:faceColor,borderWidth:1,borderColor:isVoice?'#ffb5c2':'#8de7ca',alignItems:'center',justifyContent:'center',elevation:5,shadowColor:isVoice?'#8c1028':'#075b4b',shadowOpacity:.32,shadowRadius:5,shadowOffset:{width:0,height:2},overflow:'visible'}}>
       <View pointerEvents="none" style={{position:'absolute',top:1,left:3,right:3,height:size*.24,borderRadius:size*.22,backgroundColor:'#ffffff',opacity:.16}}/>
       {isVoice
-        ? <Text includeFontPadding={false} style={{fontSize:size*.52,lineHeight:size*.62,color:'#fff9ed',fontWeight:'900',textShadowColor:'#8e0924',textShadowRadius:2}}>✆</Text>
+        ? <Text style={{fontSize:size*.52,lineHeight:size*.62,color:'#fff9ed',fontWeight:'900',textShadowColor:'#8e0924',textShadowRadius:2}}>✆</Text>
         : <View style={{width:size*.48,height:size*.34,borderRadius:size*.09,backgroundColor:'#f5fffb',alignItems:'center',justifyContent:'center'}}>
             <View style={{width:size*.16,height:size*.16,borderRadius:size*.08,borderWidth:1.5,borderColor:'#087f67'}}/>
             <View style={{position:'absolute',right:-size*.13,top:size*.075,width:0,height:0,borderTopWidth:size*.095,borderBottomWidth:size*.095,borderLeftWidth:size*.16,borderTopColor:'transparent',borderBottomColor:'transparent',borderLeftColor:'#f5fffb'}}/>
