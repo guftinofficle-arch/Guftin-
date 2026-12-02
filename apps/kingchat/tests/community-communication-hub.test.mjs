@@ -6,6 +6,7 @@ import { describe, it } from 'node:test';
 const root = process.cwd();
 const app = readFileSync(path.join(root, 'App.tsx'), 'utf8');
 const migration = readFileSync(path.join(root, 'supabase', 'migrations', '20261129100000_community_communication_privacy_and_controls.sql'), 'utf8');
+const latestCommunityMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202090000_guftin_community_roster_official_and_logo_rls.sql'), 'utf8');
 
 describe('Guftin community communication hub', () => {
   it('shows one Guftin Communication entry and keeps announcement/group chats inside the hub', () => {
