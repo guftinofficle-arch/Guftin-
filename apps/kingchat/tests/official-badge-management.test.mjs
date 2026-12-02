@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 
 const root = process.cwd();
 const app = readFileSync(path.join(root, 'App.tsx'), 'utf8');
+const authClient = readFileSync(path.join(root, 'src', 'lib', 'supabase.ts'), 'utf8');
 const badgeMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202124352_kc_official_badges_with_owner_reauth.sql'), 'utf8');
 const applicationMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202130000_guftin_official_badge_applications.sql'), 'utf8');
 const edge = readFileSync(path.join(root, 'supabase', 'functions', 'official-badge-control', 'index.ts'), 'utf8');
@@ -22,19 +23,31 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(edge, /eq\("handle", "guftin-official"\)/);
   });
 
-  it('requires both the Guftin Official six-digit email OTP and account password on the server', () => {
-    assert.match(app, /action:'complete'/);
-    assert.match(app, /token:officialBadgeCode\.trim\(\)/);
-    assert.match(app, /password:officialBadgePassword/);
-    assert.match(edge, /const token = String\(body\.token \|\| ""\)\.trim\(\)/);
-    assert.match(edge, /const password = String\(body\.password \|\| ""\)/);
-    assert.match(edge, /authClient\.auth\.verifyOtp\(/);
-    assert.match(edge, /authClient\.auth\.signInWithPassword\(/);
-    assert.match(edge, /otpResult\?\.user\?\.id !== ownerId/);
-    assert.match(edge, /passwordResult\?\.user\?\.id !== ownerId/);
-    assert.match(edge, /await authClient\.auth\.signOut\(\)/);
+  it('checks email OTP and password in a separate non-persistent Auth session without sending the password to the Edge Function', () => {
+    const otpAt = app.indexOf('isolatedAuth.auth.verifyOtp');
+    const passwordAt = app.indexOf('isolatedAuth.auth.signInWithPassword');
+    const completeAt = app.indexOf("action:'complete'");
+    assert.ok(otpAt >= 0 && passwordAt > otpAt && completeAt > passwordAt);
+    assert.match(authClient, /persistSession:false,autoRefreshToken:false,detectSessionInUrl:false/);
+    assert.match(app, /createIsolatedAuthClient\(\)/);
+    assert.match(app, /otp_access_token:otpData\.session\.access_token/);
+    assert.match(app, /password_access_token:passwordData\.session\.access_token/);
+    assert.doesNotMatch(app, /password:officialBadgePassword\s*\}\s*\}\);/);
+    assert.match(edge, /admin\.auth\.getUser\(otpAccessToken\)/);
+    assert.match(edge, /admin\.auth\.getUser\(passwordAccessToken\)/);
+    assert.match(edge, /hasFreshMethod\(otpAccessToken, "otp"/);
+    assert.match(edge, /hasFreshMethod\(passwordAccessToken, "password"/);
+    assert.match(edge, /await isolatedAuth\.auth\.signOut\(\)/);
+  });
+
+  it('rejects stale or wrong-method tokens and rate-limits failed owner verification attempts', () => {
+    assert.match(edge, /function decodeJwtClaims\(jwt: string\)/);
+    assert.match(edge, /function hasFreshMethod\(/);
+    assert.match(edge, /entry\?\.method === method/);
+    assert.match(edge, /Number\(entry\.timestamp\) >= challengeTime/);
     assert.match(edge, /challenge\.attempts >= 5/);
-    assert.match(edge, /expires_at: new Date\(\)\.toISOString\(\)/);
+    assert.match(edge, /attempts: Math\.min\(5, challenge\.attempts \+ 1\)/);
+    assert.match(edge, /expires_at: new Date\(now \+ 10 \* 60_000\)\.toISOString\(\)/);
   });
 
   it('sends a personalized verification email and binds the challenge to the selected member and action', () => {
