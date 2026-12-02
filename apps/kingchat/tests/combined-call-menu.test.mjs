@@ -17,6 +17,19 @@ describe('compact chat call menu', () => {
     assert.match(app, /setLiveverseOpen\(true\)/);
   });
 
+  it('uses premium ruby-red telephone and polished video-camera icons in chat, menu and call history', () => {
+    assert.match(app, /function PremiumCallIcon/);
+    assert.match(app, /faceColor=isVoice\?'#c91738':'#087f67'/);
+    assert.match(app, /edgeColor=isVoice\?'#ffd27c':'#a9f5d8'/);
+    assert.match(app, /<PremiumCallIcon type="voice" size=\{30\}\\/>/);
+    assert.match(app, /<PremiumCallIcon type="video" size=\{30\}\\/>/);
+    assert.match(app, /PremiumCallIcon type="voice" size=\{38\}/);
+    assert.match(app, /PremiumCallIcon type="video" size=\{38\}/);
+    assert.match(app, /PremiumCallIcon type=\{call\.call_type==='video'\?'video':'voice'\}/);
+    assert.match(app, /backgroundColor:'#fff0f2'/);
+    assert.match(app, /backgroundColor:'#e9fbf4'/);
+  });
+
   it('persists the combined-call-button preference and keeps legacy controls available when disabled', () => {
     assert.match(app, /saved\.combinedCallButtonEnabled/);
     assert.match(app, /combinedCallButtonEnabled,themeName/);
