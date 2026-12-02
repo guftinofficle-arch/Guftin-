@@ -27,15 +27,17 @@ describe('Guftin Official member badge controls', () => {
     assert.match(app, /await isolatedAuth\.auth\.signOut\(\)/);
   });
 
-  it('verifies email OTP before the Official account password and uses the fresh Auth session for completion', () => {
+  it('verifies email OTP before password and requires separate server-validated Auth evidence', () => {
     const otpAt = app.indexOf('isolatedAuth.auth.verifyOtp');
     const passwordAt = app.indexOf('isolatedAuth.auth.signInWithPassword');
     const completeAt = app.indexOf("action:'complete'");
     assert.ok(otpAt >= 0 && passwordAt > otpAt && completeAt > passwordAt);
     assert.match(app, /email:'guftinofficle@gmail.com',token:officialBadgeCode\.trim\(\),type:'email'/);
     assert.match(app, /email:'guftinofficle@gmail.com',password:officialBadgePassword/);
-    assert.match(edge, /function decodeAuthTime\(jwt: string\)/);
-    assert.match(edge, /authTime < challengeTime/);
+    assert.match(app, /otp_access_token:otpData\.session\.access_token/);
+    assert.match(edge, /function decodeAuthClaims\(jwt: string\)/);
+    assert.match(edge, /hasFreshMethod\(otpClaims, "otp"\)/);
+    assert.match(edge, /hasFreshMethod\(passwordClaims, "password"\)/);
   });
 
   it('stores only active badge visibility for authenticated reads and blocks client-side writes', () => {
