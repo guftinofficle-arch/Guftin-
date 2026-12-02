@@ -21,8 +21,8 @@ describe('compact chat call menu', () => {
     assert.match(app, /function PremiumCallIcon/);
     assert.match(app, /faceColor=isVoice\?'#c91738':'#087f67'/);
     assert.match(app, /edgeColor=isVoice\?'#ffd27c':'#a9f5d8'/);
-    assert.match(app, /<PremiumCallIcon type="voice" size=\{30\}\\/>/);
-    assert.match(app, /<PremiumCallIcon type="video" size=\{30\}\\/>/);
+    assert.ok(app.includes('<PremiumCallIcon type="voice" size={30}/>'));
+    assert.ok(app.includes('<PremiumCallIcon type="video" size={30}/>'));
     assert.match(app, /PremiumCallIcon type="voice" size=\{38\}/);
     assert.match(app, /PremiumCallIcon type="video" size=\{38\}/);
     assert.match(app, /PremiumCallIcon type=\{call\.call_type==='video'\?'video':'voice'\}/);
