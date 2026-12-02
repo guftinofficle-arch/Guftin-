@@ -126,7 +126,9 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.doesNotMatch(edge, /emailRedirectTo/);
     const otpTemplate = emailDocs.split('## Official badge verification email')[1]?.split('## Password reset OTP template')[0] || '';
     assert.match(otpTemplate, /Authentication → Email Templates → Magic Link/);
-    assert.match(otpTemplate, /\{\{ \.Token \}\}/);
-    assert.doesNotMatch(otpTemplate, /\{\{ \.ConfirmationURL \}\}/);
+    const otpTemplateHtml = otpTemplate.match(/```html\n([\s\S]*?)\n```/)?.[1] || '';
+    assert.ok(otpTemplateHtml.length > 0, 'Official badge OTP HTML template must be present');
+    assert.match(otpTemplateHtml, /\{\{ \.Token \}\}/);
+    assert.doesNotMatch(otpTemplateHtml, /\{\{ \.ConfirmationURL \}\}/);
   });
 });
