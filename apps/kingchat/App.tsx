@@ -6597,7 +6597,7 @@ function GuftinApp() {
     <Modal visible={communityMenuOpen} transparent animationType="fade" onRequestClose={()=>setCommunityMenuOpen(false)}>
       <View style={{flex:1,backgroundColor:'#0004',alignItems:'flex-end',justifyContent:'flex-start',paddingTop:insets.top+76,paddingHorizontal:12}}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close community options" activeOpacity={1} onPress={()=>setCommunityMenuOpen(false)} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>
-        <View style={{width:242,maxWidth:'92%',backgroundColor:C.white,borderRadius:17,padding:10,borderWidth:1,borderColor:C.line,elevation:18,shadowColor:'#163d2d',shadowOpacity:.2,shadowRadius:14,shadowOffset:{width:0,height:6}}>
+        <View style={{width:242,maxWidth:'92%',backgroundColor:C.white,borderRadius:17,padding:10,borderWidth:1,borderColor:C.line,elevation:18,shadowColor:'#163d2d',shadowOpacity:.2,shadowRadius:14,shadowOffset:{width:0,height:6}}}>
           <Text style={{fontSize:12,fontWeight:'900',color:C.ink,paddingHorizontal:8,paddingVertical:7}}>Community options</Text>
           <Btn disabled={!communityInviteCode} onPress={()=>void shareCommunityInvite()} style={{flexDirection:'row',alignItems:'center',gap:11,padding:11,borderRadius:12,backgroundColor:C.mint,opacity:communityInviteCode?1:0.55}}>
             <View style={{width:36,height:36,borderRadius:11,backgroundColor:'#ccefdc',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,color:C.green,fontWeight:'900'}}>↗</Text></View>
