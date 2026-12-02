@@ -6906,7 +6906,7 @@ function GuftinApp() {
           </View>
           {officialBadgeRequestError?<Text style={{color:C.red,fontSize:12,lineHeight:18}}>{officialBadgeRequestError}</Text>:null}
           {officialBadgeRequestBusy?<View style={{alignItems:'center',padding:7}}><GuftinLoader color={C.green}/></View>:null}
-          <Btn disabled={officialBadgeRequestBusy} onPress={()=>void submitOfficialBadgeApplication()} style={{backgroundColor:C.green,padding:16,borderRadius:15,alignItems:'center,elevation:5,shadowColor:'#075238',shadowOpacity:.18,shadowRadius:8,shadowOffset:{width:0,height:4},opacity:officialBadgeRequestBusy?0.55:1}}>
+          <Btn disabled={officialBadgeRequestBusy} onPress={()=>void submitOfficialBadgeApplication()} style={{backgroundColor:C.green,padding:16,borderRadius:15,alignItems:'center',elevation:5,shadowColor:'#075238',shadowOpacity:.18,shadowRadius:8,shadowOffset:{width:0,height:4},opacity:officialBadgeRequestBusy?0.55:1}}>
             <Text style={{color:'#fff',fontWeight:'900'}}>{officialBadgeRequestBusy?'Submitting…':profileIsOfficialBadge?'Submit badge removal request':'Submit Official badge request'}</Text>
           </Btn>
           <Text style={{fontSize:10,color:C.muted,textAlign:'center',lineHeight:15}}>Submission does not guarantee approval. Guftin Official reviews requests manually and performs a final secure confirmation.</Text>
