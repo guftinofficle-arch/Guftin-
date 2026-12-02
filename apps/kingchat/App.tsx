@@ -9,7 +9,7 @@ import {
   TouchableOpacity, View, useWindowDimensions
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { supabase, createIsolatedAuthClient } from './src/lib/supabase';
+import { supabase } from './src/lib/supabase';
 import { upgrade20 } from './src/features/upgrade20';
 import { CallControlButton } from './src/features/calls/CallControlButton';
 import { isStatusActive } from './src/features/status/statusUtils';
@@ -1054,6 +1054,22 @@ function GuftinApp() {
   const [officialBadgeBusy,setOfficialBadgeBusy]=useState(false);
   const [officialBadgeMessage,setOfficialBadgeMessage]=useState('');
   const [officialBadgeError,setOfficialBadgeError]=useState('');
+  const [officialBadgeApplicationId,setOfficialBadgeApplicationId]=useState<string|null>(null);
+  const [officialBadgeApplications,setOfficialBadgeApplications]=useState<any[]>([]);
+  const [officialBadgeApplicationsLoading,setOfficialBadgeApplicationsLoading]=useState(false);
+  const [officialBadgeApplicationsOpen,setOfficialBadgeApplicationsOpen]=useState(false);
+  const [officialBadgeApplicationDetail,setOfficialBadgeApplicationDetail]=useState<any|null>(null);
+  const [officialBadgeApplicationDetailOpen,setOfficialBadgeApplicationDetailOpen]=useState(false);
+  const [officialBadgeApplicationBusy,setOfficialBadgeApplicationBusy]=useState(false);
+  const [officialBadgeRequestModalOpen,setOfficialBadgeRequestModalOpen]=useState(false);
+  const [officialBadgeRequestBusy,setOfficialBadgeRequestBusy]=useState(false);
+  const [officialBadgeRequestError,setOfficialBadgeRequestError]=useState('');
+  const [officialBadgeRequestCategory,setOfficialBadgeRequestCategory]=useState('YouTuber / Content Creator');
+  const [officialBadgeRequestOther,setOfficialBadgeRequestOther]=useState('');
+  const [officialBadgeRequestPhone,setOfficialBadgeRequestPhone]=useState('');
+  const [officialBadgeRequestReference,setOfficialBadgeRequestReference]=useState('');
+  const [profileIsOfficialBadge,setProfileIsOfficialBadge]=useState(false);
+  const [myOfficialBadgeApplication,setMyOfficialBadgeApplication]=useState<any|null>(null);
   const [chatOptionsOpen,setChatOptionsOpen]=useState(false);
 
   useEffect(()=>{
@@ -1575,6 +1591,10 @@ function GuftinApp() {
       if(cached){
         const cachedProfile=JSON.parse(cached);
         setProfile(cachedProfile);
+        try{
+          const badgeCache=await AsyncStorage.getItem('guftin-cache-official-badge:'+session.user.id);
+          if(badgeCache!==null)setProfileIsOfficialBadge(badgeCache==='1');
+        }catch{}
         setProfileName(cachedProfile?.display_name||'');
         setProfileUsername(cachedProfile?.username||'');
         setAbout(cachedProfile?.about||'');
@@ -1593,6 +1613,11 @@ function GuftinApp() {
     }
     setProfile(data);
     void AsyncStorage.setItem(profileCacheKey,JSON.stringify(data)).catch(()=>{});
+    const {data:ownActiveBadge}=await supabase.from('kc_official_badges')
+      .select('user_id').eq('user_id',session.user.id).maybeSingle();
+    const ownBadgeActive=!!ownActiveBadge;
+    setProfileIsOfficialBadge(ownBadgeActive);
+    void AsyncStorage.setItem('guftin-cache-official-badge:'+session.user.id,ownBadgeActive?'1':'0').catch(()=>{});
     setProfileName(data?.display_name||session.user.user_metadata?.display_name||'');
     setProfileUsername(data?.username||session.user.user_metadata?.username||'');
     const {data:optionalPhone}=await supabase.rpc('kc_get_optional_phone');
@@ -3255,32 +3280,187 @@ function GuftinApp() {
     return error?.message||fallback;
   };
 
-  const requestOfficialBadgeCode=async(target:Chat,mode:'grant'|'revoke')=>{
-    if(!target.peerId||!isGuftinUuid(target.peerId)){setOfficialBadgeError('This chat is not linked to a registered Guftin member.');return;}
-    setOfficialBadgeBusy(true);setOfficialBadgeError('');setOfficialBadgeMessage('Sending a 6-digit verification code to Guftin Official email…');
+  const loadMyOfficialBadgeStatus=async()=>{
+    if(!session?.user?.id||!onlineRef.current)return;
+    try{
+      const {data,error}=await supabase.functions.invoke('official-badge-control',{body:{action:'my_status'}});
+      if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not refresh your Official badge status.'));
+      setProfileIsOfficialBadge(data?.hasBadge===true);
+      setMyOfficialBadgeApplication(data?.application||null);
+      void AsyncStorage.setItem('guftin-cache-official-badge:'+session.user.id,data?.hasBadge?'1':'0').catch(()=>{});
+    }catch(error:any){
+      if(!isConnectivityFailure(error))console.warn('Official badge status:',error?.message||error);
+    }
+  };
+
+  const loadOfficialBadgeApplications=async()=>{
+    if(!canManageOfficialBadges)return;
+    setOfficialBadgeApplicationsLoading(true);
+    try{
+      const {data,error}=await supabase.functions.invoke('official-badge-control',{body:{action:'list'}});
+      if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not load Official badge requests.'));
+      const rows=await Promise.all((data?.applications||[]).map(async(row:any)=>({
+        ...row,
+        avatar_signed_url:row.avatar_path?await getSignedMediaUrl(row.avatar_path):null
+      })));
+      setOfficialBadgeApplications(rows);
+    }catch(error:any){
+      Alert.alert('Requests could not load',error?.message||'Please try again.');
+    }finally{setOfficialBadgeApplicationsLoading(false);}
+  };
+
+  const openOfficialBadgeRequests=()=>{
+    if(!canManageOfficialBadges)return;
+    setSettingsOpen(false);
+    setOfficialBadgeApplicationsOpen(true);
+    void loadOfficialBadgeApplications();
+  };
+
+  const openOfficialBadgeApplication=()=>{
+    if(!session?.user?.id)return;
+    if(canManageOfficialBadges){
+      Alert.alert('Official account','Use Official badge requests to review member applications.');
+      return;
+    }
+    if(!session.user.email_confirmed_at){
+      Alert.alert('Verify your email','Verify the email address linked to your Guftin account before applying.');
+      return;
+    }
+    if(!String(profile?.display_name||profileName||'').trim()||!profile?.avatar_url){
+      Alert.alert('Complete your profile first','Add your profile name and profile photo or brand logo, then open the Official badge request again.');
+      setTab('You');
+      return;
+    }
+    setOfficialBadgeRequestCategory('YouTuber / Content Creator');
+    setOfficialBadgeRequestOther('');
+    setOfficialBadgeRequestPhone(profilePhone||'');
+    setOfficialBadgeRequestReference('');
+    setOfficialBadgeRequestError('');
+    setOfficialBadgeRequestModalOpen(true);
+    void loadMyOfficialBadgeStatus();
+  };
+
+  const submitOfficialBadgeApplication=async()=>{
+    if(!session?.user?.id||officialBadgeRequestBusy)return;
+    if(officialBadgeRequestCategory==='Other'&&officialBadgeRequestOther.trim().length<2){
+      setOfficialBadgeRequestError('Please describe your account category.');return;
+    }
+    setOfficialBadgeRequestBusy(true);setOfficialBadgeRequestError('');
     try{
       const {data,error}=await supabase.functions.invoke('official-badge-control',{
-        body:{action:'request',target_user_id:target.peerId,mode}
+        body:{
+          action:'submit',
+          application_action:profileIsOfficialBadge?'revoke':'grant',
+          category:officialBadgeRequestCategory,
+          other_category:officialBadgeRequestOther.trim(),
+          optional_phone:officialBadgeRequestPhone.trim(),
+          verification_reference:officialBadgeRequestReference.trim()
+        }
+      });
+      if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Your Official badge request could not be submitted.'));
+      if(!data?.success)throw new Error(data?.error||'Your request could not be submitted.');
+      setMyOfficialBadgeApplication(data.application||null);
+      setOfficialBadgeRequestModalOpen(false);
+      Alert.alert('Request submitted','Your request has been sent to Guftin Official. You can check its review status in your profile.');
+    }catch(error:any){setOfficialBadgeRequestError(error?.message||'Your request could not be submitted.');}
+    finally{setOfficialBadgeRequestBusy(false);}
+  };
+
+  const requestOfficialBadgeCode=async(target:Chat,mode:'grant'|'revoke',applicationId?:string|null)=>{
+    if(!target.peerId||!isGuftinUuid(target.peerId)){setOfficialBadgeError('This chat is not linked to a registered Guftin member.');return;}
+    setOfficialBadgeBusy(true);setOfficialBadgeError('');
+    setOfficialBadgeMessage('Sending a 6-digit verification code to Guftin Official email…');
+    try{
+      const {data,error}=await supabase.functions.invoke('official-badge-control',{
+        body:{action:'request',target_user_id:target.peerId,mode,application_id:applicationId||undefined}
       });
       if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not request the email code.'));
       if(!data?.challenge_id)throw new Error(data?.error||'The verification request could not be started.');
       setOfficialBadgeChallengeId(data.challenge_id);
-      setOfficialBadgeMessage(`A 6-digit code was sent to ${data.email_hint||'Guftin Official email'} for ${data.mode==='grant'?'granting':'removing'} the badge for ${data.target_name||target.name}. The code expires in 10 minutes.`);
+      setOfficialBadgeMessage(`A 6-digit code was sent to ${data.email_hint||'Guftin Official email'} for ${data.mode==='grant'?'granting':'removing'} the badge for ${data.target_name||target.name}. The email identifies the account being changed. The code expires in 10 minutes.`);
     }catch(error:any){
-      setOfficialBadgeChallengeId(null);
-      setOfficialBadgeMessage('');
+      setOfficialBadgeChallengeId(null);setOfficialBadgeMessage('');
       setOfficialBadgeError(error?.message||'Could not send the verification code.');
     }finally{setOfficialBadgeBusy(false);}
   };
 
-  const openOfficialBadgePage=(target:Chat,mode:'grant'|'revoke')=>{
+  const openOfficialBadgePage=(target:Chat,mode:'grant'|'revoke',applicationId?:string|null)=>{
     if(!canManageOfficialBadges||target.kind!=='direct'||!target.peerId){
       Alert.alert('Official badge unavailable','Only Guftin Official can change the badge of a registered member.');return;
     }
-    setOfficialBadgeTarget(target);setOfficialBadgeMode(mode);setOfficialBadgeChallengeId(null);
-    setOfficialBadgeCode('');setOfficialBadgePassword('');setOfficialBadgeError('');setOfficialBadgeMessage('');
-    setOfficialBadgeModalOpen(true);
-    void requestOfficialBadgeCode(target,mode);
+    setOfficialBadgeTarget(target);setOfficialBadgeMode(mode);setOfficialBadgeApplicationId(applicationId||null);
+    setOfficialBadgeChallengeId(null);setOfficialBadgeCode('');setOfficialBadgePassword('');
+    setOfficialBadgeError('');setOfficialBadgeMessage('');setOfficialBadgeModalOpen(true);
+    void requestOfficialBadgeCode(target,mode,applicationId);
+  };
+
+  const ensureOfficialApplicantChat=async(application:any):Promise<Chat>=>{
+    if(!session?.user?.id||!isGuftinUuid(application?.user_id))throw new Error('The applicant account is not available.');
+    const {error:contactError}=await supabase.from('kc_contacts').upsert(
+      {owner_id:session.user.id,contact_id:application.user_id},
+      {onConflict:'owner_id,contact_id'}
+    );
+    if(contactError&&contactError.code!=='23505')throw contactError;
+    const {data:conversationId,error}=await supabase.rpc('kc_start_direct_conversation',{p_contact_id:application.user_id});
+    if(error)throw error;
+    if(!isGuftinUuid(conversationId))throw new Error('Could not open the applicant chat.');
+    const chat:Chat={
+      id:conversationId,name:application.display_name||application.username||'Guftin member',
+      avatar:initials(application.display_name||application.username||'G'),
+      avatarUrl:application.avatar_signed_url||undefined,color:colorFor(application.display_name||'G'),
+      last:'Official badge application',time:'',unread:0,online:false,kind:'direct',
+      lastAt:Date.now(),peerId:application.user_id,isOfficialBadge:false
+    };
+    return chat;
+  };
+
+  const openOfficialApplicantChat=async(application:any)=>{
+    try{
+      const chat=await ensureOfficialApplicantChat(application);
+      setOfficialBadgeApplicationDetailOpen(false);setOfficialBadgeApplicationsOpen(false);
+      await loadInbox();
+      await openChat(chat);
+    }catch(error:any){Alert.alert('Applicant chat could not open',error?.message||'Please try again.');}
+  };
+
+  const sendOfficialBadgeDecisionMessage=async(targetUserId:string,targetName:string,message:string)=>{
+    try{
+      const chat=await ensureOfficialApplicantChat({user_id:targetUserId,display_name:targetName});
+      await queueOfflineTextMessage(chat.id,message,chat);
+      void flushPendingMessagesRef.current?.();
+    }catch(error:any){
+      console.warn('Official badge decision message could not be queued:',error?.message||error);
+    }
+  };
+
+  const reviewOfficialBadgeApplication=async(application:any,decision:'verify'|'reject')=>{
+    if(!canManageOfficialBadges||officialBadgeApplicationBusy)return;
+    setOfficialBadgeApplicationBusy(true);
+    try{
+      const {data,error}=await supabase.functions.invoke('official-badge-control',{
+        body:{action:'review',application_id:application.id,decision}
+      });
+      if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not save the application review.'));
+      if(!data?.success)throw new Error(data?.error||'The review was not saved.');
+      if(decision==='reject'){
+        setOfficialBadgeApplicationDetailOpen(false);
+        await loadOfficialBadgeApplications();
+        await sendOfficialBadgeDecisionMessage(application.user_id,application.display_name,
+          'Your Official badge application could not be approved at this time. You may update your public profile information and submit a new request.');
+        Alert.alert('Request declined','The applicant can see the decision in their Guftin profile.');
+      }else{
+        const target:Chat={
+          id:'pending:'+application.user_id,name:application.display_name||application.username||'Guftin member',
+          avatar:initials(application.display_name||'G'),avatarUrl:application.avatar_signed_url||undefined,
+          color:colorFor(application.display_name||'G'),last:'Official badge application',time:'',
+          unread:0,online:false,kind:'direct',lastAt:Date.now(),peerId:application.user_id
+        };
+        setOfficialBadgeApplicationDetail({...application,status:'verified_pending_badge'});
+        setOfficialBadgeApplicationDetailOpen(false);
+        openOfficialBadgePage(target,application.application_action,application.id);
+      }
+    }catch(error:any){Alert.alert('Review not saved',error?.message||'Please try again.');}
+    finally{setOfficialBadgeApplicationBusy(false);}
   };
 
   const completeOfficialBadgeVerification=async()=>{
@@ -3288,36 +3468,28 @@ function GuftinApp() {
     if(!/^\d{6}$/.test(officialBadgeCode.trim())){setOfficialBadgeError('Enter the 6-digit email verification code.');return;}
     if(!officialBadgePassword){setOfficialBadgeError('Enter the Guftin Official account password.');return;}
     setOfficialBadgeBusy(true);setOfficialBadgeError('');
-    const isolatedAuth=createIsolatedAuthClient();
     try{
-      const {data:otpData,error:otpError}=await isolatedAuth.auth.verifyOtp({
-        email:'guftinofficle@gmail.com',token:officialBadgeCode.trim(),type:'email'
-      });
-      if(otpError||otpData?.user?.id!==session?.user?.id||!otpData?.session?.access_token){
-        throw new Error(otpError?.message||'The email code is incorrect or does not belong to Guftin Official.');
-      }
-      const {data:passwordData,error:passwordError}=await isolatedAuth.auth.signInWithPassword({
-        email:'guftinofficle@gmail.com',password:officialBadgePassword
-      });
-      if(passwordError||passwordData?.user?.id!==session?.user?.id||!passwordData?.session?.access_token){
-        throw new Error('The email code was accepted, but the Guftin Official password did not match. Request a new code and try again.');
-      }
       const {data:completeData,error:completeError}=await supabase.functions.invoke('official-badge-control',{
-        body:{action:'complete',challenge_id:officialBadgeChallengeId,otp_access_token:otpData.session.access_token},
-        headers:{Authorization:`Bearer ${passwordData.session.access_token}`}
+        body:{
+          action:'complete',
+          challenge_id:officialBadgeChallengeId,
+          token:officialBadgeCode.trim(),
+          password:officialBadgePassword
+        }
       });
       if(completeError)throw new Error(await getEdgeFunctionErrorMessage(completeError,'Could not save the Official badge change.'));
       if(!completeData?.success)throw new Error(completeData?.error||'The Official badge change was not completed.');
-      await isolatedAuth.auth.signOut();
       setOfficialBadgeModalOpen(false);setOfficialBadgeChallengeId(null);setOfficialBadgeCode('');setOfficialBadgePassword('');
+      if(completeData.application_id){
+        await sendOfficialBadgeDecisionMessage(completeData.target_user_id,completeData.target_name,
+          completeData.message||'Your Official badge application has been approved.');
+      }
+      await Promise.all([loadOfficialBadgeApplications(),loadMyOfficialBadgeStatus(),loadProfile(),loadInbox()]);
       Alert.alert('Official badge updated',completeData.action==='grant'
         ?`The Official badge has been given to ${completeData.target_name}.`
         :`The Official badge has been removed from ${completeData.target_name}.`);
-      await loadInbox();
-    }catch(error:any){
-      try{await isolatedAuth.auth.signOut();}catch{}
-      setOfficialBadgeError(error?.message||'Verification failed. Please try again.');
-    }finally{setOfficialBadgeBusy(false);}
+    }catch(error:any){setOfficialBadgeError(error?.message||'Verification failed. Please try again.');}
+    finally{setOfficialBadgeBusy(false);}
   };
 
   const openChatActions=(item:Chat)=>{
