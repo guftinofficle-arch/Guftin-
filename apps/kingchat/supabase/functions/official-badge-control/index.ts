@@ -1,6 +1,16 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const OFFICIAL_EMAIL = "guftinofficle@gmail.com";
+const ALLOWED_CATEGORIES = new Set([
+  "YouTuber / Content Creator",
+  "Business Owner",
+  "Brand / Organization",
+  "Public Figure / Artist",
+  "Professional / Freelancer",
+  "Community / Public Service",
+  "Personal / Individual",
+  "Other",
+]);
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -31,20 +41,10 @@ function publicKey(): string {
   throw new Error("Supabase public key is not configured.");
 }
 
-function decodeAuthClaims(jwt: string): { auth_time: number | null; amr: Array<{ method?: string; timestamp?: number }> } | null {
-  try {
-    const part = jwt.split(".")[1];
-    if (!part) return null;
-    const normalized = part.replace(/-/g, "+").replace(/_/g, "/");
-    const decoded = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
-    const authTime = Number(decoded.auth_time);
-    return {
-      auth_time: Number.isFinite(authTime) ? authTime : null,
-      amr: Array.isArray(decoded.amr) ? decoded.amr : [],
-    };
-  } catch {
-    return null;
-  }
+function createIsolatedAuthClient(url: string, key: string) {
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
 }
 
 Deno.serve(async (req: Request) => {
@@ -54,15 +54,9 @@ Deno.serve(async (req: Request) => {
   const url = (Deno.env.get("SUPABASE_URL") || "").trim();
   const serviceKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (!url || !serviceKey || !jwt) return json({ error: "Badge service is not configured." }, 503);
+  if (!url || !serviceKey || !jwt) return json({ error: "Official badge service is not configured." }, 503);
 
-  let body: {
-    action?: string;
-    target_user_id?: string;
-    mode?: "grant" | "revoke";
-    challenge_id?: string;
-    otp_access_token?: string;
-  };
+  let body: any;
   try { body = await req.json(); }
   catch { return json({ error: "A valid JSON request is required." }, 400); }
 
@@ -73,27 +67,138 @@ Deno.serve(async (req: Request) => {
 
   const { data: channel, error: channelError } = await admin.from("kc_channels")
     .select("owner_id").eq("handle", "guftin-official").eq("is_official", true).maybeSingle();
-  if (channelError) return json({ error: "Could not verify the Guftin Official owner." }, 500);
-  const ownerId = channel?.owner_id;
-  if (!ownerId || actor.id !== ownerId) {
-    if (body.action === "status") return json({ isOfficialOwner: false });
-    return json({ error: "Only the Guftin Official account may manage badges." }, 403);
+  if (channelError || !channel?.owner_id) return json({ error: "Could not verify the Guftin Official owner." }, 500);
+  const ownerId = channel.owner_id;
+  const isOwner = actor.id === ownerId &&
+    String(actor.email || "").toLowerCase() === OFFICIAL_EMAIL &&
+    !!actor.email_confirmed_at;
+
+  if (body.action === "status") return json({ isOfficialOwner: isOwner });
+  if (body.action === "my_status") {
+    const [{ data: badge, error: badgeError }, { data: application, error: applicationError }] = await Promise.all([
+      admin.from("kc_official_badges").select("user_id,granted_at").eq("user_id", actor.id).is("revoked_at", null).maybeSingle(),
+      admin.from("kc_official_badge_applications")
+        .select("id,application_action,status,created_at,reviewed_at,processed_at,decision_message")
+        .eq("user_id", actor.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    if (badgeError || applicationError) return json({ error: "Could not load your Official badge request." }, 500);
+    return json({ hasBadge: !!badge, application: application || null });
   }
 
-  const { data: officialResult, error: officialError } = await admin.auth.admin.getUserById(ownerId);
-  const officialUser = officialResult?.user;
-  if (officialError || !officialUser ||
-      String(officialUser.email || "").toLowerCase() !== OFFICIAL_EMAIL ||
-      !officialUser.email_confirmed_at) {
-    return json({ error: "The Guftin Official email account is not verified or does not match the owner." }, 403);
+  if (body.action === "submit") {
+    if (!actor.email_confirmed_at || !actor.email) return json({ error: "Verify your Guftin email before applying." }, 403);
+    const applicationAction = body.application_action;
+    const category = String(body.category || "").trim();
+    const otherCategory = String(body.other_category || "").trim().slice(0, 80);
+    const phone = String(body.optional_phone || "").trim();
+    const reference = String(body.verification_reference || "").trim();
+    if (applicationAction !== "grant" && applicationAction !== "revoke") {
+      return json({ error: "The badge request type is invalid." }, 400);
+    }
+    if (!ALLOWED_CATEGORIES.has(category)) return json({ error: "Choose a valid account category." }, 400);
+    if (category === "Other" && otherCategory.length < 2) return json({ error: "Describe your account category." }, 400);
+    if (phone.length > 24 || (phone && !/^\+?[0-9 ()-]{7,24}$/.test(phone))) {
+      return json({ error: "Enter a valid optional mobile number or leave it blank." }, 400);
+    }
+    if (reference.length > 300) return json({ error: "The public profile or website link is too long." }, 400);
+    if (reference && !/^https?:\/\//i.test(reference)) {
+      return json({ error: "Enter a full public website, portfolio or social profile URL starting with https://." }, 400);
+    }
+
+    const { data: profile, error: profileError } = await admin.from("kc_profiles")
+      .select("id,display_name,username,avatar_url").eq("id", actor.id).maybeSingle();
+    if (profileError || !profile) return json({ error: "Your Guftin profile could not be loaded." }, 404);
+    if (!String(profile.display_name || "").trim()) return json({ error: "Add your profile name before applying." }, 400);
+    if (!profile.avatar_url) return json({ error: "Add your profile photo or brand logo before applying." }, 400);
+
+    const { data: badge, error: badgeError } = await admin.from("kc_official_badges")
+      .select("user_id").eq("user_id", actor.id).is("revoked_at", null).maybeSingle();
+    if (badgeError) return json({ error: "Could not check your badge status." }, 500);
+    if (applicationAction === "grant" && badge) return json({ error: "Your account already has the Official badge." }, 409);
+    if (applicationAction === "revoke" && !badge) return json({ error: "Only accounts with an active Official badge can request its removal." }, 409);
+
+    const { data: openRequest, error: openError } = await admin.from("kc_official_badge_applications")
+      .select("id,status").eq("user_id", actor.id).eq("application_action", applicationAction)
+      .in("status", ["pending", "verified_pending_badge"]).maybeSingle();
+    if (openError) return json({ error: "Could not check your previous request." }, 500);
+    if (openRequest) return json({ error: "You already have an open request of this type." }, 409);
+
+    const { data: application, error: insertError } = await admin.from("kc_official_badge_applications")
+      .insert({
+        user_id: actor.id,
+        application_action: applicationAction,
+        display_name: String(profile.display_name).trim().slice(0, 80),
+        username: profile.username,
+        email: String(actor.email).toLowerCase(),
+        avatar_path: profile.avatar_url,
+        optional_phone: phone || null,
+        category,
+        other_category: category === "Other" ? otherCategory : null,
+        verification_reference: reference || null,
+      }).select("id,application_action,status,created_at").single();
+    if (insertError || !application) {
+      if (insertError?.code === "23505") return json({ error: "You already have a pending request. Check its status in your profile." }, 409);
+      return json({ error: "Your Official badge request could not be submitted." }, 500);
+    }
+    return json({ success: true, application });
   }
-  if (body.action === "status") return json({ isOfficialOwner: true });
+
+  if (!isOwner) return json({ error: "Only the verified Guftin Official account can review or manage badges." }, 403);
+
+  if (body.action === "list") {
+    const { data, error } = await admin.from("kc_official_badge_applications")
+      .select("id,user_id,application_action,display_name,username,email,avatar_path,optional_phone,category,other_category,verification_reference,status,created_at,reviewed_at,processed_at,decision_message")
+      .in("status", ["pending", "verified_pending_badge"])
+      .order("created_at", { ascending: false }).limit(100);
+    if (error) return json({ error: "Could not load Official badge applications." }, 500);
+    return json({ applications: data || [] });
+  }
+
+  if (body.action === "review") {
+    if (!isUuid(body.application_id) || (body.decision !== "verify" && body.decision !== "reject")) {
+      return json({ error: "Select a request and choose verify or reject." }, 400);
+    }
+    const { data: current, error: currentError } = await admin.from("kc_official_badge_applications")
+      .select("id,user_id,application_action,status,display_name").eq("id", body.application_id).maybeSingle();
+    if (currentError || !current) return json({ error: "The application was not found." }, 404);
+    if (current.status !== "pending") return json({ error: "This request has already been reviewed." }, 409);
+
+    const verified = body.decision === "verify";
+    const { data: updated, error: updateError } = await admin.from("kc_official_badge_applications")
+      .update({
+        status: verified ? "verified_pending_badge" : "rejected",
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: ownerId,
+        processed_at: verified ? null : new Date().toISOString(),
+        decision_message: verified
+          ? "Your application has passed the initial review. The Guftin Official owner is completing the final account verification."
+          : "Your Official badge application could not be approved at this time. You may update your public profile information and submit a new request.",
+      }).eq("id", current.id).eq("status", "pending")
+      .select("id,user_id,application_action,status,display_name").maybeSingle();
+    if (updateError || !updated) return json({ error: "The application review could not be saved." }, 500);
+    return json({ success: true, application: updated });
+  }
 
   if (body.action === "request") {
     if (!isUuid(body.target_user_id) || (body.mode !== "grant" && body.mode !== "revoke")) {
       return json({ error: "Select a member and choose grant or revoke." }, 400);
     }
     if (body.target_user_id === ownerId) return json({ error: "The owner's own Official identity cannot be changed." }, 400);
+
+    let applicationId: string | null = null;
+    if (body.application_id !== undefined && body.application_id !== null) {
+      if (!isUuid(body.application_id)) return json({ error: "The application reference is invalid." }, 400);
+      const { data: application, error: applicationError } = await admin.from("kc_official_badge_applications")
+        .select("id,user_id,application_action,status")
+        .eq("id", body.application_id).maybeSingle();
+      if (applicationError || !application) return json({ error: "The badge application could not be found." }, 404);
+      if (application.user_id !== body.target_user_id ||
+          application.application_action !== body.mode ||
+          application.status !== "verified_pending_badge") {
+        return json({ error: "The application must be reviewed and verified before the final badge check." }, 409);
+      }
+      applicationId = application.id;
+    }
 
     const { data: target, error: targetError } = await admin.from("kc_profiles")
       .select("id,display_name,username").eq("id", body.target_user_id).maybeSingle();
@@ -103,7 +208,7 @@ Deno.serve(async (req: Request) => {
       .select("user_id").eq("user_id", body.target_user_id).is("revoked_at", null).maybeSingle();
     if (badgeError) return json({ error: "Could not check the member's badge status." }, 500);
     if (body.mode === "grant" && badge) return json({ error: "This member already has an Official badge." }, 409);
-    if (body.mode === "revoke" && !badge) return json({ error: "This member does not currently have an Official badge." }, 409);
+    if (body.mode === "revoke" && !badge) return json({ error: "This member does not currently have the Official badge." }, 409);
 
     let key: string;
     try { key = publicKey(); }
@@ -130,6 +235,7 @@ Deno.serve(async (req: Request) => {
       .insert({
         requested_by: ownerId,
         target_user_id: target.id,
+        application_id: applicationId,
         action: body.mode,
         target_name: targetName,
         expires_at: new Date(now + 10 * 60_000).toISOString(),
@@ -138,7 +244,7 @@ Deno.serve(async (req: Request) => {
 
     const { error: metadataError } = await admin.auth.admin.updateUserById(ownerId, {
       user_metadata: {
-        ...(officialUser.user_metadata || {}),
+        ...(actor.user_metadata || {}),
         official_badge_target_name: targetName,
         official_badge_action: body.mode,
       },
@@ -148,9 +254,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Could not prepare the email details." }, 500);
     }
 
-    const authClient = createClient(url, key, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
+    const authClient = createIsolatedAuthClient(url, key);
     const { error: sendError } = await authClient.auth.signInWithOtp({
       email: OFFICIAL_EMAIL,
       options: { shouldCreateUser: false },
@@ -170,36 +274,47 @@ Deno.serve(async (req: Request) => {
 
   if (body.action === "complete") {
     if (!isUuid(body.challenge_id)) return json({ error: "The verification request is invalid." }, 400);
+    const token = String(body.token || "").trim();
+    const password = String(body.password || "");
+    if (!/^\d{6}$/.test(token)) return json({ error: "Enter the 6-digit Guftin Official email code." }, 400);
+    if (password.length < 8 || password.length > 256) return json({ error: "Enter the Guftin Official account password." }, 400);
+
     const { data: challenge, error: challengeError } = await admin.from("kc_official_badge_challenges")
-      .select("id,requested_by,target_user_id,action,target_name,created_at,expires_at,used_at")
+      .select("id,requested_by,target_user_id,application_id,action,target_name,expires_at,attempts,used_at")
       .eq("id", body.challenge_id).eq("requested_by", ownerId).maybeSingle();
     if (challengeError || !challenge) return json({ error: "Verification request not found." }, 404);
     if (challenge.used_at) return json({ error: "This request has already been used." }, 409);
     if (new Date(challenge.expires_at).getTime() <= Date.now()) return json({ error: "The verification request expired. Request a new code." }, 410);
+    if (challenge.attempts >= 5) return json({ error: "Too many attempts. Request a new code." }, 429);
 
-    // Validate both Supabase-issued sessions: first the email OTP session,
-    // then the password-authenticated session used as the request bearer token.
-    const otpJwt = String(body.otp_access_token || "").trim();
-    if (!otpJwt) return json({ error: "The email OTP verification session is missing." }, 401);
-    const { data: otpAuthResult, error: otpAuthError } = await admin.auth.getUser(otpJwt);
-    if (otpAuthError || otpAuthResult?.user?.id !== ownerId) {
-      return json({ error: "The email OTP session is invalid or belongs to another account." }, 401);
+    let key: string;
+    try { key = publicKey(); }
+    catch { return json({ error: "Supabase Auth re-verification is not configured." }, 503); }
+    const authClient = createIsolatedAuthClient(url, key);
+    const { data: otpResult, error: otpError } = await authClient.auth.verifyOtp({
+      email: OFFICIAL_EMAIL,
+      token,
+      type: "email",
+    });
+    if (otpError || otpResult?.user?.id !== ownerId) {
+      await admin.from("kc_official_badge_challenges")
+        .update({ attempts: Math.min(5, challenge.attempts + 1) })
+        .eq("id", challenge.id).eq("attempts", challenge.attempts);
+      return json({ error: "The email code is incorrect, expired, or does not belong to Guftin Official." }, 401);
     }
-    const passwordClaims = decodeAuthClaims(jwt);
-    const otpClaims = decodeAuthClaims(otpJwt);
-    const challengeTime = Math.floor(new Date(challenge.created_at).getTime() / 1000);
-    const hasFreshMethod = (claims: { auth_time: number | null; amr: Array<{ method?: string; timestamp?: number }> } | null, method: string) =>
-      !!claims &&
-      claims.auth_time !== null &&
-      claims.auth_time >= challengeTime &&
-      claims.auth_time <= Math.floor(Date.now() / 1000) + 30 &&
-      claims.amr.some((entry) => entry.method === method && Number(entry.timestamp) >= challengeTime);
-    if (!hasFreshMethod(otpClaims, "otp")) {
-      return json({ error: "The six-digit email OTP must be verified for this request first." }, 401);
+
+    const { data: passwordResult, error: passwordError } = await authClient.auth.signInWithPassword({
+      email: OFFICIAL_EMAIL,
+      password,
+    });
+    if (passwordError || passwordResult?.user?.id !== ownerId) {
+      await admin.from("kc_official_badge_challenges")
+        .update({ attempts: Math.min(5, challenge.attempts + 1), expires_at: new Date().toISOString() })
+        .eq("id", challenge.id);
+      await authClient.auth.signOut();
+      return json({ error: "The email code was correct, but the Guftin Official password did not match. Request a new code." }, 401);
     }
-    if (!hasFreshMethod(passwordClaims, "password")) {
-      return json({ error: "The Guftin Official password must be re-entered for this request." }, 401);
-    }
+    await authClient.auth.signOut();
 
     const { data: badge, error: badgeError } = await admin.from("kc_official_badges")
       .select("user_id").eq("user_id", challenge.target_user_id).is("revoked_at", null).maybeSingle();
@@ -222,6 +337,19 @@ Deno.serve(async (req: Request) => {
       if (error || !rows?.length) return json({ error: "Could not remove the Official badge." }, 500);
     }
 
+    if (challenge.application_id) {
+      const approved = challenge.action === "grant";
+      const { error: applicationUpdateError } = await admin.from("kc_official_badge_applications")
+        .update({
+          status: approved ? "approved" : "removed",
+          processed_at: new Date().toISOString(),
+          decision_message: approved
+            ? "Your Official badge application has been approved. Your Guftin account now has the Official badge."
+            : "Your Official badge removal request has been completed. Your Official badge has been removed.",
+        }).eq("id", challenge.application_id).eq("user_id", challenge.target_user_id);
+      if (applicationUpdateError) return json({ error: "The badge changed but the application notice could not be saved." }, 500);
+    }
+
     const { error: consumeError } = await admin.from("kc_official_badge_challenges")
       .update({ used_at: new Date().toISOString() }).eq("id", challenge.id).is("used_at", null);
     if (consumeError) return json({ error: "Badge action completed but its verification record could not be closed." }, 500);
@@ -230,7 +358,12 @@ Deno.serve(async (req: Request) => {
       target_user_id: challenge.target_user_id,
       target_name: challenge.target_name,
       action: challenge.action,
+      application_id: challenge.application_id,
+      message: challenge.action === "grant"
+        ? "Your Official badge application has been approved."
+        : "Your Official badge removal request has been completed.",
     });
   }
+
   return json({ error: "Unsupported action." }, 400);
 });
