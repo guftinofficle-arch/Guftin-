@@ -6862,6 +6862,145 @@ function GuftinApp() {
       </ScrollView></View></View>
     </Modal>
 
+    <Modal visible={officialBadgeRequestModalOpen} animationType="slide" onRequestClose={()=>{if(!officialBadgeRequestBusy)setOfficialBadgeRequestModalOpen(false);}}>
+      <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
+          <View style={{flex:1,paddingRight:12}}>
+            <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>{profileIsOfficialBadge?'Request badge removal':'Apply for Official badge'}</Text>
+            <Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin account verification request</Text>
+          </View>
+          <Btn disabled={officialBadgeRequestBusy} onPress={()=>setOfficialBadgeRequestModalOpen(false)} style={{padding:8}}><Text style={{fontSize:24,color:C.ink}}>×</Text></Btn>
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:18,paddingBottom:35,gap:13}}>
+          <View style={{backgroundColor:C.white,borderRadius:20,padding:17,alignItems:'center',borderWidth:1,borderColor:C.line,elevation:7,shadowColor:'#0b4d34',shadowOpacity:.13,shadowRadius:14,shadowOffset:{width:0,height:6}}}>
+            <View style={{width:94,height:94,borderRadius:31,backgroundColor:C.mint,padding:4,alignItems:'center',justifyContent:'center',elevation:5}}>
+              <Avatar label={initials(profile?.display_name||profileName||'G')} color={C.green} size={84} uri={profileAvatarUrl}/>
+            </View>
+            <Text style={{fontSize:19,fontWeight:'900',color:C.ink,marginTop:12}}>{profile?.display_name||profileName||'Your profile name'}</Text>
+            <Text style={{fontSize:12,color:C.muted,marginTop:4}}>{session?.user?.email||'Email address unavailable'}</Text>
+            <Text style={{fontSize:10,color:C.green,fontWeight:'900',marginTop:7}}>@{profile?.username||profileUsername||'GUFTIN USER'}</Text>
+          </View>
+          <View style={{backgroundColor:C.white,borderRadius:16,padding:14,borderWidth:1,borderColor:C.line}}>
+            <Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>Account category</Text>
+            <Text style={{fontSize:11,color:C.muted,marginTop:4,marginBottom:10}}>Choose the category that best describes this account.</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>
+              {['YouTuber / Content Creator','Business Owner','Brand / Organization','Public Figure / Artist','Professional / Freelancer','Community / Public Service','Personal / Individual','Other'].map(category=><Btn key={category} onPress={()=>{setOfficialBadgeRequestCategory(category);setOfficialBadgeRequestError('');}} style={{paddingHorizontal:11,paddingVertical:9,borderRadius:13,backgroundColor:officialBadgeRequestCategory===category?C.green:C.paper,borderWidth:1,borderColor:officialBadgeRequestCategory===category?C.green:C.line}}>
+                <Text style={{fontSize:10,fontWeight:'800',color:officialBadgeRequestCategory===category?'#fff':C.ink}}>{category}</Text>
+              </Btn>)}
+            </View>
+            {officialBadgeRequestCategory==='Other'?<TextInput value={officialBadgeRequestOther} onChangeText={setOfficialBadgeRequestOther} placeholder="Describe your account category" maxLength={80} style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:12,borderWidth:1,borderColor:C.line}}/>:null}
+          </View>
+          <View style={{backgroundColor:C.white,borderRadius:16,padding:14,borderWidth:1,borderColor:C.line}}>
+            <Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>Optional contact details</Text>
+            <Text style={{fontSize:11,color:C.muted,marginTop:4}}>Your email is taken from your verified Guftin account. A mobile number is optional.</Text>
+            <TextInput value={officialBadgeRequestPhone} onChangeText={setOfficialBadgeRequestPhone} placeholder="Mobile number (optional)" keyboardType="phone-pad" autoComplete="tel" maxLength={24} style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:12,borderWidth:1,borderColor:C.line}}/>
+          </View>
+          <View style={{backgroundColor:C.white,borderRadius:16,padding:14,borderWidth:1,borderColor:C.line}}>
+            <Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>Public verification reference (optional)</Text>
+            <Text style={{fontSize:11,color:C.muted,marginTop:4,lineHeight:17}}>Add a public website, business page, portfolio or creator channel that helps the Guftin team verify this account.</Text>
+            <TextInput value={officialBadgeRequestReference} onChangeText={setOfficialBadgeRequestReference} placeholder="https://your-website-or-public-profile" autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={300} style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:10,borderWidth:1,borderColor:C.line}}/>
+          </View>
+          <View style={{backgroundColor:'#fff5e5',borderRadius:14,padding:13,borderWidth:1,borderColor:'#f0d9ad'}}>
+            <Text style={{fontSize:11,color:'#805600',fontWeight:'900'}}>Privacy and safety</Text>
+            <Text style={{fontSize:10,color:'#805600',lineHeight:16,marginTop:5}}>Do not enter a national identity card number, passport number, password or private document number. Guftin uses your profile and optional public reference for the manual review.</Text>
+          </View>
+          {officialBadgeRequestError?<Text style={{color:C.red,fontSize:12,lineHeight:18}}>{officialBadgeRequestError}</Text>:null}
+          {officialBadgeRequestBusy?<View style={{alignItems:'center',padding:7}}><GuftinLoader color={C.green}/></View>:null}
+          <Btn disabled={officialBadgeRequestBusy} onPress={()=>void submitOfficialBadgeApplication()} style={{backgroundColor:C.green,padding:16,borderRadius:15,alignItems:'center,elevation:5,shadowColor:'#075238',shadowOpacity:.18,shadowRadius:8,shadowOffset:{width:0,height:4},opacity:officialBadgeRequestBusy?0.55:1}}>
+            <Text style={{color:'#fff',fontWeight:'900'}}>{officialBadgeRequestBusy?'Submitting…':profileIsOfficialBadge?'Submit badge removal request':'Submit Official badge request'}</Text>
+          </Btn>
+          <Text style={{fontSize:10,color:C.muted,textAlign:'center',lineHeight:15}}>Submission does not guarantee approval. Guftin Official reviews requests manually and performs a final secure confirmation.</Text>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+
+    <Modal visible={officialBadgeApplicationsOpen} animationType="slide" onRequestClose={()=>setOfficialBadgeApplicationsOpen(false)}>
+      <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
+          <View style={{flex:1,paddingRight:10}}>
+            <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>Official badge requests</Text>
+            <Text style={{fontSize:11,color:C.muted,marginTop:3}}>Review applications sent by Guftin members</Text>
+          </View>
+          <Btn onPress={()=>setOfficialBadgeApplicationsOpen(false)} style={{padding:8}}><Text style={{fontSize:24,color:C.ink}}>×</Text></Btn>
+        </View>
+        <Btn disabled={officialBadgeApplicationsLoading} onPress={()=>void loadOfficialBadgeApplications()} style={{backgroundColor:C.green,padding:12,margin:14,borderRadius:12,alignItems:'center'}}>
+          {officialBadgeApplicationsLoading?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontWeight:'900'}}>Refresh requests</Text>}
+        </Btn>
+        <ScrollView contentContainerStyle={{padding:14,paddingTop:0,gap:10}}>
+          {officialBadgeApplications.map((application:any)=><Btn key={application.id} onPress={()=>{setOfficialBadgeApplicationDetail(application);setOfficialBadgeApplicationDetailOpen(true);}} style={{backgroundColor:C.white,padding:13,borderRadius:16,borderWidth:1,borderColor:C.line,flexDirection:'row',alignItems:'center',gap:11}}>
+            <Avatar label={initials(application.display_name||'G')} color={C.green} size={52} uri={application.avatar_signed_url||undefined}/>
+            <View style={{flex:1}}>
+              <Text numberOfLines={1} style={{fontSize:14,fontWeight:'900',color:C.ink}}>{application.display_name}</Text>
+              <Text numberOfLines={1} style={{fontSize:10,color:C.muted,marginTop:3}}>{application.email}</Text>
+              <Text style={{fontSize:10,color:C.green,fontWeight:'800',marginTop:4}}>{application.application_action==='grant'?'New Official badge request':'Badge removal request'} · {application.category}</Text>
+            </View>
+            <View style={{alignItems:'flex-end'}}>
+              <View style={{backgroundColor:application.status==='pending'?'#fff0d5':C.mint,borderRadius:10,paddingHorizontal:8,paddingVertical:5}}>
+                <Text style={{fontSize:9,color:application.status==='pending'?'#946000':C.green,fontWeight:'900'}}>{application.status==='pending'?'PENDING':'VERIFIED'}</Text>
+              </View>
+              <Text style={{fontSize:20,color:C.green,marginTop:5}}>›</Text>
+            </View>
+          </Btn>)}
+          {!officialBadgeApplicationsLoading&&!officialBadgeApplications.length?<Text style={{color:C.muted,textAlign:'center',padding:35}}>There are no pending Official badge requests.</Text>:null}
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+
+    <Modal visible={officialBadgeApplicationDetailOpen} transparent animationType="fade" onRequestClose={()=>setOfficialBadgeApplicationDetailOpen(false)}>
+      <View style={{flex:1,backgroundColor:'#0008',justifyContent:'center',padding:16}}>
+        <View style={{backgroundColor:C.paper,borderRadius:22,padding:16,maxHeight:'92%',borderWidth:1,borderColor:C.line,elevation:15}}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
+            <View style={{flex:1,paddingRight:10}}>
+              <Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Application details</Text>
+              <Text style={{fontSize:10,color:C.muted,marginTop:3}}>Manual identity review</Text>
+            </View>
+            <Btn onPress={()=>setOfficialBadgeApplicationDetailOpen(false)} style={{padding:6}}><Text style={{fontSize:23,color:C.ink}}>×</Text></Btn>
+          </View>
+          {officialBadgeApplicationDetail?<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:10,paddingBottom:8}}>
+            <View style={{backgroundColor:C.white,borderRadius:16,padding:15,alignItems:'center',borderWidth:1,borderColor:C.line}}>
+              <Avatar label={initials(officialBadgeApplicationDetail.display_name||'G')} color={C.green} size={78} uri={officialBadgeApplicationDetail.avatar_signed_url||undefined}/>
+              <Text style={{fontSize:17,fontWeight:'900',color:C.ink,marginTop:9}}>{officialBadgeApplicationDetail.display_name}</Text>
+              <Text style={{fontSize:11,color:C.muted,marginTop:3}}>{officialBadgeApplicationDetail.email}</Text>
+              {officialBadgeApplicationDetail.username?<Text style={{fontSize:11,color:C.green,fontWeight:'800',marginTop:4}}>@{officialBadgeApplicationDetail.username}</Text>:null}
+            </View>
+            {[
+              ['Request type',officialBadgeApplicationDetail.application_action==='grant'?'Official badge':'Remove Official badge'],
+              ['Category',officialBadgeApplicationDetail.category+(officialBadgeApplicationDetail.other_category?' · '+officialBadgeApplicationDetail.other_category:'')],
+              ['Optional phone',officialBadgeApplicationDetail.optional_phone||'Not provided'],
+              ['Submitted',new Date(officialBadgeApplicationDetail.created_at).toLocaleString()],
+              ['Review status',officialBadgeApplicationDetail.status]
+            ].map(([label,value])=><View key={label} style={{backgroundColor:C.white,borderRadius:12,padding:11,borderWidth:1,borderColor:C.line}}>
+              <Text style={{fontSize:9,color:C.muted,fontWeight:'900'}}>{label.toUpperCase()}</Text>
+              <Text style={{fontSize:12,color:C.ink,fontWeight:'700',marginTop:4}}>{value}</Text>
+            </View>)}
+            {officialBadgeApplicationDetail.verification_reference?<Btn onPress={()=>void WebBrowser.openBrowserAsync(officialBadgeApplicationDetail.verification_reference).catch((error:any)=>Alert.alert('Reference could not open',error?.message||'Please try again.'))} style={{backgroundColor:C.mint,borderRadius:12,padding:12}}>
+              <Text style={{fontSize:11,color:C.green,fontWeight:'900'}}>Open public verification reference ↗</Text>
+              <Text numberOfLines={2} style={{fontSize:10,color:C.muted,marginTop:4}}>{officialBadgeApplicationDetail.verification_reference}</Text>
+            </Btn>:<Text style={{color:C.muted,fontSize:11}}>No public website or creator profile link was provided.</Text>}
+            <Btn onPress={()=>void openOfficialApplicantChat(officialBadgeApplicationDetail)} style={{backgroundColor:C.white,borderWidth:1,borderColor:C.green,borderRadius:12,padding:12,alignItems:'center'}}>
+              <Text style={{color:C.green,fontWeight:'900'}}>Open applicant chat</Text>
+            </Btn>
+            {officialBadgeApplicationDetail.status==='pending'?<>
+              <Btn disabled={officialBadgeApplicationBusy} onPress={()=>void reviewOfficialBadgeApplication(officialBadgeApplicationDetail,'verify')} style={{backgroundColor:C.green,borderRadius:13,padding:14,alignItems:'center'}}>
+                <Text style={{color:'#fff',fontWeight:'900'}}>{officialBadgeApplicationBusy?'Saving review…':'I have checked this profile · Continue'}</Text>
+              </Btn>
+              <Btn disabled={officialBadgeApplicationBusy} onPress={()=>void reviewOfficialBadgeApplication(officialBadgeApplicationDetail,'reject')} style={{backgroundColor:'#fde9e9',borderRadius:13,padding:13,alignItems:'center'}}>
+                <Text style={{color:C.red,fontWeight:'900'}}>Decline request</Text>
+              </Btn>
+            </>:officialBadgeApplicationDetail.status==='verified_pending_badge'?<Btn onPress={()=>{
+              const item=officialBadgeApplicationDetail;
+              const target:Chat={id:'pending:'+item.user_id,name:item.display_name||item.username||'Guftin member',avatar:initials(item.display_name||'G'),avatarUrl:item.avatar_signed_url||undefined,color:colorFor(item.display_name||'G'),last:'Official badge application',time:'',unread:0,online:false,kind:'direct',lastAt:Date.now(),peerId:item.user_id};
+              setOfficialBadgeApplicationDetailOpen(false);
+              openOfficialBadgePage(target,item.application_action,item.id);
+            }} style={{backgroundColor:C.green,borderRadius:13,padding:14,alignItems:'center'}}>
+              <Text style={{color:'#fff',fontWeight:'900'}}>Continue final OTP + password verification</Text>
+            </Btn>:null}
+            <Text style={{fontSize:9,color:C.muted,lineHeight:14}}>This review page does not request or store government identity card or passport numbers. Use the public reference and applicant chat to complete your manual checks.</Text>
+          </ScrollView>:null}
+        </View>
+      </View>
+    </Modal>
+
     <Modal visible={officialUsersOpen} animationType="slide" onRequestClose={()=>setOfficialUsersOpen(false)}>
       <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
