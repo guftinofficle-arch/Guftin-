@@ -35,7 +35,7 @@ describe('Guftin Official member badge controls', () => {
     assert.match(app, /email:'guftinofficle@gmail.com',token:officialBadgeCode\.trim\(\),type:'email'/);
     assert.match(app, /email:'guftinofficle@gmail.com',password:officialBadgePassword/);
     assert.match(edge, /function decodeAuthTime\(jwt: string\)/);
-    assert.match(edge, /authTime < challengeTime - 10/);
+    assert.match(edge, /authTime < challengeTime/);
   });
 
   it('stores only active badge visibility for authenticated reads and blocks client-side writes', () => {
