@@ -31,14 +31,17 @@ function publicKey(): string {
   throw new Error("Supabase public key is not configured.");
 }
 
-function decodeAuthTime(jwt: string): number | null {
+function decodeAuthClaims(jwt: string): { auth_time: number | null; amr: Array<{ method?: string; timestamp?: number }> } | null {
   try {
     const part = jwt.split(".")[1];
     if (!part) return null;
     const normalized = part.replace(/-/g, "+").replace(/_/g, "/");
     const decoded = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
-    const value = Number(decoded.auth_time);
-    return Number.isFinite(value) ? value : null;
+    const authTime = Number(decoded.auth_time);
+    return {
+      auth_time: Number.isFinite(authTime) ? authTime : null,
+      amr: Array.isArray(decoded.amr) ? decoded.amr : [],
+    };
   } catch {
     return null;
   }
@@ -58,6 +61,7 @@ Deno.serve(async (req: Request) => {
     target_user_id?: string;
     mode?: "grant" | "revoke";
     challenge_id?: string;
+    otp_access_token?: string;
   };
   try { body = await req.json(); }
   catch { return json({ error: "A valid JSON request is required." }, 400); }
@@ -173,13 +177,28 @@ Deno.serve(async (req: Request) => {
     if (challenge.used_at) return json({ error: "This request has already been used." }, 409);
     if (new Date(challenge.expires_at).getTime() <= Date.now()) return json({ error: "The verification request expired. Request a new code." }, 410);
 
-    // getUser(jwt) above validates the token signature. Require a fresh Auth event
-    // created after this challenge was issued: the app performs email OTP first,
-    // then password sign-in in an isolated Auth client.
-    const authTime = decodeAuthTime(jwt);
+    // Validate both Supabase-issued sessions: first the email OTP session,
+    // then the password-authenticated session used as the request bearer token.
+    const otpJwt = String(body.otp_access_token || "").trim();
+    if (!otpJwt) return json({ error: "The email OTP verification session is missing." }, 401);
+    const { data: otpAuthResult, error: otpAuthError } = await admin.auth.getUser(otpJwt);
+    if (otpAuthError || otpAuthResult?.user?.id !== ownerId) {
+      return json({ error: "The email OTP session is invalid or belongs to another account." }, 401);
+    }
+    const passwordClaims = decodeAuthClaims(jwt);
+    const otpClaims = decodeAuthClaims(otpJwt);
     const challengeTime = Math.floor(new Date(challenge.created_at).getTime() / 1000);
-    if (authTime === null || authTime < challengeTime || authTime > Math.floor(Date.now() / 1000) + 30) {
-      return json({ error: "Complete email-code verification and Official-account password sign-in first." }, 401);
+    const hasFreshMethod = (claims: { auth_time: number | null; amr: Array<{ method?: string; timestamp?: number }> } | null, method: string) =>
+      !!claims &&
+      claims.auth_time !== null &&
+      claims.auth_time >= challengeTime &&
+      claims.auth_time <= Math.floor(Date.now() / 1000) + 30 &&
+      claims.amr.some((entry) => entry.method === method && Number(entry.timestamp) >= challengeTime);
+    if (!hasFreshMethod(otpClaims, "otp")) {
+      return json({ error: "The six-digit email OTP must be verified for this request first." }, 401);
+    }
+    if (!hasFreshMethod(passwordClaims, "password")) {
+      return json({ error: "The Guftin Official password must be re-entered for this request." }, 401);
     }
 
     const { data: badge, error: badgeError } = await admin.from("kc_official_badges")
