@@ -30,11 +30,12 @@ describe('Guftin community communication hub', () => {
     assert.match(migration, /auth\.uid\(\) is distinct from v_owner_id/);
   });
 
-  it('makes the community member directory owner-only and hides group rosters from other members', () => {
-    assert.match(migration, /c\.owner_id=auth\.uid\(\)/);
-    assert.match(migration, /Only the community owner can view the community member list/);
-    assert.match(app, /selectedCommunity\?\.role==='owner'/);
-    assert.match(app, /canViewRoster===false/);
+  it('shows the community member directory to members and disables manual Guftin Official additions', () => {
+    assert.match(latestCommunityMigration, /private\.kc_is_community_member\(p_community_id\)/);
+    assert.match(latestCommunityMigration, /manual member additions are disabled/);
+    assert.match(latestCommunityMigration, /community owner uploads own branding/);
+    assert.match(app, /Members \(/);
+    assert.match(app, /guftin official/);
   });
 
   it('supports owner-controlled community name and logo updates plus existing group branding controls', () => {
