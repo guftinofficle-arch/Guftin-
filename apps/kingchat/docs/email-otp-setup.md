@@ -35,7 +35,7 @@ The app also handles an email address that already has an unconfirmed signup by 
 
 ## Official badge verification email — required live Supabase setting
 
-The Official badge owner flow uses Supabase Auth email OTP for the existing Guftin Official account. **This template is a hosted Supabase Auth setting; changing app code or building a new APK does not change it.** Open the [Guftin Supabase Email Templates settings](https://supabase.com/dashboard/project/oyjemlbsmffvofefgxvd/auth/templates), select **Magic Link**, and set the subject to:
+The Official badge owner flow uses Supabase Auth email OTP for the existing Guftin Official account. **This template is a hosted Supabase Auth setting; changing app code or building a new APK does not change it.** Open Supabase Dashboard → Authentication → Email Templates → Magic Link (or use the [Guftin Supabase Email Templates settings](https://supabase.com/dashboard/project/oyjemlbsmffvofefgxvd/auth/templates)), then set the subject to:
 
 `Guftin Official badge verification code`
 
