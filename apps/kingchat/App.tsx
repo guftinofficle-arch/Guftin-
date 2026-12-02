@@ -1254,6 +1254,7 @@ function GuftinApp() {
   const [communityInviteCode,setCommunityInviteCode]=useState('');
   const [communityMemberUsername,setCommunityMemberUsername]=useState('');
   const [communityDetailsLoading,setCommunityDetailsLoading]=useState(false);
+  const [communityMenuOpen,setCommunityMenuOpen]=useState(false);
   const [communityMemberBusy,setCommunityMemberBusy]=useState(false);
   const [communityEditOpen,setCommunityEditOpen]=useState(false);
   const [communityEditTitle,setCommunityEditTitle]=useState('');
@@ -3319,10 +3320,13 @@ function GuftinApp() {
       if(cachedRaw){
         const cached=JSON.parse(cachedRaw);
         if(cached&&Array.isArray(cached.members)&&Array.isArray(cached.groups)){
-          setCommunityMembers(cached.members);
+          setCommunityMembers(community.role==='owner'?cached.members:[]);
           setCommunityGroups(cached.groups);
           setCommunityAnnouncementConversationId(cached.announcementConversationId||null);
-          if(cached.inviteCode)setCommunityInviteCode(cached.inviteCode);
+          if((community.role==='owner'||community.role==='admin')&&cached.inviteCode)setCommunityInviteCode(cached.inviteCode);
+          if(community.role!=='owner'){
+            void AsyncStorage.setItem(communityCacheKey,JSON.stringify({...cached,members:[]})).catch(()=>{});
+          }
           setCommunityDetailsLoading(false);
         }
       }
@@ -3330,14 +3334,14 @@ function GuftinApp() {
     if(!onlineRef.current){setCommunityDetailsLoading(false);return;}
     try{
       const [membersResult,groupsResult,announcementResult]=await Promise.all([
-        supabase.rpc('kc_list_community_members',{p_community_id:community.id}),
+        community.role==='owner'?supabase.rpc('kc_list_community_members',{p_community_id:community.id}):Promise.resolve({data:[],error:null}),
         supabase.from('kc_community_groups').select('conversation_id,kc_conversations!inner(id,kind,title,photo_url)').eq('community_id',community.id).order('created_at',{ascending:false}),
         supabase.from('kc_community_announcements').select('conversation_id').eq('community_id',community.id).maybeSingle()
       ]);
       if(membersResult.error)throw membersResult.error;
       if(groupsResult.error)throw groupsResult.error;
       if(announcementResult.error)throw announcementResult.error;
-      const members=membersResult.data||[];
+      const members=community.role==='owner'?(membersResult.data||[]):[];
       const groups=(groupsResult.data||[]).map((row:any)=>Array.isArray(row.kc_conversations)?row.kc_conversations[0]:row.kc_conversations).filter(Boolean);
       setCommunityMembers(members);
       setCommunityGroups(groups);
@@ -3355,7 +3359,7 @@ function GuftinApp() {
         }
         setCommunityInviteCode(inviteCodeToCache);
       }
-      void AsyncStorage.setItem(communityCacheKey,JSON.stringify({members,groups,announcementConversationId,inviteCode:inviteCodeToCache})).catch(()=>{});
+      void AsyncStorage.setItem(communityCacheKey,JSON.stringify({members:community.role==='owner'?members:[],groups,announcementConversationId,inviteCode:inviteCodeToCache})).catch(()=>{});
     }catch(error:any){if(!isConnectivityFailure(error))Alert.alert('Community could not open',error?.message||'Please try again.');}
     finally{setCommunityDetailsLoading(false);}
   };
@@ -3394,6 +3398,7 @@ function GuftinApp() {
     }finally{setCommunityEditBusy(false);}
   };
   const shareCommunityInvite=async()=>{
+    setCommunityMenuOpen(false);
     if(!selectedCommunity?.id||!communityInviteCode)return;
     const inviteUrl='https://guftin-official.pages.dev/community/'+encodeURIComponent(communityInviteCode);
     try{await Share.share({message:'Join my Guftin community “'+selectedCommunity.title+'”:\n'+inviteUrl});}
@@ -5429,7 +5434,7 @@ function GuftinApp() {
     try{
       const asset=result.assets[0],file=new File(asset.uri);
       if(file.size>10*1024*1024)throw new Error('Group photo must be under 10 MB.');
-      const bytes=new Uint8Array(await file.arrayBuffer()),path=session.user.id+'/groups/'+active.id+'/'+Date.now()+'_'+ExpoCrypto.randomUUID()+'.jpg';
+      const bytes=new Uint8Array(await file.arrayBuffer()),path=session.user.id+'/'+active.id+'/groups/'+Date.now()+'_'+ExpoCrypto.randomUUID()+'.jpg';
       const {error:uploadError}=await supabase.storage.from('chat-media').upload(path,bytes,{contentType:'image/jpeg',upsert:false});bytes.fill(0);
       if(uploadError)throw uploadError;
       const {error}=await supabase.rpc('kc_update_group_details',{p_conversation_id:active.id,p_title:null,p_photo_url:path});
