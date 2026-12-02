@@ -3463,6 +3463,7 @@ function GuftinApp() {
     finally{setOfficialBadgeApplicationBusy(false);}
   };
 
+  // This screen accepts the six-digit code from Supabase Auth. The hosted Magic Link template must render {{ .Token }} (not {{ .ConfirmationURL }}).
   const completeOfficialBadgeVerification=async()=>{
     if(!officialBadgeTarget||!officialBadgeChallengeId){setOfficialBadgeError('Request a verification code first.');return;}
     if(!/^\d{6}$/.test(officialBadgeCode.trim())){setOfficialBadgeError('Enter the 6-digit email verification code.');return;}
