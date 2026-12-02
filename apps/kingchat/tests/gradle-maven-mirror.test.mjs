@@ -57,6 +57,8 @@ rootProject.name = "Guftin"
     assert.ok(pluginBlock.includes('google()'), pluginBlock);
     assert.ok(pluginBlock.includes('mavenCentral()'), pluginBlock);
     assert.ok(pluginBlock.includes('gradlePluginPortal()'), pluginBlock);
+    assert.doesNotMatch(result.patchedSettings, /\\\\n/);
+    assert.doesNotMatch(result.patchedSettings, /\\\\r/);
     assert.equal(result.rerunSettings.split(mirrorUrl).length - 1, 1);
   });
 
