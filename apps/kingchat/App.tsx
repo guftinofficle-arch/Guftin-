@@ -1361,16 +1361,58 @@ function GuftinApp() {
 
   useEffect(()=>{
     let mounted=true;
-    void supabase.auth.getSession().then(({data,error})=>{
+    let initialResolved=false;
+    const backupPrefix='guftin-session-cache:';
+    const readOfflineSession=async()=>{
+      try{
+        const raw=await AsyncStorage.getItem('sb-oyjemlbsmffvofefgxvd-auth-token');
+        if(raw){
+          const parsed=JSON.parse(raw);
+          const candidate=parsed?.currentSession||parsed?.session||parsed;
+          if(candidate?.access_token&&candidate?.refresh_token&&candidate?.user?.id)return candidate;
+        }
+        const keys=await AsyncStorage.getAllKeys();
+        for(const key of keys.filter(value=>value.startsWith(backupPrefix))){
+          const saved=await AsyncStorage.getItem(key);
+          if(!saved)continue;
+          const candidate=JSON.parse(saved);
+          if(candidate?.access_token&&candidate?.refresh_token&&candidate?.user?.id)return candidate;
+        }
+      }catch(error:any){console.warn('Offline session cache could not be read:',error?.message||error);}
+      return null;
+    };
+    const persistSession=(next:any)=>{
+      if(next?.user?.id)void AsyncStorage.setItem(backupPrefix+next.user.id,JSON.stringify(next)).catch(()=>{});
+    };
+    const restoreSession=async()=>{
+      let timer:any;
+      const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve({timedOut:true}),1800);});
+      const result:any=await Promise.race([
+        supabase.auth.getSession().then(value=>({value})).catch(error=>({error})),
+        timeout
+      ]);
+      if(timer)clearTimeout(timer);
       if(!mounted)return;
-      if(error)console.warn('Session restore:',error.message);
-      setSession(data.session);
-    }).catch(error=>console.warn('Session restore failed:',error?.message||error))
-      .finally(()=>{if(mounted)setAuthRestoring(false);});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>{
+      if(result?.value?.error)console.warn('Session restore:',result.value.error.message);
+      let restored=result?.value?.data?.session||null;
+      if(!restored)restored=await readOfflineSession();
       if(!mounted)return;
-      setSession(next);
+      initialResolved=true;
+      setSession(restored);
+      persistSession(restored);
       setAuthRestoring(false);
+    };
+    void restoreSession();
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,next)=>{
+      if(!mounted)return;
+      if(next){setSession(next);persistSession(next);setAuthRestoring(false);}
+      else if(event==='SIGNED_OUT'){
+        setSession(null);
+        void AsyncStorage.getAllKeys().then(keys=>Promise.all(keys.filter(key=>key.startsWith(backupPrefix)).map(key=>AsyncStorage.removeItem(key)))).catch(()=>{});
+        setAuthRestoring(false);
+      }else if(!initialResolved){
+        // Keep a previously cached session when the initial auth event has no network session.
+      }
     });
     const handleIncomingUrl=(url:string)=>{
       void completeAuthUrl(url);
@@ -3260,7 +3302,7 @@ function GuftinApp() {
       if(cachedRaw){
         const cached=JSON.parse(cachedRaw);
         if(cached&&Array.isArray(cached.members)&&Array.isArray(cached.groups)){
-          setCommunityMembers(community.role==='owner'?cached.members:[]);
+          setCommunityMembers(cached.members);
           setCommunityGroups(cached.groups);
           setCommunityAnnouncementConversationId(cached.announcementConversationId||null);
           if(cached.inviteCode)setCommunityInviteCode(cached.inviteCode);
@@ -3271,7 +3313,7 @@ function GuftinApp() {
     if(!onlineRef.current){setCommunityDetailsLoading(false);return;}
     try{
       const [membersResult,groupsResult,announcementResult]=await Promise.all([
-        community.role==='owner'?supabase.rpc('kc_list_community_members',{p_community_id:community.id}):Promise.resolve({data:[],error:null}),
+        supabase.rpc('kc_list_community_members',{p_community_id:community.id}),
         supabase.from('kc_community_groups').select('conversation_id,kc_conversations!inner(id,kind,title,photo_url)').eq('community_id',community.id).order('created_at',{ascending:false}),
         supabase.from('kc_community_announcements').select('conversation_id').eq('community_id',community.id).maybeSingle()
       ]);
@@ -6514,16 +6556,21 @@ function GuftinApp() {
     <Modal visible={!!selectedCommunity} transparent animationType="slide" onRequestClose={()=>setSelectedCommunity(null)}>
       <View style={{flex:1,backgroundColor:C.white,justifyContent:'flex-start'}}><View style={{backgroundColor:C.white,padding:18,height:'100%'}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><View style={{flexDirection:'row',alignItems:'center',gap:10,flex:1}}><Avatar label={initials(selectedCommunity?.title||'G')} color={C.green} size={48} uri={selectedCommunity?.logo_signed_url}/><View style={{flex:1}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>{selectedCommunity?.title||'Community'}</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>{selectedCommunity?.role==='owner'?'Owner':selectedCommunity?.role==='admin'?'Admin':'Member'}{selectedCommunity?.role==='owner'?' · '+communityMembers.length+' members':''}</Text></View></View>{selectedCommunity?.role==='owner'?<Btn onPress={()=>{setCommunityEditTitle(selectedCommunity.title||'');setCommunityLogoAsset(null);setCommunityEditOpen(true);}} style={{padding:9,backgroundColor:C.mint,borderRadius:10,marginRight:5}}><Text style={{fontSize:11,color:C.green,fontWeight:'900'}}>Edit</Text></Btn>:null}<Btn onPress={()=>setSelectedCommunity(null)} style={{padding:9}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View>
+        <View style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:12,borderWidth:1,borderColor:C.line}}>
+          <Text style={{fontWeight:'900',fontSize:15,color:C.ink,marginBottom:7}}>Members ({communityMembers.length})</Text>
+          {(selectedCommunity?.title||'').trim().toLowerCase()!=='guftin official'&&(selectedCommunity?.role==='owner'||selectedCommunity?.role==='admin')?<View style={{flexDirection:'row',gap:7,marginBottom:9}}><TextInput value={communityMemberUsername} onChangeText={setCommunityMemberUsername} placeholder="Add member by Guftin username" autoCapitalize="none" style={{flex:1,backgroundColor:C.paper,borderRadius:10,padding:11,color:C.ink}}/><Btn disabled={communityMemberBusy||!communityMemberUsername.trim()} onPress={()=>void addCommunityMember()} style={{backgroundColor:C.green,paddingHorizontal:13,justifyContent:'center',borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>{communityMemberBusy?'…':'Add'}</Text></Btn></View>:null}
+          <ScrollView style={{maxHeight:175}}>{communityMembers.length?communityMembers.map((member:any)=><View key={member.user_id} style={{flexDirection:'row',alignItems:'center',paddingVertical:8,borderBottomWidth:1,borderColor:C.line}}><Avatar label={initials(member.display_name||member.username||'G')} color={C.green} size={35} uri={member.avatar_url}/><View style={{marginLeft:9,flex:1}}><Text style={{fontWeight:'800',color:C.ink}}>{member.display_name||member.username||'Guftin member'}</Text><Text style={{fontSize:10,color:C.muted}}>{member.username?'@'+member.username:'Guftin account'} · {member.role}</Text></View></View>):<Text style={{fontSize:11,color:C.muted}}>No members to display.</Text>}</ScrollView>
+        </View>
         <View style={{backgroundColor:'#eaf8ef',borderWidth:1,borderColor:'#bfe8cf',borderRadius:16,padding:14,marginBottom:12}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:10}}><View style={{width:44,height:44,borderRadius:15,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:23,color:'#fff'}}>📢</Text></View><View style={{flex:1}}><Text style={{fontWeight:'900',fontSize:15,color:C.green}}>Announcements</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>Community-wide important updates</Text></View><Text style={{fontSize:10,fontWeight:'900',color:C.green}}>TOP</Text></View>
           <Text style={{fontSize:11,color:C.ink,lineHeight:17,marginTop:9}}>Only the community owner can publish here. All community members can read announcements.</Text>
           <Btn disabled={!communityAnnouncementConversationId||communityDetailsLoading} onPress={()=>void openCommunityAnnouncement()} style={{backgroundColor:C.green,padding:12,borderRadius:11,alignItems:'center',marginTop:11}}><Text style={{color:'#fff',fontWeight:'900'}}>{communityAnnouncementConversationId?'Open announcements':'Preparing announcements…'}</Text></Btn>
         </View>
-        {(selectedCommunity?.role==='owner'||selectedCommunity?.role==='admin')?<View style={{backgroundColor:C.mint,borderRadius:14,padding:12,marginBottom:12}}><Text style={{fontWeight:'900',color:C.green}}>Invite people</Text><Text style={{fontSize:11,color:C.ink,marginTop:4}}>Share this invitation link with anyone you want to join. You can also add a Guftin username directly.</Text><Btn disabled={!communityInviteCode} onPress={()=>void shareCommunityInvite()} style={{backgroundColor:C.green,padding:11,borderRadius:11,alignItems:'center',marginTop:9}}><Text style={{color:'#fff',fontWeight:'900'}}>Share invitation link</Text></Btn><View style={{flexDirection:'row',gap:7,marginTop:10}}><TextInput value={communityMemberUsername} onChangeText={setCommunityMemberUsername} placeholder="Guftin username (e.g. @ali)" autoCapitalize="none" style={{flex:1,backgroundColor:C.white,borderRadius:10,padding:11,color:C.ink}}/><Btn disabled={communityMemberBusy||!communityMemberUsername.trim()} onPress={()=>void addCommunityMember()} style={{backgroundColor:C.green,paddingHorizontal:13,justifyContent:'center',borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>{communityMemberBusy?'…':'Add'}</Text></Btn></View></View>:null}
+        {(selectedCommunity?.role==='owner'||selectedCommunity?.role==='admin')?<View style={{backgroundColor:C.mint,borderRadius:14,padding:12,marginBottom:12}}><Text style={{fontWeight:'900',color:C.green}}>Invite people</Text><Text style={{fontSize:11,color:C.ink,marginTop:4}}>Share this invitation link with people who want to join this community.</Text><Btn disabled={!communityInviteCode} onPress={()=>void shareCommunityInvite()} style={{backgroundColor:C.green,padding:11,borderRadius:11,alignItems:'center',marginTop:9}}><Text style={{color:'#fff',fontWeight:'900'}}>Share invitation link</Text></Btn></View>:null}
         {communityDetailsLoading?<Text style={{color:C.muted,padding:10}}>Loading community…</Text>:null}
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:6,marginBottom:7}}><Text style={{fontWeight:'900',fontSize:16,color:C.ink}}>Community groups</Text><Btn onPress={()=>{const communityId=selectedCommunity.id;setSelectedCommunity(null);void openGroupCreator(communityId);}} style={{backgroundColor:C.green,paddingHorizontal:11,paddingVertical:8,borderRadius:9}}><Text style={{color:'#fff',fontWeight:'900',fontSize:11}}>＋ Create group</Text></Btn></View>
         <ScrollView style={{maxHeight:210}}>{communityGroups.length?communityGroups.map((group:any)=><View key={group.id} style={{flexDirection:'row',alignItems:'center',backgroundColor:C.paper,borderRadius:11,padding:10,marginBottom:7}}><View style={{flex:1}}><Text style={{fontWeight:'800',color:C.ink}}>{group.title||'Community group'}</Text><Text style={{fontSize:10,color:C.muted}}>Open this group chat</Text></View><Btn onPress={()=>void openCommunityGroup(group)} style={{backgroundColor:C.green,padding:9,borderRadius:9}}><Text style={{color:'#fff',fontWeight:'900'}}>Open</Text></Btn></View>):<Text style={{fontSize:11,color:C.muted}}>No group chats yet. Create one to start conversations.</Text>}</ScrollView>
-        {selectedCommunity?.role==='owner'?<><Text style={{fontWeight:'900',color:C.ink,marginTop:14,marginBottom:7}}>Members ({communityMembers.length}) · Owner only</Text><ScrollView style={{maxHeight:145}}>{communityMembers.map((member:any)=><View key={member.user_id} style={{flexDirection:'row',alignItems:'center',paddingVertical:8,borderBottomWidth:1,borderColor:C.line}}><Avatar label={initials(member.display_name||member.username||'G')} color={C.green} size={35} uri={member.avatar_url}/><View style={{marginLeft:9,flex:1}}><Text style={{fontWeight:'800',color:C.ink}}>{member.display_name||member.username||'Guftin member'}</Text><Text style={{fontSize:10,color:C.muted}}>{member.username?'@'+member.username:'Guftin account'} · {member.role}</Text></View></View>)}</ScrollView></>:<Text style={{fontSize:10,color:C.muted,marginTop:14}}>Member list is private to the community owner.</Text>}
+
       </View></View>
     </Modal>
     <Modal visible={!!selectedBusinessStore} transparent animationType="slide" onRequestClose={()=>setSelectedBusinessStore(null)}>
