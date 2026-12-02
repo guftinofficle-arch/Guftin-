@@ -47,6 +47,28 @@ function createIsolatedAuthClient(url: string, key: string) {
   });
 }
 
+function decodeJwtClaims(jwt: string): any | null {
+  try {
+    const part = jwt.split(".")[1];
+    if (!part) return null;
+    const normalized = part.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
+  } catch {
+    return null;
+  }
+}
+
+function hasFreshMethod(jwt: string, method: string, ownerId: string, ownerEmail: string, challengeTime: number, url: string): boolean {
+  const claims = decodeJwtClaims(jwt);
+  const normalizedUrl = url.endsWith("/") ? url.slice(0, -1) : url;
+  if (!claims || claims.sub !== ownerId || String(claims.email || "").toLowerCase() !== ownerEmail) return false;
+  if (claims.aud !== "authenticated" || claims.iss !== normalizedUrl + "/auth/v1") return false;
+  return Array.isArray(claims.amr) && claims.amr.some((entry: any) =>
+    entry?.method === method && Number.isFinite(Number(entry.timestamp)) &&
+    Number(entry.timestamp) >= challengeTime
+  );
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -274,47 +296,47 @@ Deno.serve(async (req: Request) => {
 
   if (body.action === "complete") {
     if (!isUuid(body.challenge_id)) return json({ error: "The verification request is invalid." }, 400);
-    const token = String(body.token || "").trim();
-    const password = String(body.password || "");
-    if (!/^\d{6}$/.test(token)) return json({ error: "Enter the 6-digit Guftin Official email code." }, 400);
-    if (password.length < 8 || password.length > 256) return json({ error: "Enter the Guftin Official account password." }, 400);
+    const otpAccessToken = String(body.otp_access_token || "").trim();
+    const passwordAccessToken = String(body.password_access_token || "").trim();
+    if (otpAccessToken.length < 100 || otpAccessToken.length > 8192 ||
+        passwordAccessToken.length < 100 || passwordAccessToken.length > 8192) {
+      return json({ error: "Complete both the email-code and password verification first." }, 400);
+    }
 
     const { data: challenge, error: challengeError } = await admin.from("kc_official_badge_challenges")
-      .select("id,requested_by,target_user_id,application_id,action,target_name,expires_at,attempts,used_at")
+      .select("id,requested_by,target_user_id,application_id,action,target_name,created_at,expires_at,attempts,used_at")
       .eq("id", body.challenge_id).eq("requested_by", ownerId).maybeSingle();
     if (challengeError || !challenge) return json({ error: "Verification request not found." }, 404);
     if (challenge.used_at) return json({ error: "This request has already been used." }, 409);
     if (new Date(challenge.expires_at).getTime() <= Date.now()) return json({ error: "The verification request expired. Request a new code." }, 410);
     if (challenge.attempts >= 5) return json({ error: "Too many attempts. Request a new code." }, 429);
 
-    let key: string;
-    try { key = publicKey(); }
-    catch { return json({ error: "Supabase Auth re-verification is not configured." }, 503); }
-    const authClient = createIsolatedAuthClient(url, key);
-    const { data: otpResult, error: otpError } = await authClient.auth.verifyOtp({
-      email: OFFICIAL_EMAIL,
-      token,
-      type: "email",
-    });
-    if (otpError || otpResult?.user?.id !== ownerId) {
+    // Supabase Auth validates each JWT signature. The amr claim then proves
+    // that the email OTP and password were each freshly checked after request.
+    const [otpAuth, passwordAuth] = await Promise.all([
+      admin.auth.getUser(otpAccessToken),
+      admin.auth.getUser(passwordAccessToken),
+    ]);
+    const otpUser = otpAuth.data?.user;
+    const passwordUser = passwordAuth.data?.user;
+    const challengeTime = Math.floor(new Date(challenge.created_at).getTime() / 1000);
+    const otpFresh = !otpAuth.error && otpUser?.id === ownerId &&
+      String(otpUser.email || "").toLowerCase() === OFFICIAL_EMAIL &&
+      !!otpUser.email_confirmed_at &&
+      hasFreshMethod(otpAccessToken, "otp", ownerId, OFFICIAL_EMAIL, challengeTime, url);
+    const passwordFresh = !passwordAuth.error && passwordUser?.id === ownerId &&
+      String(passwordUser.email || "").toLowerCase() === OFFICIAL_EMAIL &&
+      !!passwordUser.email_confirmed_at &&
+      hasFreshMethod(passwordAccessToken, "password", ownerId, OFFICIAL_EMAIL, challengeTime, url);
+
+    if (!otpFresh || !passwordFresh) {
       await admin.from("kc_official_badge_challenges")
         .update({ attempts: Math.min(5, challenge.attempts + 1) })
         .eq("id", challenge.id).eq("attempts", challenge.attempts);
-      return json({ error: "The email code is incorrect, expired, or does not belong to Guftin Official." }, 401);
+      return json({
+        error: "The email code and Official password must both be freshly verified for the Guftin Official account. Please request a new code and try again.",
+      }, 401);
     }
-
-    const { data: passwordResult, error: passwordError } = await authClient.auth.signInWithPassword({
-      email: OFFICIAL_EMAIL,
-      password,
-    });
-    if (passwordError || passwordResult?.user?.id !== ownerId) {
-      await admin.from("kc_official_badge_challenges")
-        .update({ attempts: Math.min(5, challenge.attempts + 1), expires_at: new Date().toISOString() })
-        .eq("id", challenge.id);
-      await authClient.auth.signOut();
-      return json({ error: "The email code was correct, but the Guftin Official password did not match. Request a new code." }, 401);
-    }
-    await authClient.auth.signOut();
 
     const { data: badge, error: badgeError } = await admin.from("kc_official_badges")
       .select("user_id").eq("user_id", challenge.target_user_id).is("revoked_at", null).maybeSingle();
