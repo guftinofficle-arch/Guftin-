@@ -37,7 +37,7 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(edge, /admin\.auth\.getUser\(passwordAccessToken\)/);
     assert.match(edge, /hasFreshMethod\(otpAccessToken, "otp"/);
     assert.match(edge, /hasFreshMethod\(passwordAccessToken, "password"/);
-    assert.match(edge, /await isolatedAuth\.auth\.signOut\(\)/);
+    assert.match(app, /await isolatedAuth\.auth\.signOut\(\)/);
   });
 
   it('rejects stale or wrong-method tokens and rate-limits failed owner verification attempts', () => {
