@@ -62,18 +62,44 @@ function indentationAt(source, index) {
   return (source.slice(lineStart, index).match(/^[ \t]*/) || [''])[0];
 }
 
+function requiredRepositories(parentName) {
+  if (parentName === 'pluginManagement') {
+    return ['google()', 'mavenCentral()', 'gradlePluginPortal()'];
+  }
+  return ['google()', 'mavenCentral()'];
+}
+
+function addRepositoryLines(source, repositories, parentName) {
+  const body = source.slice(repositories.open + 1, repositories.close);
+  const required = requiredRepositories(parentName);
+  const missing = required.filter(line => {
+    const name = line.slice(0, line.indexOf('('));
+    return !new RegExp('\\\\b' + name + '\\\\s*\\\\(\\\\s*\\\\)').test(body);
+  });
+  const addMirror = !body.includes(MIRROR_URL);
+  if (!addMirror && missing.length === 0) return { source, changed: false };
+
+  const newline = body.includes('\\r\\n') ? '\\r\\n' : '\\n';
+  const repoIndent = indentationAt(source, repositories.start);
+  const contentIndent = repoIndent + '  ';
+  const lines = [...(addMirror ? [MIRROR_LINE] : []), ...missing];
+  const insertion = newline + lines.map(line => contentIndent + line).join(newline);
+  return {
+    source: source.slice(0, repositories.open + 1) + insertion + source.slice(repositories.open + 1),
+    changed: true
+  };
+}
+
 function ensureRepositories(source, parentName, createParent = false) {
-  let parent = findBlock(source, parentName);
+  const parent = findBlock(source, parentName);
   if (!parent && createParent) {
+    const inner = ['  ' + MIRROR_LINE, ...requiredRepositories(parentName).map(line => '  ' + line)];
     const block =
-      'pluginManagement {\n' +
-      '  repositories {\n' +
-      '    ' + MIRROR_LINE + '\n' +
-      '    google()\n' +
-      '    mavenCentral()\n' +
-      '    gradlePluginPortal()\n' +
-      '  }\n' +
-      '}\n\n';
+      'pluginManagement {\\n' +
+      '  repositories {\\n' +
+      inner.map(line => '  ' + line + '\\n').join('') +
+      '  }\\n' +
+      '}\\n\\n';
     return { source: block + source, changed: true };
   }
   if (!parent) return { source, changed: false };
@@ -83,27 +109,19 @@ function ensureRepositories(source, parentName, createParent = false) {
     const parentIndent = indentationAt(source, parent.start);
     const innerIndent = parentIndent + '  ';
     const contentIndent = innerIndent + '  ';
-    const newline = source.includes('\r\n') ? '\r\n' : '\n';
+    const newline = source.includes('\\r\\n') ? '\\r\\n' : '\\n';
+    const lines = [MIRROR_LINE, ...requiredRepositories(parentName)];
     const block =
       newline + innerIndent + 'repositories {' +
-      newline + contentIndent + MIRROR_LINE +
+      newline + lines.map(line => contentIndent + line).join(newline) +
       newline + innerIndent + '}' +
       newline + parentIndent;
     source = source.slice(0, parent.close) + block + source.slice(parent.close);
     return { source, changed: true };
   }
 
-  const body = source.slice(repositories.open + 1, repositories.close);
-  if (body.includes(MIRROR_URL)) return { source, changed: false };
-
-  const newline = body.includes('\r\n') ? '\r\n' : '\n';
-  const repoIndent = indentationAt(source, repositories.start);
-  const contentIndent = repoIndent + '  ';
-  const insertion = newline + contentIndent + MIRROR_LINE;
-  source = source.slice(0, repositories.open + 1) + insertion + source.slice(repositories.open + 1);
-  return { source, changed: true };
+  return addRepositoryLines(source, repositories, parentName);
 }
-
 const projectRoot = process.cwd();
 const androidDir = path.join(projectRoot, 'android');
 const settingsPath = path.join(androidDir, 'settings.gradle');
