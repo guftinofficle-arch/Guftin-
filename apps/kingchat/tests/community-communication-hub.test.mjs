@@ -8,6 +8,7 @@ const app = readFileSync(path.join(root, 'App.tsx'), 'utf8');
 const migration = readFileSync(path.join(root, 'supabase', 'migrations', '20261129100000_community_communication_privacy_and_controls.sql'), 'utf8');
 const latestCommunityMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202090000_guftin_community_roster_official_and_logo_rls.sql'), 'utf8');
 const ownerOnlyRosterMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202122000_guftin_community_roster_owner_only_and_group_photo_path.sql'), 'utf8');
+const ownMembershipReadMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202123000_guftin_community_members_self_membership_read.sql'), 'utf8');
 
 describe('Guftin community communication hub', () => {
   it('shows one Guftin Communication entry and keeps announcement/group chats inside the hub', () => {
@@ -35,6 +36,8 @@ describe('Guftin community communication hub', () => {
     assert.match(ownerOnlyRosterMigration, /c\.owner_id = \(select auth\.uid\(\)\)/);
     assert.match(ownerOnlyRosterMigration, /Only the community owner can view the member list/);
     assert.match(ownerOnlyRosterMigration, /create policy kc_community_members_owner_read/);
+    assert.match(ownMembershipReadMigration, /user_id = \(select auth\.uid\(\)\)/);
+    assert.match(ownMembershipReadMigration, /c\.owner_id = \(select auth\.uid\(\)\)/);
     assert.match(app, /selectedCommunity\?\.role==='owner'\?<View style=\{\{backgroundColor:C\.white,borderRadius:14/);
     assert.match(app, /community\.role==='owner'\?supabase\.rpc\('kc_list_community_members'/);
     assert.match(app, /members:community\.role==='owner'\?members:\[\]/);
