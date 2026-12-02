@@ -3293,7 +3293,7 @@ function GuftinApp() {
       const {data:otpData,error:otpError}=await isolatedAuth.auth.verifyOtp({
         email:'guftinofficle@gmail.com',token:officialBadgeCode.trim(),type:'email'
       });
-      if(otpError||otpData?.user?.id!==session?.user?.id){
+      if(otpError||otpData?.user?.id!==session?.user?.id||!otpData?.session?.access_token){
         throw new Error(otpError?.message||'The email code is incorrect or does not belong to Guftin Official.');
       }
       const {data:passwordData,error:passwordError}=await isolatedAuth.auth.signInWithPassword({
@@ -3303,7 +3303,7 @@ function GuftinApp() {
         throw new Error('The email code was accepted, but the Guftin Official password did not match. Request a new code and try again.');
       }
       const {data:completeData,error:completeError}=await supabase.functions.invoke('official-badge-control',{
-        body:{action:'complete',challenge_id:officialBadgeChallengeId},
+        body:{action:'complete',challenge_id:officialBadgeChallengeId,otp_access_token:otpData.session.access_token},
         headers:{Authorization:`Bearer ${passwordData.session.access_token}`}
       });
       if(completeError)throw new Error(await getEdgeFunctionErrorMessage(completeError,'Could not save the Official badge change.'));
