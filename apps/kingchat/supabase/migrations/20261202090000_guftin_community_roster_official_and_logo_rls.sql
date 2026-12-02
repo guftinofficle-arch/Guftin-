@@ -67,7 +67,7 @@ with check (
   and (storage.foldername(name))[3]='community-logo'
   and exists (
     select 1 from public.kc_communities c
-    where c.id=((storage.foldername(name))[2])::uuid
+    where c.id::text=(storage.foldername(name))[2]
       and c.owner_id=(select auth.uid())
   )
 );
