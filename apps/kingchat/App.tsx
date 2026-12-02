@@ -9,7 +9,7 @@ import {
   TouchableOpacity, View, useWindowDimensions
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { supabase } from './src/lib/supabase';
+import { supabase, createIsolatedAuthClient } from './src/lib/supabase';
 import { upgrade20 } from './src/features/upgrade20';
 import { CallControlButton } from './src/features/calls/CallControlButton';
 import { isStatusActive } from './src/features/status/statusUtils';
@@ -280,7 +280,7 @@ const THEMES:any = {
   sunset:{ink:'#472b2b',muted:'#987c73',green:'#d45b42',mint:'#ffede4',paper:'#fff7f2',white:'#fff',line:'#f3e4dc',red:'#b63f4b'},
   night:{ink:'#edf3ff',muted:'#9baac0',green:'#77b9ff',mint:'#223d5d',paper:'#101a2b',white:'#1a2940',line:'#2a3b54',red:'#ff8894'}
 };
-type Chat = { id:string; name:string; avatar:string; avatarUrl?:string; color:string; last:string; time:string; unread:number; online:boolean; kind:string; lastAt:number; communityId?:string; communityRole?:string; isCommunityAdmin?:boolean; isOfficial?:boolean; isVerified?:boolean; isChannelOwner?:boolean; inviteCode?:string; isPublic?:boolean; ownerId?:string; description?:string; hasConversationActivity?:boolean; hasCallActivity?:boolean; pendingContactId?:string; hasPendingActivity?:boolean };
+type Chat = { id:string; name:string; avatar:string; avatarUrl?:string; color:string; last:string; time:string; unread:number; online:boolean; kind:string; lastAt:number; peerId?:string; isOfficialBadge?:boolean; communityId?:string; communityRole?:string; isCommunityAdmin?:boolean; isOfficial?:boolean; isVerified?:boolean; isChannelOwner?:boolean; inviteCode?:string; isPublic?:boolean; ownerId?:string; description?:string; hasConversationActivity?:boolean; hasCallActivity?:boolean; pendingContactId?:string; hasPendingActivity?:boolean };
 type Message = { id:string; conversation_id:string; sender_id:string|null; body:string|null; message_type:string; attachment_url?:string|null; created_at:string; edited_at?:string|null; mine:boolean; deleted_at?:string|null; pending?:boolean };
 const sortInboxChats=(items:Chat[])=>items.slice().sort((a,b)=>(Number(!!b.isOfficial)-Number(!!a.isOfficial))||((Number(b.lastAt)||0)-(Number(a.lastAt)||0)));
 const isGuftinUuid=(value:any):value is string=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
@@ -411,8 +411,8 @@ const isConnectivityFailure=(error:any)=>{
   const message=String(error?.message||error||'').toLowerCase();
   return error?.name==='TypeError'||/network request failed|failed to fetch|network is unreachable|connection refused|connection reset|timed out|timeout|offline|internet disconnected/.test(message);
 };
-function Btn({children,onPress,onLongPress,style,disabled}:any) {
-  return <TouchableOpacity disabled={disabled} onPress={onPress} onLongPress={onLongPress} delayLongPress={420} activeOpacity={.75} style={[style,disabled?{opacity:.55}:null]}>{children}</TouchableOpacity>;
+function Btn({children,onPress,onLongPress,style,disabled,delayLongPress=420}:any) {
+  return <TouchableOpacity disabled={disabled} onPress={onPress} onLongPress={onLongPress} delayLongPress={delayLongPress} activeOpacity={.75} style={[style,disabled?{opacity:.55}:null]}>{children}</TouchableOpacity>;
 }
 function PremiumCallIcon({type,size=34}:any) {
   const isVoice=type==='voice';
@@ -1044,7 +1044,30 @@ function GuftinApp() {
   const [officialMetrics,setOfficialMetrics]=useState<any>(null);
   const [officialMetricsLoading,setOfficialMetricsLoading]=useState(false);
   const [officialMetricsError,setOfficialMetricsError]=useState('');
+  const [canManageOfficialBadges,setCanManageOfficialBadges]=useState(false);
+  const [officialBadgeTarget,setOfficialBadgeTarget]=useState<Chat|null>(null);
+  const [officialBadgeMode,setOfficialBadgeMode]=useState<'grant'|'revoke'>('grant');
+  const [officialBadgeChallengeId,setOfficialBadgeChallengeId]=useState<string|null>(null);
+  const [officialBadgeCode,setOfficialBadgeCode]=useState('');
+  const [officialBadgePassword,setOfficialBadgePassword]=useState('');
+  const [officialBadgeModalOpen,setOfficialBadgeModalOpen]=useState(false);
+  const [officialBadgeBusy,setOfficialBadgeBusy]=useState(false);
+  const [officialBadgeMessage,setOfficialBadgeMessage]=useState('');
+  const [officialBadgeError,setOfficialBadgeError]=useState('');
   const [chatOptionsOpen,setChatOptionsOpen]=useState(false);
+
+  useEffect(()=>{
+    let live=true;
+    setCanManageOfficialBadges(false);
+    if(!session?.user?.id)return ()=>{live=false;};
+    void (async()=>{
+      try{
+        const {data,error}=await supabase.functions.invoke('official-badge-control',{body:{action:'status'}});
+        if(live)setCanManageOfficialBadges(!error&&data?.isOfficialOwner===true);
+      }catch{if(live)setCanManageOfficialBadges(false);}
+    })();
+    return ()=>{live=false;};
+  },[session?.user?.id]);
   const [chatToolsOpen,setChatToolsOpen]=useState(false);
   const [pendingMessageEffect,setPendingMessageEffect]=useState<'confetti'|'hearts'|'sparkle'|'fireworks'|'reveal'|null>(null);
   const [attachmentTrayOpen,setAttachmentTrayOpen]=useState(false);
@@ -1631,10 +1654,17 @@ function GuftinApp() {
       // Only request profiles for people in this user's conversations. Fetching
       // every other profile on each inbox refresh scales poorly and leaks excess metadata.
       const peerIds=[...new Set(members.filter(m=>m.user_id!==session.user.id).map(m=>m.user_id))];
-      const profileResult=peerIds.length
-        ?await supabase.from('kc_profiles').select('id,display_name,avatar_url,is_online').in('id',peerIds)
-        :{data:[],error:null};
+      const [profileResult,badgeResult]=await Promise.all([
+        peerIds.length
+          ?supabase.from('kc_profiles').select('id,display_name,avatar_url,is_online').in('id',peerIds)
+          :Promise.resolve({data:[],error:null}),
+        peerIds.length
+          ?supabase.from('kc_official_badges').select('user_id').in('user_id',peerIds)
+          :Promise.resolve({data:[],error:null})
+      ]);
       if(profileResult.error) throw profileResult.error;
+      if(badgeResult.error) throw badgeResult.error;
+      const officialBadgeUserIds=new Set((badgeResult.data||[]).map((row:any)=>row.user_id));
       const channelMap=new Map((channelResult.data||[]).map((channel:any)=>[channel.conversation_id,channel]));
       const callActivityIds=new Set(((callResult.data||[]) as any[]).map((call:any)=>call.conversation_id).filter(Boolean));
       const hiddenIds=new Set((hiddenResult.data||[]).map((row:any)=>row.message_id));
@@ -1692,6 +1722,7 @@ function GuftinApp() {
         return {id:row.conversation_id,name,avatar:initials(name),avatarUrl,color:colorFor(name),last:preview,
           time:last?timeLabel(last.created_at):'',unread,online:!!peer?.is_online,kind:conv.kind||'direct',
           lastAt:last?new Date(last.created_at).getTime():new Date(conv.updated_at||row.joined_at).getTime(),
+          peerId:conv.kind==='direct'?peer?.id:undefined,isOfficialBadge:conv.kind==='direct'&&officialBadgeUserIds.has(peer?.id),
           isOfficial:!!channel?.is_official,isVerified:!!channel?.is_verified,isChannelOwner:channel?.owner_id===session.user.id,
           inviteCode:channel?.invite_code,isPublic:channel?.is_public!==false,ownerId:channel?.owner_id,description:channel?.description||'',
           hasConversationActivity:!!last&&!!last.sender_id&&last.message_type!=='system',hasCallActivity:callActivityIds.has(row.conversation_id)};
@@ -3217,6 +3248,92 @@ function GuftinApp() {
   const runBiometricUnlock=async()=>{try{setBiometricBusy(true);const hardware=await LocalAuthentication.hasHardwareAsync();const enrolled=await LocalAuthentication.isEnrolledAsync();if(!hardware||!enrolled){setBiometricAvailable(false);Alert.alert('Biometrics unavailable','Set up fingerprint or face unlock in your phone settings, or use your Guftin PIN.');return;}const result=await LocalAuthentication.authenticateAsync({promptMessage:'Unlock Guftin',cancelLabel:'Use PIN',disableDeviceFallback:true,biometricsSecurityLevel:'strong'});if(result.success){setAppLocked(false);setPinModalVisible(false);setPinEntry('');}else if(result.error!=='user_cancel'&&result.error!=='system_cancel'&&result.error!=='app_cancel'){Alert.alert('Biometric unlock not completed','Use your Guftin PIN to unlock the app.');}}catch(error:any){Alert.alert('Biometric unlock unavailable',error?.message||'Use your Guftin PIN.');}finally{setBiometricBusy(false);}};
 
   const setBiometricLock=async(enabled:boolean)=>{if(!enabled){await AsyncStorage.removeItem('guftin-biometric-lock-enabled');setBiometricLockEnabled(false);return;}try{const hasPin=!!(await SecureStore.getItemAsync(pinStorageKey('app')));if(!hasPin){Alert.alert('Set App Lock PIN first','Create your Guftin App PIN before enabling fingerprint or face unlock.');return;}const hardware=await LocalAuthentication.hasHardwareAsync();const enrolled=await LocalAuthentication.isEnrolledAsync();if(!hardware||!enrolled){Alert.alert('Biometrics not set up','Set up fingerprint or face unlock in your phone settings first.');return;}const check=await LocalAuthentication.authenticateAsync({promptMessage:'Confirm biometric unlock for Guftin',cancelLabel:'Cancel',disableDeviceFallback:true,biometricsSecurityLevel:'strong'});if(!check.success)return;await AsyncStorage.setItem('guftin-biometric-lock-enabled','1');setBiometricAvailable(true);setBiometricLockEnabled(true);}catch(error:any){Alert.alert('Could not enable biometric lock',error?.message||'Please try again.');}};
+
+
+  const getEdgeFunctionErrorMessage=async(error:any,fallback:string)=>{
+    try{const payload=await error?.context?.json?.();if(payload?.error)return String(payload.error);}catch{}
+    return error?.message||fallback;
+  };
+
+  const requestOfficialBadgeCode=async(target:Chat,mode:'grant'|'revoke')=>{
+    if(!target.peerId||!isGuftinUuid(target.peerId)){setOfficialBadgeError('This chat is not linked to a registered Guftin member.');return;}
+    setOfficialBadgeBusy(true);setOfficialBadgeError('');setOfficialBadgeMessage('Sending a 6-digit verification code to Guftin Official email…');
+    try{
+      const {data,error}=await supabase.functions.invoke('official-badge-control',{
+        body:{action:'request',target_user_id:target.peerId,mode}
+      });
+      if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not request the email code.'));
+      if(!data?.challenge_id)throw new Error(data?.error||'The verification request could not be started.');
+      setOfficialBadgeChallengeId(data.challenge_id);
+      setOfficialBadgeMessage(`A 6-digit code was sent to ${data.email_hint||'Guftin Official email'} for ${data.mode==='grant'?'granting':'removing'} the badge for ${data.target_name||target.name}. The code expires in 10 minutes.`);
+    }catch(error:any){
+      setOfficialBadgeChallengeId(null);
+      setOfficialBadgeMessage('');
+      setOfficialBadgeError(error?.message||'Could not send the verification code.');
+    }finally{setOfficialBadgeBusy(false);}
+  };
+
+  const openOfficialBadgePage=(target:Chat,mode:'grant'|'revoke')=>{
+    if(!canManageOfficialBadges||target.kind!=='direct'||!target.peerId){
+      Alert.alert('Official badge unavailable','Only Guftin Official can change the badge of a registered member.');return;
+    }
+    setOfficialBadgeTarget(target);setOfficialBadgeMode(mode);setOfficialBadgeChallengeId(null);
+    setOfficialBadgeCode('');setOfficialBadgePassword('');setOfficialBadgeError('');setOfficialBadgeMessage('');
+    setOfficialBadgeModalOpen(true);
+    void requestOfficialBadgeCode(target,mode);
+  };
+
+  const completeOfficialBadgeVerification=async()=>{
+    if(!officialBadgeTarget||!officialBadgeChallengeId){setOfficialBadgeError('Request a verification code first.');return;}
+    if(!/^\d{6}$/.test(officialBadgeCode.trim())){setOfficialBadgeError('Enter the 6-digit email verification code.');return;}
+    if(!officialBadgePassword){setOfficialBadgeError('Enter the Guftin Official account password.');return;}
+    setOfficialBadgeBusy(true);setOfficialBadgeError('');
+    const isolatedAuth=createIsolatedAuthClient();
+    try{
+      const {data:otpData,error:otpError}=await isolatedAuth.auth.verifyOtp({
+        email:'guftinofficle@gmail.com',token:officialBadgeCode.trim(),type:'email'
+      });
+      if(otpError||otpData?.user?.id!==session?.user?.id){
+        throw new Error(otpError?.message||'The email code is incorrect or does not belong to Guftin Official.');
+      }
+      const {data:passwordData,error:passwordError}=await isolatedAuth.auth.signInWithPassword({
+        email:'guftinofficle@gmail.com',password:officialBadgePassword
+      });
+      if(passwordError||passwordData?.user?.id!==session?.user?.id||!passwordData?.session?.access_token){
+        throw new Error('The email code was accepted, but the Guftin Official password did not match. Request a new code and try again.');
+      }
+      const {data:completeData,error:completeError}=await supabase.functions.invoke('official-badge-control',{
+        body:{action:'complete',challenge_id:officialBadgeChallengeId},
+        headers:{Authorization:`Bearer ${passwordData.session.access_token}`}
+      });
+      if(completeError)throw new Error(await getEdgeFunctionErrorMessage(completeError,'Could not save the Official badge change.'));
+      if(!completeData?.success)throw new Error(completeData?.error||'The Official badge change was not completed.');
+      await isolatedAuth.auth.signOut();
+      setOfficialBadgeModalOpen(false);setOfficialBadgeChallengeId(null);setOfficialBadgeCode('');setOfficialBadgePassword('');
+      Alert.alert('Official badge updated',completeData.action==='grant'
+        ?`The Official badge has been given to ${completeData.target_name}.`
+        :`The Official badge has been removed from ${completeData.target_name}.`);
+      await loadInbox();
+    }catch(error:any){
+      try{await isolatedAuth.auth.signOut();}catch{}
+      setOfficialBadgeError(error?.message||'Verification failed. Please try again.');
+    }finally{setOfficialBadgeBusy(false);}
+  };
+
+  const openChatActions=(item:Chat)=>{
+    const options:any[]=[];
+    if(canManageOfficialBadges&&item.kind==='direct'&&item.peerId){
+      const mode=item.isOfficialBadge?'revoke':'grant';
+      options.push({
+        text:item.isOfficialBadge?'Remove Official badge':'Give Official badge',
+        onPress:()=>openOfficialBadgePage(item,mode)
+      });
+    }
+    options.push({text:'Add to folder',onPress:()=>chooseChatFolder(item)});
+    options.push({text:'Delete chat for me',style:'destructive',onPress:()=>void hideChat(item)});
+    options.push({text:'Cancel',style:'cancel'});
+    Alert.alert('Chat options',item.name,options);
+  };
 
   const openChat=async(chat:Chat)=>{
     if(chat.kind==='community_hub'&&chat.communityId){
@@ -5824,7 +5941,7 @@ function GuftinApp() {
         <Btn onPress={()=>{Keyboard.dismiss();setActive(null);}} style={{padding:0,width:36,height:40,alignItems:'center',justifyContent:'center',borderRadius:20,backgroundColor:'#ffffff24',borderWidth:1,borderColor:'#ffffff38'}}><Text style={{fontSize:21,lineHeight:25,color:'#fff',fontWeight:'700'}}>←</Text></Btn>
         <View style={{padding:2,borderRadius:25,borderWidth:2,borderColor:'#b8f1c6',marginLeft:5}}><Avatar label={active.avatar} color={active.color} size={42} online={active.online} uri={active.avatarUrl}/></View>
         <Btn onPress={()=>active.kind==='channel'?showChannelOptions():void openChatDetails()} style={{flex:1,minWidth:0,marginLeft:8,marginRight:4,alignItems:'flex-start',justifyContent:'center'}}>
-          <View style={{flexDirection:'row',alignItems:'center',gap:4,width:'100%'}}><Text numberOfLines={1} ellipsizeMode="tail" style={{fontWeight:'600',fontSize:16,lineHeight:20,color:'#fff',flex:1,flexShrink:1}}>{active.name}</Text>{active.isVerified?<VerifiedBadge label={active.isOfficial?'Verified Guftin Official account':'Verified channel'}/>:null}</View>
+          <View style={{flexDirection:'row',alignItems:'center',gap:4,width:'100%'}}><Text numberOfLines={1} ellipsizeMode="tail" style={{fontWeight:'600',fontSize:16,lineHeight:20,color:'#fff',flex:1,flexShrink:1}}>{active.name}</Text>{active.isVerified?<VerifiedBadge label={active.isOfficial?'Verified Guftin Official account':'Verified channel'}/>:null}{active.isOfficialBadge?<VerifiedBadge label="Official Guftin account"/>:null}</View>
         </Btn>
         {active.kind!=='channel'&&active.kind!=='announcement'?(outgoingCall?<Btn onPress={()=>void endCall(outgoingCall.id)} style={{backgroundColor:'#fde8e8',borderRadius:13,width:40,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#f3c6c6'}}><Text style={{fontSize:10,fontWeight:'900',color:C.red}}>End</Text></Btn>:combinedCallButtonEnabled?<Btn disabled={callBusy} onPress={()=>setCallMenuOpen(true)} style={{backgroundColor:'#087b4c',borderRadius:14,width:42,height:40,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#65e9a6',marginLeft:2}}><PremiumCallIcon type="voice" size={30}/><Text style={{fontSize:8,fontWeight:'900',color:'#fff'}}>CALL</Text></Btn>:<>
           <Btn disabled={callBusy} onPress={()=>void startCall('voice')} style={{backgroundColor:'#fff0f2',borderRadius:15,width:43,height:44,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#ffb7c3',marginLeft:2}}><PremiumCallIcon type="voice" size={30}/><Text style={{fontSize:8,fontWeight:'900',color:'#a60e2b'}}>{active.kind==='group'?'Group':'Call'}</Text></Btn>
@@ -6059,10 +6176,10 @@ function GuftinApp() {
             <Text style={{fontSize:18,color:'#28785b',fontWeight:'800',fontStyle:'italic'}}>Chat Freely · Connect Always</Text>
             <View style={{width:90,height:3,borderRadius:3,backgroundColor:'#8bd9ad',marginTop:10}}/>
           </View>:null}
-          renderItem={({item})=>item.__karaboz?<Btn onPress={()=>openKarabozAI()} onLongPress={()=>Alert.alert('Karaboz AI', 'Remove Karaboz AI from this chat list? The floating AI shortcut will remain available.',[{text:'Cancel',style:'cancel'},{text:'Remove from list',style:'destructive',onPress:()=>setAiChatRowDismissed(true)}])} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:C.mint,marginBottom:9,borderWidth:1,borderColor:'#c8efd5'}}><View style={{width:48,height:48,borderRadius:24,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff',fontWeight:'900'}}>✦</Text></View><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink,fontSize:14}}>Karaboz AI</Text><Text numberOfLines={1} style={{fontSize:12,color:C.muted,marginTop:5}}>{item.last}</Text></View><Text style={{fontSize:20,color:C.green,fontWeight:'900'}}>›</Text></Btn>:<Btn onPress={()=>openChat(item)} onLongPress={()=>Alert.alert('Chat options',item.name,[{text:'Add to folder',onPress:()=>chooseChatFolder(item)},{text:'Delete chat for me',style:'destructive',onPress:()=>void hideChat(item)},{text:'Cancel',style:'cancel'}])} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:item.unread>0?'#d9f8e3':C.white,marginBottom:9,borderWidth:1,borderColor:item.unread>0?'#c8efd5':C.line}}>
+          renderItem={({item})=>item.__karaboz?<Btn onPress={()=>openKarabozAI()} onLongPress={()=>Alert.alert('Karaboz AI', 'Remove Karaboz AI from this chat list? The floating AI shortcut will remain available.',[{text:'Cancel',style:'cancel'},{text:'Remove from list',style:'destructive',onPress:()=>setAiChatRowDismissed(true)}])} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:C.mint,marginBottom:9,borderWidth:1,borderColor:'#c8efd5'}}><View style={{width:48,height:48,borderRadius:24,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff',fontWeight:'900'}}>✦</Text></View><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink,fontSize:14}}>Karaboz AI</Text><Text numberOfLines={1} style={{fontSize:12,color:C.muted,marginTop:5}}>{item.last}</Text></View><Text style={{fontSize:20,color:C.green,fontWeight:'900'}}>›</Text></Btn>:<Btn onPress={()=>openChat(item)} onLongPress={()=>openChatActions(item)} delayLongPress={canManageOfficialBadges&&item.kind==='direct'?3000:420} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:item.unread>0?'#d9f8e3':C.white,marginBottom:9,borderWidth:1,borderColor:item.unread>0?'#c8efd5':C.line}}>
             <Avatar label={item.avatar} color={item.color} online={item.online} uri={item.avatarUrl}/>
             <View style={{flex:1,paddingBottom:2,paddingTop:2}}>
-              <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><View style={{flexDirection:'row',alignItems:'center',gap:4,flex:1}}><Text numberOfLines={1} style={{fontWeight:'800',color:C.ink,fontSize:14}}>{item.name}</Text>{<>{item.isOfficial?<Text style={{fontSize:9,color:'#2387e8',fontWeight:'900'}}>OFFICIAL</Text>:null}{item.isVerified?<VerifiedBadge label={item.isOfficial?'Verified Guftin Official account':'Verified channel'}/>:null}</>}</View><Text style={{fontSize:10,color:C.muted}}>{item.time}</Text></View>
+              <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><View style={{flexDirection:'row',alignItems:'center',gap:4,flex:1}}><Text numberOfLines={1} style={{fontWeight:'800',color:C.ink,fontSize:14}}>{item.name}</Text>{<>{item.isOfficial?<Text style={{fontSize:9,color:'#2387e8',fontWeight:'900'}}>OFFICIAL</Text>:null}{item.isVerified?<VerifiedBadge label={item.isOfficial?'Verified Guftin Official account':'Verified channel'}/>:null}{item.isOfficialBadge?<VerifiedBadge label="Official Guftin account"/>:null}</>}</View><Text style={{fontSize:10,color:C.muted}}>{item.time}</Text></View>
               <View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:6}}>
                 <Text numberOfLines={1} style={{fontSize:12,color:C.muted,flex:1}}>{item.last}</Text>
                 {item.unread>0?<View style={{minWidth:20,height:20,paddingHorizontal:6,borderRadius:10,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}>
@@ -6554,6 +6671,64 @@ function GuftinApp() {
           </View>
           <Text style={{color:C.muted,fontSize:11,lineHeight:17}}>This overview shows aggregate account activity only. Private message content and personal chat relationships are not displayed.</Text>
           <Btn onPress={()=>void loadOfficialUserMetrics()} style={{backgroundColor:C.green,padding:13,borderRadius:12,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'900'}}>Refresh</Text></Btn>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+
+    <Modal visible={officialBadgeModalOpen} animationType="slide" onRequestClose={()=>{if(!officialBadgeBusy)setOfficialBadgeModalOpen(false);}}>
+      <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
+          <View style={{flex:1,paddingRight:12}}>
+            <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>{officialBadgeMode==='grant'?'Give Official badge':'Remove Official badge'}</Text>
+            <Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin Official owner verification</Text>
+          </View>
+          <Btn disabled={officialBadgeBusy} onPress={()=>setOfficialBadgeModalOpen(false)} style={{padding:8}}><Text style={{fontSize:24,color:C.ink}}>×</Text></Btn>
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:13}}>
+          <View style={{backgroundColor:C.white,borderRadius:17,padding:16,borderWidth:1,borderColor:C.line}}>
+            <Text style={{fontSize:10,fontWeight:'900',letterSpacing:1,color:C.muted}}>SELECTED MEMBER</Text>
+            <Text style={{fontSize:18,fontWeight:'900',color:C.ink,marginTop:7}}>{officialBadgeTarget?.name||'Guftin member'}</Text>
+            <Text style={{fontSize:11,color:C.muted,marginTop:5}}>{officialBadgeMode==='grant'?'The Official tick will be added to this account.':'The Official tick will be removed from this account.'}</Text>
+          </View>
+          <View style={{backgroundColor:C.mint,borderRadius:15,padding:14}}>
+            <Text style={{color:C.green,fontWeight:'900'}}>1. Email verification</Text>
+            <Text style={{fontSize:12,color:C.ink,marginTop:5,lineHeight:18}}>A 6-digit code is sent to the Guftin Official email address. The email identifies the member shown above.</Text>
+            <Text style={{fontSize:11,color:C.muted,marginTop:6}}>Official email: guftinofficle@gmail.com</Text>
+          </View>
+          <TextInput
+            value={officialBadgeCode}
+            onChangeText={v=>{setOfficialBadgeCode(v.replace(/\D/g,'').slice(0,6));setOfficialBadgeError('');}}
+            placeholder="6-digit email verification code"
+            keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            autoComplete="one-time-code"
+            maxLength={6}
+            style={{backgroundColor:C.white,borderRadius:13,padding:15,color:C.ink,fontSize:18,letterSpacing:5,borderWidth:1,borderColor:C.line}}
+          />
+          <View style={{backgroundColor:C.white,borderRadius:15,padding:14,borderWidth:1,borderColor:C.line}}>
+            <Text style={{color:C.green,fontWeight:'900'}}>2. Guftin Official password</Text>
+            <Text style={{fontSize:11,color:C.muted,marginTop:4}}>Verified directly by Supabase Auth in a separate sign-in session; your current app session is not replaced.</Text>
+            <TextInput
+              value={officialBadgePassword}
+              onChangeText={v=>{setOfficialBadgePassword(v);setOfficialBadgeError('');}}
+              placeholder="Guftin Official account password"
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              textContentType="password"
+              style={{backgroundColor:C.paper,borderRadius:12,padding:14,color:C.ink,marginTop:12,borderWidth:1,borderColor:C.line}}
+            />
+          </View>
+          {officialBadgeBusy?<View style={{alignItems:'center',padding:8}}><GuftinLoader color={C.green}/></View>:null}
+          {officialBadgeMessage?<Text style={{fontSize:11,color:C.green,lineHeight:17}}>{officialBadgeMessage}</Text>:null}
+          {officialBadgeError?<Text style={{fontSize:12,color:C.red,lineHeight:18}}>{officialBadgeError}</Text>:null}
+          <Btn disabled={officialBadgeBusy||!officialBadgeChallengeId||officialBadgeCode.length!==6||!officialBadgePassword} onPress={()=>void completeOfficialBadgeVerification()} style={{backgroundColor:C.green,padding:15,borderRadius:14,alignItems:'center',opacity:officialBadgeBusy?0.6:1}}>
+            <Text style={{color:'#fff',fontWeight:'900'}}>{officialBadgeBusy?'Verifying…':officialBadgeMode==='grant'?'Verify & Give Official Badge':'Verify & Remove Official Badge'}</Text>
+          </Btn>
+          <Btn disabled={officialBadgeBusy} onPress={()=>{if(officialBadgeTarget){setOfficialBadgeChallengeId(null);setOfficialBadgeCode('');setOfficialBadgePassword('');void requestOfficialBadgeCode(officialBadgeTarget,officialBadgeMode);}}} style={{padding:12,alignItems:'center'}}>
+            <Text style={{color:C.green,fontWeight:'800'}}>Request a new verification code</Text>
+          </Btn>
+          <Text style={{fontSize:10,color:C.muted,lineHeight:16}}>The email code is used once. Both the code and the Official account password must be verified before the badge changes.</Text>
         </ScrollView>
       </SafeAreaView>
     </Modal>
