@@ -108,7 +108,7 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(badgeMigration, /alter table public\.kc_official_badges enable row level security/);
     assert.match(badgeMigration, /revoke all on table public\.kc_official_badges from public, anon, authenticated/);
     assert.match(badgeMigration, /grant select \(user_id, granted_at\) on table public\.kc_official_badges to authenticated/);
-    assert.match(revocationMigration, /grant select \\(revoked_at\\) on table public\\.kc_official_badges to authenticated/);
+    assert.match(revocationMigration, /grant select \(revoked_at\) on table public\.kc_official_badges to authenticated/);
     assert.match(applicationMigration, /alter table public\.kc_official_badge_applications enable row level security/);
     assert.match(applicationMigration, /revoke all on table public\.kc_official_badge_applications from public, anon, authenticated/);
     assert.match(applicationMigration, /grant all on table public\.kc_official_badge_applications to service_role/);
