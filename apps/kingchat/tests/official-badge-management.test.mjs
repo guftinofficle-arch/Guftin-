@@ -7,6 +7,7 @@ const root = process.cwd();
 const app = readFileSync(path.join(root, 'App.tsx'), 'utf8');
 const authClient = readFileSync(path.join(root, 'src', 'lib', 'supabase.ts'), 'utf8');
 const badgeMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202124352_kc_official_badges_with_owner_reauth.sql'), 'utf8');
+const revocationMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202132200_grant_official_badge_revocation_marker.sql'), 'utf8');
 const applicationMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202130000_guftin_official_badge_applications.sql'), 'utf8');
 const edge = readFileSync(path.join(root, 'supabase', 'functions', 'official-badge-control', 'index.ts'), 'utf8');
 const emailDocs = readFileSync(path.join(root, 'docs', 'email-otp-setup.md'), 'utf8');
@@ -107,6 +108,7 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(badgeMigration, /alter table public\.kc_official_badges enable row level security/);
     assert.match(badgeMigration, /revoke all on table public\.kc_official_badges from public, anon, authenticated/);
     assert.match(badgeMigration, /grant select \(user_id, granted_at\) on table public\.kc_official_badges to authenticated/);
+    assert.match(revocationMigration, /grant select \\(revoked_at\\) on table public\\.kc_official_badges to authenticated/);
     assert.match(applicationMigration, /alter table public\.kc_official_badge_applications enable row level security/);
     assert.match(applicationMigration, /revoke all on table public\.kc_official_badge_applications from public, anon, authenticated/);
     assert.match(applicationMigration, /grant all on table public\.kc_official_badge_applications to service_role/);
