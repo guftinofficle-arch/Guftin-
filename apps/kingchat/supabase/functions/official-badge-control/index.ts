@@ -178,7 +178,7 @@ Deno.serve(async (req: Request) => {
     // then password sign-in in an isolated Auth client.
     const authTime = decodeAuthTime(jwt);
     const challengeTime = Math.floor(new Date(challenge.created_at).getTime() / 1000);
-    if (authTime === null || authTime < challengeTime - 10 || authTime > Math.floor(Date.now() / 1000) + 30) {
+    if (authTime === null || authTime < challengeTime || authTime > Math.floor(Date.now() / 1000) + 30) {
       return json({ error: "Complete email-code verification and Official-account password sign-in first." }, 401);
     }
 
