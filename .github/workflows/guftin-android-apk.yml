@@ -1,5 +1,5 @@
 name: Guftin Android APK — Build and Startup QA
-# QA Guftin 1.6.2 offline queues, explicit status viewing, complete channel history and account discovery.
+# QA Guftin 1.6.3 offline queues, explicit status viewing, complete channel history and account discovery.
 
 on:
   workflow_dispatch:
@@ -70,13 +70,13 @@ jobs:
           const fs = require('node:fs');
           const pkg = require('./package.json');
           const appConfig = fs.readFileSync('app.config.js', 'utf8');
-          if (pkg.version !== '1.6.2' ||
+          if (pkg.version !== '1.6.3' ||
               !/version:\s*"1\.6\.2"/.test(appConfig) ||
               !/versionCode:\s*48/.test(appConfig) ||
               !/package:\s*"com\.guftin\.app"/.test(appConfig)) {
-            throw new Error('Guftin package/version metadata does not match the expected 1.6.2 / Android 48 release.');
+            throw new Error('Guftin package/version metadata does not match the expected 1.6.3 / Android 49 release.');
           }
-          console.log('Validated Guftin 1.6.2, Android versionCode 48, package com.guftin.app.');
+          console.log('Validated Guftin 1.6.3, Android versionCode 48, package com.guftin.app.');
           NODE
 
       - name: Install JavaScript dependencies
