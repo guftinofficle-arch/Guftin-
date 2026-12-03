@@ -11,6 +11,7 @@ const revocationMigration = readFileSync(path.join(root, 'supabase', 'migrations
 const applicationMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202130000_guftin_official_badge_applications.sql'), 'utf8');
 const edge = readFileSync(path.join(root, 'supabase', 'functions', 'official-badge-control', 'index.ts'), 'utf8');
 const emailDocs = readFileSync(path.join(root, 'docs', 'email-otp-setup.md'), 'utf8');
+const emailTemplateConfigurator = readFileSync(path.join(root, 'scripts', 'configure-official-badge-email-template.mjs'), 'utf8');
 
 describe('Guftin Official badge application and owner controls', () => {
   it('limits badge management to the verified Guftin Official owner and uses the requested three-second chat hold', () => {
@@ -130,5 +131,10 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.ok(otpTemplateHtml.length > 0, 'Official badge OTP HTML template must be present');
     assert.match(otpTemplateHtml, /\{\{ \.Token \}\}/);
     assert.doesNotMatch(otpTemplateHtml, /\{\{ \.ConfirmationURL \}\}/);
+    assert.match(emailTemplateConfigurator, /SUPABASE_ACCESS_TOKEN/);
+    assert.match(emailTemplateConfigurator, /mailer_subjects_magic_link/);
+    assert.match(emailTemplateConfigurator, /mailer_templates_magic_link_content/);
+    assert.match(emailTemplateConfigurator, /\{\{ \.Token \}\}/);
+    assert.doesNotMatch(emailTemplateConfigurator, /\{\{ \.ConfirmationURL \}\}/);
   });
 });
