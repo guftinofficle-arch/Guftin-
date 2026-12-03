@@ -100,6 +100,12 @@ jobs:
           console.log('Validated Guftin 1.6.3, versionCode 49 and package com.guftin.app.');
           NODE
 
+      - name: Configure and verify six-digit Official badge email template
+        continue-on-error: true
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/configure-official-badge-email-template.mjs
+
       - name: Install Guftin dependencies
         run: npm install --no-audit --no-fund
 
