@@ -1051,6 +1051,7 @@ function GuftinApp() {
   const [officialBadgeCode,setOfficialBadgeCode]=useState('');
   const [officialBadgePassword,setOfficialBadgePassword]=useState('');
   const [officialBadgeModalOpen,setOfficialBadgeModalOpen]=useState(false);
+  const [officialBadgeIsSelfVerification,setOfficialBadgeIsSelfVerification]=useState(false);
   const [officialBadgeBusy,setOfficialBadgeBusy]=useState(false);
   const [officialBadgeMessage,setOfficialBadgeMessage]=useState('');
   const [officialBadgeError,setOfficialBadgeError]=useState('');
@@ -3384,6 +3385,43 @@ function GuftinApp() {
     }finally{setOfficialBadgeBusy(false);}
   };
 
+
+  const requestOfficialOwnerBadgeCode=async()=>{
+    if(!session?.user?.id||!canManageOfficialBadges){setOfficialBadgeError('Only the verified Guftin Official owner can verify this account.');return;}
+    setOfficialBadgeBusy(true);setOfficialBadgeError('');
+    setOfficialBadgeMessage('Sending a 6-digit code to Guftin Official email…');
+    try{
+      const {data,error}=await supabase.functions.invoke('official-badge-control',{body:{action:'owner_self_request'}});
+      if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not request the Official account verification code.'));
+      if(!data?.challenge_id)throw new Error(data?.error||'The Official account verification could not be started.');
+      setOfficialBadgeChallengeId(data.challenge_id);
+      setOfficialBadgeMessage('A 6-digit code was sent to the Guftin Official email address. Enter that code and the Guftin Official account password below. The code expires in 10 minutes.');
+    }catch(error:any){
+      setOfficialBadgeChallengeId(null);setOfficialBadgeMessage('');
+      setOfficialBadgeError(error?.message||'Could not send the verification code.');
+    }finally{setOfficialBadgeBusy(false);}
+  };
+
+  const openOfficialOwnerVerification=()=>{
+    if(!canManageOfficialBadges||!session?.user?.id){
+      Alert.alert('Official verification unavailable','Only the verified Guftin Official account can open this setting.');return;
+    }
+    if(profileIsOfficialBadge){
+      Alert.alert('Official tick already active','The Guftin Official account already has its Official tick.');
+      return;
+    }
+    const ownerTarget:Chat={
+      id:'official-owner-verification',name:'Guftin Official',avatar:'G',color:C.green,
+      last:'Official account verification',time:'',unread:0,online:false,kind:'direct',
+      lastAt:Date.now(),peerId:session.user.id
+    };
+    setOfficialBadgeTarget(ownerTarget);setOfficialBadgeMode('grant');setOfficialBadgeApplicationId(null);
+    setOfficialBadgeIsSelfVerification(true);
+    setOfficialBadgeChallengeId(null);setOfficialBadgeCode('');setOfficialBadgePassword('');
+    setOfficialBadgeError('');setOfficialBadgeMessage('');setOfficialBadgeModalOpen(true);
+    void requestOfficialOwnerBadgeCode();
+  };
+
   const openOfficialBadgePage=(target:Chat,mode:'grant'|'revoke',applicationId?:string|null)=>{
     if(!canManageOfficialBadges||target.kind!=='direct'||!target.peerId){
       Alert.alert('Official badge unavailable','Only Guftin Official can change the badge of a registered member.');return;
@@ -3465,6 +3503,7 @@ function GuftinApp() {
 
   // This screen accepts the six-digit code from Supabase Auth. The hosted Magic Link template must render {{ .Token }} (not {{ .ConfirmationURL }}).
   const completeOfficialBadgeVerification=async()=>{
+    const completingOwnerSelfVerification=officialBadgeIsSelfVerification;
     if(!officialBadgeTarget||!officialBadgeChallengeId){setOfficialBadgeError('Request a verification code first.');return;}
     if(!/^\d{6}$/.test(officialBadgeCode.trim())){setOfficialBadgeError('Enter the 6-digit email verification code.');return;}
     if(!officialBadgePassword){setOfficialBadgeError('Enter the Guftin Official account password.');return;}
@@ -3496,15 +3535,19 @@ function GuftinApp() {
       });
       if(completeError)throw new Error(await getEdgeFunctionErrorMessage(completeError,'Could not save the Official badge change.'));
       if(!completeData?.success)throw new Error(completeData?.error||'The Official badge change was not completed.');
-      setOfficialBadgeModalOpen(false);setOfficialBadgeChallengeId(null);setOfficialBadgeCode('');setOfficialBadgePassword('');
+      setOfficialBadgeModalOpen(false);setOfficialBadgeChallengeId(null);setOfficialBadgeCode('');setOfficialBadgePassword('');setOfficialBadgeIsSelfVerification(false);
       if(completeData.application_id){
         await sendOfficialBadgeDecisionMessage(completeData.target_user_id,completeData.target_name,
           completeData.message||'Your Official badge application has been approved.');
       }
       await Promise.all([loadOfficialBadgeApplications(),loadMyOfficialBadgeStatus(),loadProfile(),loadInbox()]);
-      Alert.alert('Official badge updated',completeData.action==='grant'
-        ?`The Official badge has been given to ${completeData.target_name}.`
-        :`The Official badge has been removed from ${completeData.target_name}.`);
+      if(completingOwnerSelfVerification){
+        Alert.alert('Guftin Official verified','The Official tick has been activated for your verified owner account.');
+      }else{
+        Alert.alert('Official badge updated',completeData.action==='grant'
+          ?`The Official badge has been given to ${completeData.target_name}.`
+          :`The Official badge has been removed from ${completeData.target_name}.`);
+      }
     }catch(error:any){setOfficialBadgeError(error?.message||'Verification failed. Please try again.');}
     finally{
       try{await isolatedAuth.auth.signOut();}catch{}
@@ -6784,10 +6827,16 @@ function GuftinApp() {
           <Text style={{fontSize:22,color:C.green,fontWeight:'900'}}>›</Text>
         </Btn>
 
-        {canManageOfficialBadges?<Btn onPress={openOfficialBadgeRequests} style={{backgroundColor:C.mint,borderRadius:12,padding:13,marginBottom:12,borderWidth:1,borderColor:'#b9e4cd',flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-          <Text style={{color:C.green,fontWeight:'900'}}>✓  Official badge requests</Text>
-          <View style={{backgroundColor:officialBadgeApplications.filter((row:any)=>row.status==='pending').length?C.red:C.green,minWidth:24,paddingHorizontal:7,paddingVertical:3,borderRadius:12,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'900',fontSize:11}}>{officialBadgeApplications.filter((row:any)=>row.status==='pending').length}</Text></View>
-        </Btn>:<Btn onPress={()=>{setSettingsOpen(false);openOfficialBadgeApplication();}} style={{backgroundColor:C.mint,borderRadius:12,padding:13,marginBottom:12,borderWidth:1,borderColor:'#b9e4cd'}}>
+        {canManageOfficialBadges?<>
+          <Btn onLongPress={()=>{setSettingsOpen(false);openOfficialOwnerVerification();}} delayLongPress={1200} style={{backgroundColor:C.mint,borderRadius:12,padding:13,marginBottom:10,borderWidth:1,borderColor:'#b9e4cd'}}>
+            <Text style={{color:C.green,fontWeight:'900'}}>✦  Verify Guftin Official account</Text>
+            <Text style={{color:C.muted,fontSize:10,marginTop:4}}>{profileIsOfficialBadge?'Official tick is already active':'Press and hold for 1.2 seconds to open email-code and password verification'}</Text>
+          </Btn>
+          <Btn onPress={openOfficialBadgeRequests} style={{backgroundColor:C.mint,borderRadius:12,padding:13,marginBottom:12,borderWidth:1,borderColor:'#b9e4cd',flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+            <Text style={{color:C.green,fontWeight:'900'}}>✓  Official badge requests</Text>
+            <View style={{backgroundColor:officialBadgeApplications.filter((row:any)=>row.status==='pending').length?C.red:C.green,minWidth:24,paddingHorizontal:7,paddingVertical:3,borderRadius:12,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'900',fontSize:11}}>{officialBadgeApplications.filter((row:any)=>row.status==='pending').length}</Text></View>
+          </Btn>
+        </>:<Btn onPress={()=>{setSettingsOpen(false);openOfficialBadgeApplication();}} style={{backgroundColor:C.mint,borderRadius:12,padding:13,marginBottom:12,borderWidth:1,borderColor:'#b9e4cd'}}>
           <Text style={{color:C.green,fontWeight:'900'}}>✓  {profileIsOfficialBadge?'Request to remove Official badge':'Apply for an Official badge'}</Text>
           <Text style={{color:C.muted,fontSize:10,marginTop:4}}>Request a manual review of your Guftin account</Text>
         </Btn>}
@@ -7048,24 +7097,24 @@ function GuftinApp() {
       </SafeAreaView>
     </Modal>
 
-    <Modal visible={officialBadgeModalOpen} animationType="slide" onRequestClose={()=>{if(!officialBadgeBusy)setOfficialBadgeModalOpen(false);}}>
+    <Modal visible={officialBadgeModalOpen} animationType="slide" onRequestClose={()=>{if(!officialBadgeBusy){setOfficialBadgeModalOpen(false);setOfficialBadgeIsSelfVerification(false);}}}>
       <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
           <View style={{flex:1,paddingRight:12}}>
-            <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>{officialBadgeMode==='grant'?'Give Official badge':'Remove Official badge'}</Text>
+            <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>{officialBadgeIsSelfVerification?'Verify Guftin Official account':officialBadgeMode==='grant'?'Give Official badge':'Remove Official badge'}</Text>
             <Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin Official owner verification</Text>
           </View>
-          <Btn disabled={officialBadgeBusy} onPress={()=>setOfficialBadgeModalOpen(false)} style={{padding:8}}><Text style={{fontSize:24,color:C.ink}}>×</Text></Btn>
+          <Btn disabled={officialBadgeBusy} onPress={()=>{setOfficialBadgeModalOpen(false);setOfficialBadgeIsSelfVerification(false);}} style={{padding:8}}><Text style={{fontSize:24,color:C.ink}}>×</Text></Btn>
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:13}}>
           <View style={{backgroundColor:C.white,borderRadius:17,padding:16,borderWidth:1,borderColor:C.line}}>
-            <Text style={{fontSize:10,fontWeight:'900',letterSpacing:1,color:C.muted}}>SELECTED MEMBER</Text>
+            <Text style={{fontSize:10,fontWeight:'900',letterSpacing:1,color:C.muted}}>{officialBadgeIsSelfVerification?'OFFICIAL ACCOUNT':'SELECTED MEMBER'}</Text>
             <Text style={{fontSize:18,fontWeight:'900',color:C.ink,marginTop:7}}>{officialBadgeTarget?.name||'Guftin member'}</Text>
-            <Text style={{fontSize:11,color:C.muted,marginTop:5}}>{officialBadgeMode==='grant'?'The Official tick will be added to this account.':'The Official tick will be removed from this account.'}</Text>
+            <Text style={{fontSize:11,color:C.muted,marginTop:5}}>{officialBadgeIsSelfVerification?'Your Guftin Official account will receive the Official tick after both checks pass.':officialBadgeMode==='grant'?'The Official tick will be added to this account.':'The Official tick will be removed from this account.'}</Text>
           </View>
           <View style={{backgroundColor:C.mint,borderRadius:15,padding:14}}>
             <Text style={{color:C.green,fontWeight:'900'}}>1. Email verification</Text>
-            <Text style={{fontSize:12,color:C.ink,marginTop:5,lineHeight:18}}>A 6-digit code is sent to the Guftin Official email address. The email identifies the member shown above.</Text>
+            <Text style={{fontSize:12,color:C.ink,marginTop:5,lineHeight:18}}>{officialBadgeIsSelfVerification?'A 6-digit code is sent to the Guftin Official email address. Enter it below, then confirm the Official account password.':'A 6-digit code is sent to the Guftin Official email address. The email identifies the member shown above.'}</Text>
             <Text style={{fontSize:11,color:C.muted,marginTop:6}}>Official email: guftinofficle@gmail.com</Text>
           </View>
           <TextInput
@@ -7096,9 +7145,9 @@ function GuftinApp() {
           {officialBadgeMessage?<Text style={{fontSize:11,color:C.green,lineHeight:17}}>{officialBadgeMessage}</Text>:null}
           {officialBadgeError?<Text style={{fontSize:12,color:C.red,lineHeight:18}}>{officialBadgeError}</Text>:null}
           <Btn disabled={officialBadgeBusy||!officialBadgeChallengeId||officialBadgeCode.length!==6||!officialBadgePassword} onPress={()=>void completeOfficialBadgeVerification()} style={{backgroundColor:C.green,padding:15,borderRadius:14,alignItems:'center',opacity:officialBadgeBusy?0.6:1}}>
-            <Text style={{color:'#fff',fontWeight:'900'}}>{officialBadgeBusy?'Verifying…':officialBadgeMode==='grant'?'Verify & Give Official Badge':'Verify & Remove Official Badge'}</Text>
+            <Text style={{color:'#fff',fontWeight:'900'}}>{officialBadgeBusy?'Verifying…':officialBadgeIsSelfVerification?'Verify & Activate Official Tick':officialBadgeMode==='grant'?'Verify & Give Official Badge':'Verify & Remove Official Badge'}</Text>
           </Btn>
-          <Btn disabled={officialBadgeBusy} onPress={()=>{if(officialBadgeTarget){setOfficialBadgeChallengeId(null);setOfficialBadgeCode('');setOfficialBadgePassword('');void requestOfficialBadgeCode(officialBadgeTarget,officialBadgeMode);}}} style={{padding:12,alignItems:'center'}}>
+          <Btn disabled={officialBadgeBusy} onPress={()=>{setOfficialBadgeChallengeId(null);setOfficialBadgeCode('');setOfficialBadgePassword('');if(officialBadgeIsSelfVerification)void requestOfficialOwnerBadgeCode();else if(officialBadgeTarget)void requestOfficialBadgeCode(officialBadgeTarget,officialBadgeMode);}} style={{padding:12,alignItems:'center'}}>
             <Text style={{color:C.green,fontWeight:'800'}}>Request a new verification code</Text>
           </Btn>
           <Text style={{fontSize:10,color:C.muted,lineHeight:16}}>The email code is used once. Both the code and the Official account password must be verified before the badge changes.</Text>
