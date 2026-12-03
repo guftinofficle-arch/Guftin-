@@ -27,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: guftin-local-production-apk
+  group: guftin-local-production-apk-otp-164
   cancel-in-progress: false
 
 jobs:
