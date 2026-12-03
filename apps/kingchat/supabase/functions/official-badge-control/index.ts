@@ -201,6 +201,77 @@ Deno.serve(async (req: Request) => {
     return json({ success: true, application: updated });
   }
 
+  if (body.action === "owner_self_request") {
+    // This route is reached only after the server has confirmed the signed-in
+    // user is the Guftin Official channel owner with the verified official email.
+    const { data: currentBadge, error: currentBadgeError } = await admin.from("kc_official_badges")
+      .select("user_id").eq("user_id", ownerId).is("revoked_at", null).maybeSingle();
+    if (currentBadgeError) return json({ error: "Could not check the Official account badge status." }, 500);
+    if (currentBadge) return json({ error: "The Guftin Official account already has its Official tick." }, 409);
+
+    let key: string;
+    try { key = publicKey(); }
+    catch { return json({ error: "Supabase email verification is not configured." }, 503); }
+
+    const now = Date.now();
+    const { data: recent, error: recentError } = await admin.from("kc_official_badge_challenges")
+      .select("id,created_at").eq("requested_by", ownerId)
+      .gte("created_at", new Date(now - 3_600_000).toISOString())
+      .order("created_at", { ascending: false }).limit(5);
+    if (recentError) return json({ error: "Could not check verification limits." }, 500);
+    if ((recent || []).some((row: any) => new Date(row.created_at).getTime() > now - 60_000)) {
+      return json({ error: "Wait one minute before requesting another verification code." }, 429);
+    }
+    if ((recent || []).length >= 5) return json({ error: "Hourly verification limit reached. Try again later." }, 429);
+
+    const { error: expireError } = await admin.from("kc_official_badge_challenges")
+      .update({ expires_at: new Date(now - 1_000).toISOString() })
+      .eq("requested_by", ownerId).is("used_at", null).gt("expires_at", new Date(now).toISOString());
+    if (expireError) return json({ error: "Could not expire an earlier verification request." }, 500);
+
+    const targetName = "Guftin Official";
+    const { data: challenge, error: challengeError } = await admin.from("kc_official_badge_challenges")
+      .insert({
+        requested_by: ownerId,
+        target_user_id: ownerId,
+        application_id: null,
+        action: "grant",
+        target_name: targetName,
+        expires_at: new Date(now + 10 * 60_000).toISOString(),
+      }).select("id,expires_at").single();
+    if (challengeError || !challenge) return json({ error: "Could not prepare the Official account verification." }, 500);
+
+    const { error: metadataError } = await admin.auth.admin.updateUserById(ownerId, {
+      user_metadata: {
+        ...(actor.user_metadata || {}),
+        official_badge_target_name: targetName,
+        official_badge_action: "grant",
+      },
+    });
+    if (metadataError) {
+      await admin.from("kc_official_badge_challenges").update({ expires_at: new Date().toISOString() }).eq("id", challenge.id);
+      return json({ error: "Could not prepare the verification email." }, 500);
+    }
+
+    const authClient = createIsolatedAuthClient(url, key);
+    const { error: sendError } = await authClient.auth.signInWithOtp({
+      email: OFFICIAL_EMAIL,
+      options: { shouldCreateUser: false },
+    });
+    if (sendError) {
+      await admin.from("kc_official_badge_challenges").update({ expires_at: new Date().toISOString() }).eq("id", challenge.id);
+      return json({ error: sendError.message || "Could not send a code to Guftin Official email." }, 502);
+    }
+    return json({
+      challenge_id: challenge.id,
+      target_name: targetName,
+      mode: "grant",
+      expires_at: challenge.expires_at,
+      email_hint: "guft***@gmail.com",
+      self_verification: true,
+    });
+  }
+
   if (body.action === "request") {
     if (!isUuid(body.target_user_id) || (body.mode !== "grant" && body.mode !== "revoke")) {
       return json({ error: "Select a member and choose grant or revoke." }, 400);
