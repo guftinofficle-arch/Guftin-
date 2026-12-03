@@ -116,6 +116,19 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.doesNotMatch(applicationMigration, /national_id|cnic|passport_number/i);
     assert.match(app, /Do not enter a national identity card number, passport number/);
   });
+
+  it('offers the Official owner a long-press self-verification setting without opening it to ordinary members', () => {
+    assert.match(app, /Verify Guftin Official account/);
+    assert.match(app, /delayLongPress=\{1200\}/);
+    assert.match(app, /officialBadgeIsSelfVerification/);
+    assert.match(app, /body:\{action:'owner_self_request'\}/);
+    assert.match(edge, /if \(body\.action === "owner_self_request"\)/);
+    assert.match(edge, /target_user_id: ownerId/);
+    assert.match(edge, /action: "grant"/);
+    assert.match(edge, /const isOwner = actor\.id === ownerId/);
+    assert.match(edge, /if \(!isOwner\) return json/);
+    assert.match(edge, /if \(body\.target_user_id === ownerId\) return json/);
+  });
   it('uses a real six-digit email OTP and validates numeric codes correctly', () => {
     assert.match(app, /if\(!\/\^\\d\{6\}\$\/\.test\(officialBadgeCode\.trim\(\)\)\)/);
     assert.match(app, /token:officialBadgeCode\.trim\(\)/);
