@@ -134,7 +134,11 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(emailTemplateConfigurator, /SUPABASE_ACCESS_TOKEN/);
     assert.match(emailTemplateConfigurator, /mailer_subjects_magic_link/);
     assert.match(emailTemplateConfigurator, /mailer_templates_magic_link_content/);
-    assert.match(emailTemplateConfigurator, /\{\{ \.Token \}\}/);
-    assert.doesNotMatch(emailTemplateConfigurator, /\{\{ \.ConfirmationURL \}\}/);
+    const templateHtmlStart = emailTemplateConfigurator.indexOf('const html = \`') + 'const html = \`'.length;
+    const templateHtmlEnd = emailTemplateConfigurator.indexOf('\`.trim();', templateHtmlStart);
+    assert.ok(templateHtmlStart >= 0 && templateHtmlEnd > templateHtmlStart, 'Six-digit email HTML must be configured');
+    const generatedTemplateHtml = emailTemplateConfigurator.slice(templateHtmlStart, templateHtmlEnd);
+    assert.match(generatedTemplateHtml, /\{\{ \.Token \}\}/);
+    assert.doesNotMatch(generatedTemplateHtml, /\{\{ \.ConfirmationURL \}\}/);
   });
 });
