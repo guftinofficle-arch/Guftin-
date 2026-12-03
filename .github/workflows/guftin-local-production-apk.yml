@@ -92,8 +92,8 @@ jobs:
           const pkg = require('./package.json');
           const appConfig = fs.readFileSync('app.config.js', 'utf8');
           if (pkg.version !== '1.6.4' ||
-              !/version:\s*"1\.6\.3"/.test(appConfig) ||
-              !/versionCode:\s*49/.test(appConfig) ||
+              !/version:\s*"1\.6\.4"/.test(appConfig) ||
+              !/versionCode:\s*50/.test(appConfig) ||
               !/package:\s*"com\.guftin\.app"/.test(appConfig)) {
             throw new Error('Expected Guftin 1.6.4 / Android code 50 / com.guftin.app.');
           }
