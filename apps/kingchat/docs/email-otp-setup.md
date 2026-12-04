@@ -35,7 +35,7 @@ The app also handles an email address that already has an unconfirmed signup by 
 
 ## Official Tick and member badge actions — shared Recovery OTP
 
-The Guftin Official owner's self-verification and the owner's grant/removal actions for other members now use the **same Supabase Auth Recovery email route**. This deliberately avoids the earlier split between Recovery and Magic Link templates.
+The shared Recovery route handles **both owner self-verification and member badge grant/removal** actions. It uses the same Supabase Auth Recovery email route, avoiding the earlier split between Recovery and Magic Link templates.
 
 In Supabase Dashboard → Authentication → Email Templates → Reset password, use a six-digit code template containing `{{ .Token }}`, not `{{ .ConfirmationURL }}`. The subject can be `Your Guftin security verification code`.
 
