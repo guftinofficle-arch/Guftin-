@@ -241,23 +241,12 @@ Deno.serve(async (req: Request) => {
       }).select("id,expires_at").single();
     if (challengeError || !challenge) return json({ error: "Could not prepare the Official account verification." }, 500);
 
-    const { error: metadataError } = await admin.auth.admin.updateUserById(ownerId, {
-      user_metadata: {
-        ...(actor.user_metadata || {}),
-        official_badge_target_name: targetName,
-        official_badge_action: "grant",
-      },
-    });
-    if (metadataError) {
-      await admin.from("kc_official_badge_challenges").update({ expires_at: new Date().toISOString() }).eq("id", challenge.id);
-      return json({ error: "Could not prepare the verification email." }, 500);
-    }
-
+    // The owner self-verification route deliberately uses the existing
+    // Recovery OTP template because the project's Reset Password code email
+    // is already confirmed to deliver. The code is only verified below;
+    // this flow never calls updateUser({ password }) or changes the password.
     const authClient = createIsolatedAuthClient(url, key);
-    const { error: sendError } = await authClient.auth.signInWithOtp({
-      email: OFFICIAL_EMAIL,
-      options: { shouldCreateUser: false },
-    });
+    const { error: sendError } = await authClient.auth.resetPasswordForEmail(OFFICIAL_EMAIL);
     if (sendError) {
       await admin.from("kc_official_badge_challenges").update({ expires_at: new Date().toISOString() }).eq("id", challenge.id);
       return json({ error: sendError.message || "Could not send a code to Guftin Official email." }, 502);
@@ -391,10 +380,14 @@ Deno.serve(async (req: Request) => {
     const otpUser = otpAuth.data?.user;
     const passwordUser = passwordAuth.data?.user;
     const challengeTime = Math.floor(new Date(challenge.created_at).getTime() / 1000);
+    // Owner self-verification uses resetPasswordForEmail (Recovery template);
+    // staff badge actions continue to use signInWithOtp (Magic Link template).
+    const isOwnerSelfChallenge = challenge.target_user_id === ownerId && challenge.application_id === null;
+    const otpMethod = isOwnerSelfChallenge ? "recovery" : "otp";
     const otpFresh = !otpAuth.error && otpUser?.id === ownerId &&
       String(otpUser.email || "").toLowerCase() === OFFICIAL_EMAIL &&
       !!otpUser.email_confirmed_at &&
-      hasFreshMethod(otpAccessToken, "otp", ownerId, OFFICIAL_EMAIL, challengeTime, url);
+      hasFreshMethod(otpAccessToken, otpMethod, ownerId, OFFICIAL_EMAIL, challengeTime, url);
     const passwordFresh = !passwordAuth.error && passwordUser?.id === ownerId &&
       String(passwordUser.email || "").toLowerCase() === OFFICIAL_EMAIL &&
       !!passwordUser.email_confirmed_at &&
