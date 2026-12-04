@@ -53,9 +53,12 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(edge, /expires_at: new Date\(now \+ 10 \* 60_000\)\.toISOString\(\)/);
   });
 
-  it('sends a personalized verification email and binds the challenge to the selected member and action', () => {
+  it('uses the shared Recovery OTP and binds the challenge to the selected member and action', () => {
     assert.match(edge, /target_user_id: target\.id/);
     assert.match(edge, /action: body\.mode/);
+    assert.equal((edge.match(/authClient\.auth\.resetPasswordForEmail\(OFFICIAL_EMAIL\)/g) || []).length, 2);
+    assert.doesNotMatch(edge, /signInWithOtp/);
+    assert.match(edge, /official_badge_otp_send_accepted/);
     assert.match(edge, /target_user_id: target\.id/);
     assert.match(edge, /application_id: applicationId/);
     assert.match(emailDocs, /Authentication → Email Templates → Reset password/);
