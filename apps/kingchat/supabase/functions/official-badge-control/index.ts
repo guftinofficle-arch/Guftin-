@@ -371,8 +371,6 @@ Deno.serve(async (req: Request) => {
       route: "member_badge",
       template: "recovery",
     });
-    return json({ error: sendError.message || "Could not send a code to Guftin Official email." }, 502);
-    }
     return json({
       challenge_id: challenge.id,
       target_name: targetName,
