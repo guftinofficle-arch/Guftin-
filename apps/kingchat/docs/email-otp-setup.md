@@ -33,50 +33,34 @@ Changing app code alone cannot change the hosted Supabase email template or SMTP
 The app also handles an email address that already has an unconfirmed signup by requesting a fresh signup OTP instead of silently failing. If a prior pending signup exists, the user should verify using the password chosen for that original signup.
 
 
-## Member badge grant/removal email — Magic Link template
+## Official Tick and member badge actions — shared Recovery OTP
 
-This template remains in use when Guftin Official grants or removes a badge for another member after application review. Configure it in Supabase Dashboard → Authentication → Email Templates → Magic Link (or open the [Guftin Supabase Email Templates settings](https://supabase.com/dashboard/project/oyjemlbsmffvofefgxvd/auth/templates)).
+The Guftin Official owner's self-verification and the owner's grant/removal actions for other members now use the **same Supabase Auth Recovery email route**. This deliberately avoids the earlier split between Recovery and Magic Link templates.
 
-Set the subject to:
+In Supabase Dashboard → Authentication → Email Templates → Reset password, use a six-digit code template containing `{{ .Token }}`, not `{{ .ConfirmationURL }}`. The subject can be `Your Guftin security verification code`.
 
-`Guftin Official badge verification code`
-
-For another member's badge action, keep the Magic Link body configured as a six-digit OTP template with `{{ .Token }}`, not `{{ .ConfirmationURL }}`. The member/action variables state exactly which account is being changed:
+Use this shared template so it remains understandable for both Official badge verification and ordinary password/PIN recovery:
 
 ```html
 <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#102b27">
-  <h2 style="color:#087f6b">Guftin Official badge verification</h2>
-  <p>This request is for the following Guftin member:</p>
-  <p style="font-size:20px;font-weight:700">{{ .Data.official_badge_target_name }}</p>
-  <p>Requested action: <strong>{{ .Data.official_badge_action }}</strong></p>
-  <p>Enter this one-time code in Guftin:</p>
+  <h2 style="color:#087f6b">Guftin security verification</h2>
+  <p>Use this six-digit code in Guftin to confirm your email for a security action or password recovery.</p>
   <div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px;background:#f1f7f5;border-radius:12px;text-align:center">{{ .Token }}</div>
-  <p>This code is valid for a short time and must never be shared.</p>
-  <p>If you did not request this badge change, ignore this email.</p>
+  <p>This code expires shortly and can be used only once. Never share it with anyone.</p>
+  <p>If you did not request a Guftin security action or password recovery, ignore this email.</p>
 </div>
 ```
 
-The Magic Link template is only used by the owner when granting or removing a badge for a different member. Its hosted value is independent from app source and APK builds. The production APK workflow can update it automatically only when the GitHub Actions secret `SUPABASE_ACCESS_TOKEN` is configured; the secret is never printed by the workflow.
+The app requests the code with `resetPasswordForEmail(OFFICIAL_EMAIL)` and verifies it with `verifyOtp({ type: "recovery" })` for **both** owner self-verification and member badge grant/removal. The server separately checks a fresh password-authenticated session before changing a badge. It does not call `updateUser({ password })`; Official Tick verification itself does not change the current account password.
 
-## Official owner self-verification — existing Recovery OTP template
+The owner enters the six-digit code and the current Guftin Official account password. The email code is checked in a separate non-persistent Auth client, so re-authentication does not replace the app's active session. The raw password is sent directly from the app to Supabase Auth over HTTPS; it is not sent to the badge Edge Function and is not stored in the app or badge tables.
 
-The Guftin Official account's own tick activation uses Supabase Auth `resetPasswordForEmail`, so it reuses the project's already-working **Reset password / Recovery** email template instead of the Magic Link template. Keep that Reset password template set to a six-digit code using `{{ .Token }}`, not `{{ .ConfirmationURL }}`.
+The Magic Link template is no longer used by either Official badge verification path. Leave it independent for any other sign-in flow that may rely on it.
 
-The owner enters this code on the Official Tick screen, where the app verifies it with `verifyOtp({ type: "recovery" })`. Supabase issues an OTP-authenticated session for this code; the server checks for fresh `otp` and separate fresh `password` authentication methods before activating the tick. This process does **not** call `updateUser({ password })` and does not change the current account password. The message may use the Reset Password subject because it comes from the Recovery template.
+## Automated Recovery template setup
 
-The Android app verifies the six-digit code and then the Guftin Official password using a separate Supabase Auth client with `persistSession: false`, so owner re-authentication does not replace the current app session. Only the resulting OTP-authenticated and password-authenticated access tokens are sent to the badge Edge Function. The raw password is sent directly from the app to Supabase Auth over HTTPS; it is not sent to the badge Edge Function and is not stored in the application or badge tables.
+The production APK workflow runs `scripts/configure-official-badge-email-template.mjs` when the GitHub Actions secret `SUPABASE_ACCESS_TOKEN` is configured. The script updates and reads back only the Reset Password / Recovery template, checks for `{{ .Token }}`, and confirms `{{ .ConfirmationURL }}` is absent. The secret is never printed by the workflow. If the secret is unavailable, the workflow warns and skips this hosted-template update; the template can be checked manually in the Dashboard.
 
-## Password reset OTP template
+## Password reset OTP
 
-In Supabase Dashboard → Authentication → Email Templates → Reset password, set the subject to `Your Guftin password reset code` and use a template containing `{{ .Token }}` (not `{{ .ConfirmationURL }}`):
-
-```html
-<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#102b27">
-  <h2 style="color:#087f6b">Reset your Guftin password</h2>
-  <p>Enter this one-time code in the Guftin app to reset your password.</p>
-  <div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:18px;background:#f1f7f5;border-radius:12px;text-align:center">{{ .Token }}</div>
-  <p>This code is for your Guftin account only. Do not share it with anyone.</p>
-</div>
-```
-
-Keep email OTP enabled and configure SMTP for reliable delivery. The app requests a recovery code, verifies it with `verifyOtp({ type: "recovery" })`, then saves the new password using the verified recovery session.
+The same Recovery template is also used by password reset and PIN recovery. Its copy therefore refers to both security verification and password recovery rather than claiming that every code is for a password reset. The app's reset flow still verifies the code with `verifyOtp({ type: "recovery" })` before it saves a new password or PIN.
