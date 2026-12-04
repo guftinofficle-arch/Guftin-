@@ -6,6 +6,7 @@ on:
       - main
       - release/guftin-v1.5.7-no-email-verification
       - feature/guftin-chat-memories-2026-11-28
+      - fix/official-tick-recovery-otp-unified
     paths:
       - ".github/workflows/guftin-local-production-apk.yml"
       - "apps/kingchat/App.tsx"
@@ -20,7 +21,7 @@ on:
       git_ref:
         description: "Guftin release branch or commit to sign and build"
         required: true
-        default: "feature/guftin-chat-memories-2026-11-28"
+        default: "fix/official-tick-recovery-otp-unified"
         type: string
 
 permissions:
@@ -100,7 +101,7 @@ jobs:
           console.log('Validated Guftin 1.6.4, versionCode 50 and package com.guftin.app.');
           NODE
 
-      - name: Configure and verify six-digit Official badge email template
+      - name: Configure and verify shared six-digit Recovery OTP template
         continue-on-error: true
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
