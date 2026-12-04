@@ -3378,7 +3378,7 @@ function GuftinApp() {
       if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not request the email code.'));
       if(!data?.challenge_id)throw new Error(data?.error||'The verification request could not be started.');
       setOfficialBadgeChallengeId(data.challenge_id);
-      setOfficialBadgeMessage(`A 6-digit code was sent to ${data.email_hint||'Guftin Official email'} for ${data.mode==='grant'?'granting':'removing'} the badge for ${data.target_name||target.name}. The email identifies the account being changed. The code expires in 10 minutes.`);
+      setOfficialBadgeMessage(`Supabase accepted the 6-digit code request for ${data.email_hint||'Guftin Official email'} to ${data.mode==='grant'?'grant':'remove'} the badge for ${data.target_name||target.name}. Check Inbox, Spam and Promotions. The code expires in 10 minutes.`);
     }catch(error:any){
       setOfficialBadgeChallengeId(null);setOfficialBadgeMessage('');
       setOfficialBadgeError(error?.message||'Could not send the verification code.');
@@ -3395,7 +3395,7 @@ function GuftinApp() {
       if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not request the Official account verification code.'));
       if(!data?.challenge_id)throw new Error(data?.error||'The Official account verification could not be started.');
       setOfficialBadgeChallengeId(data.challenge_id);
-      setOfficialBadgeMessage('A 6-digit code was sent to the Guftin Official email address. Enter that code and the Guftin Official account password below. The code expires in 10 minutes.');
+      setOfficialBadgeMessage('Supabase accepted the 6-digit code request for the Guftin Official email. Check Inbox, Spam and Promotions. Enter that code and the Official account password below. The code expires in 10 minutes.');
     }catch(error:any){
       setOfficialBadgeChallengeId(null);setOfficialBadgeMessage('');
       setOfficialBadgeError(error?.message||'Could not send the verification code.');
@@ -3501,7 +3501,7 @@ function GuftinApp() {
     finally{setOfficialBadgeApplicationBusy(false);}
   };
 
-  // This screen accepts the six-digit code from Supabase Auth. The hosted Magic Link template must render {{ .Token }} (not {{ .ConfirmationURL }}).
+  // All Official badge actions use the shared Supabase Recovery template with {{ .Token }} and verifyOtp(type: 'recovery').
   const completeOfficialBadgeVerification=async()=>{
     const completingOwnerSelfVerification=officialBadgeIsSelfVerification;
     if(!officialBadgeTarget||!officialBadgeChallengeId){setOfficialBadgeError('Request a verification code first.');return;}
@@ -3513,7 +3513,7 @@ function GuftinApp() {
       const {data:otpData,error:otpError}=await isolatedAuth.auth.verifyOtp({
         email:'guftinofficle@gmail.com',
         token:officialBadgeCode.trim(),
-        type:completingOwnerSelfVerification?'recovery':'email'
+        type:'recovery'
       });
       if(otpError||otpData?.user?.id!==session?.user?.id||!otpData?.session?.access_token){
         throw new Error(otpError?.message||'The email code is incorrect or does not belong to Guftin Official.');
