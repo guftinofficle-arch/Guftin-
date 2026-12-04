@@ -245,12 +245,31 @@ Deno.serve(async (req: Request) => {
     // Recovery OTP template because the project's Reset Password code email
     // is already confirmed to deliver. The code is only verified below;
     // this flow never calls updateUser({ password }) or changes the password.
+    console.info("official_badge_otp_send_started", {
+      action: "owner_self_grant",
+      challenge_id: challenge.id,
+      route: "owner_self",
+      template: "recovery",
+    });
     const authClient = createIsolatedAuthClient(url, key);
     const { error: sendError } = await authClient.auth.resetPasswordForEmail(OFFICIAL_EMAIL);
     if (sendError) {
+      console.error("official_badge_otp_send_failed", {
+        action: "owner_self_grant",
+        challenge_id: challenge.id,
+        route: "owner_self",
+        code: (sendError as any).code || null,
+        message: sendError.message || "unknown_error",
+      });
       await admin.from("kc_official_badge_challenges").update({ expires_at: new Date().toISOString() }).eq("id", challenge.id);
       return json({ error: sendError.message || "Could not send a code to Guftin Official email." }, 502);
     }
+    console.info("official_badge_otp_send_accepted", {
+      action: "owner_self_grant",
+      challenge_id: challenge.id,
+      route: "owner_self",
+      template: "recovery",
+    });
     return json({
       challenge_id: challenge.id,
       target_name: targetName,
@@ -324,26 +343,35 @@ Deno.serve(async (req: Request) => {
       }).select("id,expires_at").single();
     if (challengeError || !challenge) return json({ error: "Could not prepare the verification request." }, 500);
 
-    const { error: metadataError } = await admin.auth.admin.updateUserById(ownerId, {
-      user_metadata: {
-        ...(actor.user_metadata || {}),
-        official_badge_target_name: targetName,
-        official_badge_action: body.mode,
-      },
+    // Use the same Recovery OTP route as owner self-verification. This removes
+    // the former split where member badge actions depended on the Magic Link
+    // template while the owner flow depended on the Reset Password template.
+    console.info("official_badge_otp_send_started", {
+      action: body.mode,
+      challenge_id: challenge.id,
+      route: "member_badge",
+      template: "recovery",
     });
-    if (metadataError) {
-      await admin.from("kc_official_badge_challenges").update({ expires_at: new Date().toISOString() }).eq("id", challenge.id);
-      return json({ error: "Could not prepare the email details." }, 500);
-    }
-
     const authClient = createIsolatedAuthClient(url, key);
-    const { error: sendError } = await authClient.auth.signInWithOtp({
-      email: OFFICIAL_EMAIL,
-      options: { shouldCreateUser: false },
-    });
+    const { error: sendError } = await authClient.auth.resetPasswordForEmail(OFFICIAL_EMAIL);
     if (sendError) {
+      console.error("official_badge_otp_send_failed", {
+        action: body.mode,
+        challenge_id: challenge.id,
+        route: "member_badge",
+        code: (sendError as any).code || null,
+        message: sendError.message || "unknown_error",
+      });
       await admin.from("kc_official_badge_challenges").update({ expires_at: new Date().toISOString() }).eq("id", challenge.id);
       return json({ error: sendError.message || "Could not send a code to Guftin Official email." }, 502);
+    }
+    console.info("official_badge_otp_send_accepted", {
+      action: body.mode,
+      challenge_id: challenge.id,
+      route: "member_badge",
+      template: "recovery",
+    });
+    return json({ error: sendError.message || "Could not send a code to Guftin Official email." }, 502);
     }
     return json({
       challenge_id: challenge.id,
