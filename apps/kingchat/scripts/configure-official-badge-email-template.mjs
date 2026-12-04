@@ -1,6 +1,6 @@
 // Configure the hosted Supabase Recovery template to send a six-digit security OTP.
 // Requires a Supabase Personal Access Token with permission to update project auth config.
-// This deliberately changes only the Magic Link template used by signInWithOtp.
+// This deliberately changes only the shared Recovery template used for password and Official badge security codes.
 const projectRef = process.env.SUPABASE_PROJECT_REF || "oyjemlbsmffvofefgxvd";
 const accessToken = (process.env.SUPABASE_ACCESS_TOKEN || "").trim();
 
