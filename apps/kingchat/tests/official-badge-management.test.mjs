@@ -37,7 +37,8 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.doesNotMatch(app, /password:officialBadgePassword\s*\}\s*\}\);/);
     assert.match(edge, /admin\.auth\.getUser\(otpAccessToken\)/);
     assert.match(edge, /admin\.auth\.getUser\(passwordAccessToken\)/);
-    assert.match(edge, /hasFreshMethod\(otpAccessToken, "otp"/);
+    assert.match(edge, /const otpMethod = isOwnerSelfChallenge \? "recovery" : "otp"/);
+    assert.match(edge, /hasFreshMethod\(otpAccessToken, otpMethod/);
     assert.match(edge, /hasFreshMethod\(passwordAccessToken, "password"/);
     assert.match(app, /await isolatedAuth\.auth\.signOut\(\)/);
   });
@@ -132,9 +133,10 @@ describe('Guftin Official badge application and owner controls', () => {
   it('uses a real six-digit email OTP and validates numeric codes correctly', () => {
     assert.match(app, /if\(!\/\^\\d\{6\}\$\/\.test\(officialBadgeCode\.trim\(\)\)\)/);
     assert.match(app, /token:officialBadgeCode\.trim\(\)/);
-    assert.match(app, /type:'email'/);
+    assert.match(app, /type:completingOwnerSelfVerification\?'recovery':'email'/);
     assert.match(app, /keyboardType="number-pad"/);
     assert.match(app, /autoComplete="one-time-code"/);
+    assert.match(edge, /authClient\.auth\.resetPasswordForEmail\(OFFICIAL_EMAIL\)/);
     assert.match(edge, /authClient\.auth\.signInWithOtp\(\{/);
     assert.match(edge, /options: \{ shouldCreateUser: false \}/);
     assert.doesNotMatch(edge, /emailRedirectTo/);
