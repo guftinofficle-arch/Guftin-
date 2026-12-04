@@ -3513,7 +3513,7 @@ function GuftinApp() {
       const {data:otpData,error:otpError}=await isolatedAuth.auth.verifyOtp({
         email:'guftinofficle@gmail.com',
         token:officialBadgeCode.trim(),
-        type:'email'
+        type:completingOwnerSelfVerification?'recovery':'email'
       });
       if(otpError||otpData?.user?.id!==session?.user?.id||!otpData?.session?.access_token){
         throw new Error(otpError?.message||'The email code is incorrect or does not belong to Guftin Official.');
