@@ -54,13 +54,12 @@ describe('Guftin Official badge application and owner controls', () => {
   });
 
   it('sends a personalized verification email and binds the challenge to the selected member and action', () => {
-    assert.match(edge, /official_badge_target_name: targetName/);
-    assert.match(edge, /official_badge_action: body\.mode/);
+    assert.match(edge, /target_user_id: target\.id/);
+    assert.match(edge, /action: body\.mode/);
     assert.match(edge, /target_user_id: target\.id/);
     assert.match(edge, /application_id: applicationId/);
-    assert.match(emailDocs, /Authentication → Email Templates → Magic Link/);
-    assert.match(emailDocs, /{{ \.Data\.official_badge_target_name }}/);
-    assert.match(emailDocs, /{{ \.Data\.official_badge_action }}/);
+    assert.match(emailDocs, /Authentication → Email Templates → Reset password/);
+    assert.match(emailDocs, /shared Recovery email route/);
     assert.match(emailDocs, /{{ \.Token }}/);
   });
 
@@ -133,16 +132,16 @@ describe('Guftin Official badge application and owner controls', () => {
   it('uses a real six-digit email OTP and validates numeric codes correctly', () => {
     assert.match(app, /if\(!\/\^\\d\{6\}\$\/\.test\(officialBadgeCode\.trim\(\)\)\)/);
     assert.match(app, /token:officialBadgeCode\.trim\(\)/);
-    assert.match(app, /type:completingOwnerSelfVerification\?'recovery':'email'/);
+    assert.match(app, /type:'recovery'/);
     assert.match(app, /keyboardType="number-pad"/);
     assert.match(app, /autoComplete="one-time-code"/);
     assert.match(edge, /authClient\.auth\.resetPasswordForEmail\(OFFICIAL_EMAIL\)/);
-    assert.match(edge, /authClient\.auth\.signInWithOtp\(\{/);
-    assert.match(edge, /options: \{ shouldCreateUser: false \}/);
+    assert.doesNotMatch(edge, /signInWithOtp/);
+    assert.match(edge, /official_badge_otp_send_accepted/);
     assert.doesNotMatch(edge, /emailRedirectTo/);
-    const otpTemplate = emailDocs.split('## Member badge grant/removal email')[1]?.split('## Official owner self-verification')[0] || '';
-    assert.match(otpTemplate, /Authentication → Email Templates → Magic Link/);
-    assert.match(emailDocs, /Official owner self-verification — existing Recovery OTP template/);
+    const otpTemplate = emailDocs.split('## Official Tick and member badge actions — shared Recovery OTP')[1] || '';
+    assert.match(otpTemplate, /Authentication → Email Templates → Reset password/);
+    assert.match(emailDocs, /both owner self-verification and member badge grant\/removal/);
     assert.match(emailDocs, /verifyOtp\(\{ type: "recovery" \}\)/);
     assert.match(emailDocs, /does not change the current account password/);
     const otpTemplateHtml = otpTemplate.match(/```html\n([\s\S]*?)\n```/)?.[1] || '';
@@ -150,8 +149,8 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(otpTemplateHtml, /\{\{ \.Token \}\}/);
     assert.doesNotMatch(otpTemplateHtml, /\{\{ \.ConfirmationURL \}\}/);
     assert.match(emailTemplateConfigurator, /SUPABASE_ACCESS_TOKEN/);
-    assert.match(emailTemplateConfigurator, /mailer_subjects_magic_link/);
-    assert.match(emailTemplateConfigurator, /mailer_templates_magic_link_content/);
+    assert.match(emailTemplateConfigurator, /mailer_subjects_recovery/);
+    assert.match(emailTemplateConfigurator, /mailer_templates_recovery_content/);
     const templateHtmlStart = emailTemplateConfigurator.indexOf('const html = \`') + 'const html = \`'.length;
     const templateHtmlEnd = emailTemplateConfigurator.indexOf('\`.trim();', templateHtmlStart);
     assert.ok(templateHtmlStart >= 0 && templateHtmlEnd > templateHtmlStart, 'Six-digit email HTML must be configured');
