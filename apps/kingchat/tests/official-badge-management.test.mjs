@@ -142,6 +142,9 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.doesNotMatch(edge, /emailRedirectTo/);
     const otpTemplate = emailDocs.split('## Member badge grant/removal email')[1]?.split('## Official owner self-verification')[0] || '';
     assert.match(otpTemplate, /Authentication → Email Templates → Magic Link/);
+    assert.match(emailDocs, /Official owner self-verification — existing Recovery OTP template/);
+    assert.match(emailDocs, /verifyOtp\(\{ type: "recovery" \}\)/);
+    assert.match(emailDocs, /does not change the current account password/);
     const otpTemplateHtml = otpTemplate.match(/```html\n([\s\S]*?)\n```/)?.[1] || '';
     assert.ok(otpTemplateHtml.length > 0, 'Official badge OTP HTML template must be present');
     assert.match(otpTemplateHtml, /\{\{ \.Token \}\}/);
