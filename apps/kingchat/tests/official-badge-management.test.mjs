@@ -59,7 +59,7 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(edge, /target_user_id: target\.id/);
     assert.match(edge, /application_id: applicationId/);
     assert.match(emailDocs, /Authentication → Email Templates → Reset password/);
-    assert.match(emailDocs, /shared Recovery email route/);
+    assert.match(emailDocs, /same Supabase Auth Recovery email route/);
     assert.match(emailDocs, /{{ \.Token }}/);
   });
 
