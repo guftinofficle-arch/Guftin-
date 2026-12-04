@@ -37,7 +37,7 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.doesNotMatch(app, /password:officialBadgePassword\s*\}\s*\}\);/);
     assert.match(edge, /admin\.auth\.getUser\(otpAccessToken\)/);
     assert.match(edge, /admin\.auth\.getUser\(passwordAccessToken\)/);
-    assert.match(edge, /const otpMethod = isOwnerSelfChallenge \? "recovery" : "otp"/);
+    assert.match(edge, /const otpMethod = "otp"/);
     assert.match(edge, /hasFreshMethod\(otpAccessToken, otpMethod/);
     assert.match(edge, /hasFreshMethod\(passwordAccessToken, "password"/);
     assert.match(app, /await isolatedAuth\.auth\.signOut\(\)/);
