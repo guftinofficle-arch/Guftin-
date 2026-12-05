@@ -201,8 +201,86 @@ revoke all on function public.kc_set_official_api_communication(uuid, boolean)
 grant execute on function public.kc_set_official_api_communication(uuid, boolean)
   to authenticated;
 
--- Rebuild the existing insert policy with the Official one-way rule. The rest of
--- the normal direct/group/channel permission model remains unchanged.
+-- Keep auth.users lookups inside a tightly scoped SECURITY DEFINER helper.
+-- RLS policy expressions run with the caller's privileges, so they should not
+-- query the private Auth schema directly.
+create or replace function public.kc_official_api_can_send(
+  p_conversation_id uuid,
+  p_sender_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_official_owner uuid;
+  v_recipient uuid;
+  v_is_official_direct boolean;
+begin
+  select u.id into v_official_owner
+  from auth.users u
+  where lower(u.email) = 'guftinofficle@gmail.com'
+  limit 1;
+
+  if v_official_owner is null then
+    return true;
+  end if;
+
+  select exists (
+    select 1
+    from public.kc_conversations c
+    join public.kc_conversation_members owner_member
+      on owner_member.conversation_id = c.id
+     and owner_member.user_id = v_official_owner
+    where c.id = p_conversation_id
+      and c.kind = 'direct'
+      and c.is_self = false
+  ) into v_is_official_direct;
+
+  if not v_is_official_direct then
+    return true;
+  end if;
+
+  if p_sender_id is distinct from v_official_owner then
+    return false;
+  end if;
+
+  select recipient_member.user_id into v_recipient
+  from public.kc_conversation_members recipient_member
+  where recipient_member.conversation_id = p_conversation_id
+    and recipient_member.user_id <> v_official_owner
+  order by recipient_member.joined_at
+  limit 1;
+
+  if v_recipient is null then
+    return false;
+  end if;
+
+  return exists (
+    select 1
+    from public.kc_conversation_members recipient_member
+    join public.kc_channels official_channel
+      on official_channel.owner_id = v_official_owner
+     and official_channel.handle = 'guftin-official'
+     and official_channel.is_official = true
+    join public.kc_conversation_members follower
+      on follower.conversation_id = official_channel.conversation_id
+     and follower.user_id = v_recipient
+    where recipient_member.conversation_id = p_conversation_id
+      and recipient_member.user_id = v_recipient
+      and recipient_member.official_api_enabled = true
+  );
+end;
+$function$;
+
+revoke all on function public.kc_official_api_can_send(uuid, uuid)
+  from public, anon;
+grant execute on function public.kc_official_api_can_send(uuid, uuid)
+  to authenticated;
+
+-- Rebuild the insert policy with the one-way Official rule while preserving
+-- ordinary direct/group messaging and channel-owner publishing permissions.
 drop policy if exists "members send messages and channel owners publish"
   on public.kc_messages;
 
@@ -213,40 +291,7 @@ to authenticated
 with check (
   sender_id = (select auth.uid())
   and public.kc_is_conversation_member(conversation_id)
-  and (
-    not exists (
-      select 1
-      from public.kc_conversations official_chat
-      join public.kc_conversation_members official_member
-        on official_member.conversation_id = official_chat.id
-      join auth.users official_user on official_user.id = official_member.user_id
-      where official_chat.id = kc_messages.conversation_id
-        and official_chat.kind = 'direct'
-        and official_chat.is_self = false
-        and lower(official_user.email) = 'guftinofficle@gmail.com'
-    )
-    or (
-      sender_id = (
-        select official_user.id
-        from auth.users official_user
-        where lower(official_user.email) = 'guftinofficle@gmail.com'
-        limit 1
-      )
-      and exists (
-        select 1
-        from public.kc_conversation_members recipient_member
-        join public.kc_channels official_channel
-          on official_channel.handle = 'guftin-official'
-         and official_channel.is_official = true
-        join public.kc_conversation_members follower
-          on follower.conversation_id = official_channel.conversation_id
-         and follower.user_id = recipient_member.user_id
-        where recipient_member.conversation_id = kc_messages.conversation_id
-          and recipient_member.user_id <> sender_id
-          and recipient_member.official_api_enabled = true
-      )
-    )
-  )
+  and public.kc_official_api_can_send(conversation_id, sender_id)
   and (
     not exists (
       select 1
