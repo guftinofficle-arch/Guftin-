@@ -688,17 +688,22 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     </View>
     <View style={{backgroundColor:'#1b1447',borderRadius:21,padding:16,borderWidth:1,borderColor:'#42377f',marginTop:8}}>
      <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-      <Text style={{fontSize:10,fontWeight:'900',color:colors.gold,letterSpacing:1}}>A SPECIAL BIRTHDAY CARD</Text>
-      <Text style={{fontSize:18}}>🎈</Text>
+      <Text style={{fontSize:10,fontWeight:'900',color:colors.gold,letterSpacing:1}}>{kind==='wedding_anniversary'?'YOUR WEDDING ANNIVERSARY SURPRISE CARD':'YOUR BIRTHDAY SURPRISE CARD'}</Text>
+      <Text style={{fontSize:18}}>{kind==='wedding_anniversary'?'💍':'🎈'}</Text>
      </View>
-     <Text style={{fontSize:25,fontWeight:'900',color:'#fff3ff',textAlign:'center',marginTop:12}}>Happy Birthday!</Text>
-     <Text style={{fontSize:12,color:colors.muted,textAlign:'center',marginTop:5}}>A surprise made just for you</Text>
+     {birthdayPhotoAsset?.uri?<Image source={{uri:birthdayPhotoAsset.uri}} style={{width:'100%',height:190,borderRadius:13,marginTop:12}} resizeMode="cover"/>:null}
+     <Text style={{fontSize:25,fontWeight:'900',color:activeCardDesign.accent,textAlign:'center',marginTop:12}}>{kind==='wedding_anniversary'?'Happy '+(weddingAnniversaryYears.trim()||'')+'th Wedding Anniversary!':'Happy Birthday!'}</Text>
+     <Text style={{fontSize:19,fontWeight:'900',color:activeCardDesign.accent,textAlign:'center',marginTop:5}}>{kind==='wedding_anniversary'?weddingAnniversaryNames.trim():birthdayName.trim()}</Text>
+     {kind==='birthday'&&birthdayAge.trim()?<Text style={{fontSize:13,color:activeCardDesign.accent,textAlign:'center',marginTop:5}}>Turning {birthdayAge.trim()}</Text>:null}
+     {kind==='wedding_anniversary'?<Text style={{fontSize:13,color:activeCardDesign.accent,textAlign:'center',marginTop:5}}>{weddingAnniversaryYears.trim()} Years of Love</Text>:null}
+     <Text style={{fontSize:12,color:activeCardDesign.accent,textAlign:'center',marginTop:10}}>{description.trim()||'A surprise made with love by your friends'}</Text>
      <View style={{flexDirection:'row',gap:7,marginTop:16,alignItems:'center',justifyContent:'center'}}>
-      <View style={{width:'29%',height:88,borderRadius:13,backgroundColor:'#2b205e',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:28}}>🎁</Text></View>
-      <View style={{width:'29%',height:104,borderRadius:13,backgroundColor:'#37205e',alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:'#8d69c9'}}><Text style={{fontSize:36}}>🎂</Text></View>
-      <View style={{width:'29%',height:88,borderRadius:13,backgroundColor:'#21154e',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:28}}>🎉</Text></View>
+      <View style={{width:'29%',height:88,borderRadius:13,backgroundColor:'#2b205e',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:28}}>{kind==='wedding_anniversary'?'🌹':'🎁'}</Text></View>
+      <View style={{width:'29%',height:104,borderRadius:13,backgroundColor:'#37205e',alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:activeCardDesign.accent}}><Text style={{fontSize:36}}>{kind==='wedding_anniversary'?'💍':'🎂'}</Text></View>
+      <View style={{width:'29%',height:88,borderRadius:13,backgroundColor:'#21154e',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:28}}>{kind==='wedding_anniversary'?'✨':'🎉'}</Text></View>
      </View>
-     <Text style={{fontSize:10,color:colors.muted,textAlign:'center',marginTop:12}}>Wishes • Photos • Videos • Shared memories</Text>
+     <Text style={{fontSize:10,color:activeCardDesign.accent,textAlign:'center',marginTop:12}}>{kind==='wedding_anniversary'?(weddingAnniversaryDate?'Wedding date · '+weddingAnniversaryDate:'Wedding date not selected'):(birthdayDate?'Birthday date · '+birthdayDate:'Birthday date not selected')}</Text>
+     <Text style={{fontSize:10,color:colors.muted,textAlign:'center',marginTop:6}}>Wishes • Photos • Videos • Shared memories</Text>
     </View>
    </View>
    <View style={{backgroundColor:colors.panel,borderRadius:18,padding:15,borderWidth:1,borderColor:colors.line}}>
