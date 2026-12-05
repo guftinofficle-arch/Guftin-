@@ -21,7 +21,7 @@ describe('Guftin Official one-way API communication', () => {
     assert.match(app, /const ownUsernameSearchMatches/);
     assert.match(app, /profile\?\.username/);
     assert.match(app, /showSelfChatSearchResult/);
-    assert.match(app, /isSelfChat&&!ownUsernameSearchMatches/);
+    assert.ok(app.includes("if(c.isSelfChat)return false"));
     assert.doesNotMatch(app, /\['you','u','message yourself'\]/);
   });
 
@@ -35,7 +35,7 @@ describe('Guftin Official one-way API communication', () => {
 
   it('allows only the verified Official owner to toggle per-user API Communication after the user follows the Official channel', () => {
     assert.match(migration, /create or replace function public\.kc_set_official_api_communication/);
-    assert.match(migration, /lower\\((?:u|owner_user)\\.email\\) = 'guftinofficle@gmail\\.com'/i);
+    assert.ok(migration.includes("lower(u.email) = 'guftinofficle@gmail.com'"));
     assert.match(migration, /official_api_enabled = p_enabled/);
     assert.match(migration, /kc_channels/);
     assert.match(migration, /kc_conversation_members/);
@@ -56,7 +56,7 @@ describe('Guftin Official one-way API communication', () => {
     assert.match(app, /officialApiEnabled/);
     assert.match(app, /kc_set_official_api_communication/);
     assert.match(app, /API Communication/);
-    assert.match(app, /delayLongPress=\\{item\\.isOfficialDirect&&session\\.user\\.id===officialOwnerId\\?450/);
+    assert.ok(app.includes("delayLongPress={item.isOfficialDirect&&session.user.id===officialOwnerId?450"));
   });
 
   it('keeps the member side read-only and hides calls and message controls', () => {
