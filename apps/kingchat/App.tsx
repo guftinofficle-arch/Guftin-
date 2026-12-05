@@ -972,12 +972,12 @@ function VerifiedBadge({label='Verified account'}:{label?:string}) {
 }
 
 function OfficialTickBadge({label='Guftin Official verified account'}:{label?:string}) {
-  return <View accessible accessibilityRole="image" accessibilityLabel={label} style={{flexDirection:'row',alignItems:'center',gap:2,marginLeft:3}}>
-    <View style={{width:19,height:19,alignItems:'center',justifyContent:'center'}}>
-      <Text style={{position:'absolute',fontSize:20,lineHeight:22,color:'#16a45c',fontWeight:'900'}}>✺</Text>
-      <Text style={{fontSize:12,lineHeight:15,color:'#2387e8',fontWeight:'900',textShadowColor:'#fff',textShadowRadius:1}}>✓</Text>
+  return <View accessible accessibilityRole="image" accessibilityLabel={label} style={{flexDirection:'row',alignItems:'center',gap:3,marginLeft:3}}>
+    <View style={{width:22,height:22,borderRadius:11,backgroundColor:'#16a45c20',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#16a45c55'}}>
+      <Text style={{position:'absolute',fontSize:23,lineHeight:25,color:'#16a45c',fontWeight:'900',textShadowColor:'#087b43',textShadowRadius:2}}>✹</Text>
+      <Text style={{fontSize:12,lineHeight:15,color:'#2387e8',fontWeight:'900',textShadowColor:'#fff',textShadowRadius:2}}>✓</Text>
     </View>
-    <Text style={{fontSize:8,lineHeight:11,color:'#2387e8',fontWeight:'900',letterSpacing:.45}}>OFFICIAL</Text>
+    <Text style={{fontSize:8,lineHeight:11,color:'#2387e8',fontWeight:'900',letterSpacing:.55}}>OFFICIAL</Text>
   </View>;
 }
 
@@ -3747,7 +3747,7 @@ function GuftinApp() {
     try{
       const [membersResult,groupsResult,announcementResult]=await Promise.all([
         community.role==='owner'?supabase.rpc('kc_list_community_members',{p_community_id:community.id}):Promise.resolve({data:[],error:null}),
-        supabase.from('kc_community_groups').select('conversation_id,kc_conversations!inner(id,kind,title,photo_url)').eq('community_id',community.id).order('created_at',{ascending:false}),
+        supabase.from('kc_community_groups').select('conversation_id,kc_conversations!inner(id,kind,title,photo_url,created_by)').eq('community_id',community.id).order('created_at',{ascending:false}),
         supabase.from('kc_community_announcements').select('conversation_id').eq('community_id',community.id).maybeSingle()
       ]);
       if(membersResult.error)throw membersResult.error;
@@ -6004,7 +6004,7 @@ function GuftinApp() {
     String(profile?.username||'').toLowerCase(),
     String(session?.user?.email||'').toLowerCase()
   ].some(value=>!!value&&value.includes(selfChatSearchQuery));
-  const selfChatSearchMatches=!selfChatSearchQuery||'you'.includes(selfChatSearchQuery)||ownProfileSearchMatches;
+  const selfChatSearchMatches=!selfChatSearchQuery||['you','u','message yourself'].some(value=>value.includes(selfChatSearchQuery))||ownProfileSearchMatches;
   const showSelfChatShortcut=selfChatSearchMatches&&(!selfChatAlreadyListed||(ownProfileSearchMatches&&!('you'.includes(selfChatSearchQuery))));
   const invokeGuftinAI=async(body:any)=>{
     const {data,error}=await supabase.functions.invoke('ai-chat',{body});
@@ -7243,7 +7243,7 @@ function GuftinApp() {
     </Modal>
     <Modal visible={!!selectedCommunity} transparent animationType="slide" onRequestClose={()=>setSelectedCommunity(null)}>
       <View style={{flex:1,backgroundColor:C.white,justifyContent:'flex-start'}}><View style={{backgroundColor:C.white,padding:18,height:'100%'}}>
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><View style={{flexDirection:'row',alignItems:'center',gap:10,flex:1}}><Avatar label={initials(selectedCommunity?.title||'G')} color={C.green} size={48} uri={selectedCommunity?.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>{selectedCommunity?.title||'Community'}</Text>{selectedCommunity?.owner_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:3}}>{selectedCommunity?.role==='owner'?'Owner':selectedCommunity?.role==='admin'?'Admin':'Member'}{selectedCommunity?.role==='owner'?' · '+communityMembers.length+' members':''}</Text></View></View>{selectedCommunity?.role==='owner'?<Btn onPress={()=>{setCommunityEditTitle(selectedCommunity.title||'');setCommunityLogoAsset(null);setCommunityEditOpen(true);}} style={{padding:9,backgroundColor:C.mint,borderRadius:10,marginRight:4}}><Text style={{fontSize:11,color:C.green,fontWeight:'900'}}>Edit</Text></Btn>:null}{(selectedCommunity?.role==='owner'||selectedCommunity?.role==='admin')?<Btn onPress={()=>setCommunityMenuOpen(true)} style={{width:34,height:38,alignItems:'center',justifyContent:'center',borderRadius:10,backgroundColor:C.paper,marginRight:4}}><Text style={{fontSize:24,lineHeight:26,color:C.ink,fontWeight:'900'}}>⋮</Text></Btn>:null}<Btn onPress={()=>{setCommunityMenuOpen(false);setSelectedCommunity(null);}} style={{padding:9}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><View style={{flexDirection:'row',alignItems:'center',gap:10,flex:1}}><Avatar label={initials(selectedCommunity?.title||'G')} color={C.green} size={48} uri={selectedCommunity?.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>{selectedCommunity?.title||'Community'}</Text>{selectedCommunity?.owner_id===officialOwnerId||group.kc_conversations?.created_by===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:3}}>{selectedCommunity?.role==='owner'?'Owner':selectedCommunity?.role==='admin'?'Admin':'Member'}{selectedCommunity?.role==='owner'?' · '+communityMembers.length+' members':''}</Text></View></View>{selectedCommunity?.role==='owner'?<Btn onPress={()=>{setCommunityEditTitle(selectedCommunity.title||'');setCommunityLogoAsset(null);setCommunityEditOpen(true);}} style={{padding:9,backgroundColor:C.mint,borderRadius:10,marginRight:4}}><Text style={{fontSize:11,color:C.green,fontWeight:'900'}}>Edit</Text></Btn>:null}{(selectedCommunity?.role==='owner'||selectedCommunity?.role==='admin')?<Btn onPress={()=>setCommunityMenuOpen(true)} style={{width:34,height:38,alignItems:'center',justifyContent:'center',borderRadius:10,backgroundColor:C.paper,marginRight:4}}><Text style={{fontSize:24,lineHeight:26,color:C.ink,fontWeight:'900'}}>⋮</Text></Btn>:null}<Btn onPress={()=>{setCommunityMenuOpen(false);setSelectedCommunity(null);}} style={{padding:9}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View>
         {selectedCommunity?.role==='owner'?<View style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:12,borderWidth:1,borderColor:C.line}}>
           <Text style={{fontWeight:'900',fontSize:15,color:C.ink,marginBottom:7}}>Members ({communityMembers.length})</Text>
           {(selectedCommunity?.title||'').trim().toLowerCase()!=='guftin official'?<View style={{flexDirection:'row',gap:7,marginBottom:9}}><TextInput value={communityMemberUsername} onChangeText={setCommunityMemberUsername} placeholder="Add member by Guftin username" autoCapitalize="none" style={{flex:1,backgroundColor:C.paper,borderRadius:10,padding:11,color:C.ink}}/><Btn disabled={communityMemberBusy||!communityMemberUsername.trim()} onPress={()=>void addCommunityMember()} style={{backgroundColor:C.green,paddingHorizontal:13,justifyContent:'center',borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>{communityMemberBusy?'…':'Add'}</Text></Btn></View>:null}
