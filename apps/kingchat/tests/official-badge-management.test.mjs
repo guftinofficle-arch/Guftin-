@@ -174,7 +174,9 @@ describe('Guftin Official badge application and owner controls', () => {
   });
   it('renders the original green spiked Official seal with a blue check and blue OFFICIAL label', () => {
     assert.match(app, /function OfficialTickBadge/);
-    assert.match(app, /backgroundColor:'#16a45c20'/);
+    assert.match(app, /backgroundColor:'#16a45c'/);
+    assert.match(app, /color:'#fff'/);
+    assert.match(app, /textAlign:'center'/);
     assert.match(app, /✹/);
     assert.match(app, /color:'#2387e8'.*fontWeight:'900'.*letterSpacing:\.55/);
     assert.match(app, />OFFICIAL<\/Text>/);
@@ -189,12 +191,14 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(app, /const ownBadgeActive=!!ownActiveBadge\|\|session\.user\.id===officialOwnerId\|\|canManageOfficialBadges/);
   });
 
-  it('keeps the You self-chat discoverable through You, U, and Message yourself searches', () => {
-    assert.match(app, /supabase\.rpc\('kc_start_self_conversation'\)/);
+  it('keeps the You self-chat discoverable only through the account username search result', () => {
+    assert.match(app, /supabase\\.rpc\\('kc_start_self_conversation'\\)/);
     assert.match(app, /name:'You'/);
-    assert.match(app, /\['you','u','message yourself'\]\.some\(value=>value\.includes\(selfChatSearchQuery\)\)/);
-    assert.match(app, /Message yourself · notes, links and files/);
-    assert.match(app, /showSelfChatShortcut\?/);
+    assert.match(app, /const ownUsernameSearchMatches/);
+    assert.match(app, /showSelfChatSearchResult\\?/);
+    assert.match(app, /String\\(profile\\?\\.username\\)\\.toLowerCase\\(\\)\\.includes/);
+    assert.match(app, /Your personal chat/);
+    assert.doesNotMatch(app, /\\['you','u','message yourself'\\]/);
   });
 
 });
