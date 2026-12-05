@@ -27,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: guftin-local-production-apk-otp-164
+  group: guftin-local-production-apk-otp-164-dec05-selfchat
   cancel-in-progress: false
 
 jobs:
