@@ -232,7 +232,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   finally{setBusy(false);}
  };
 
- const openBirthdayCalendar=(target:'birthday'|'reveal')=>{
+ const openBirthdayCalendar=(target:'birthday'|'wedding'|'reveal')=>{
   const raw=target==='birthday'?birthdayDate:target==='wedding'?weddingAnniversaryDate:birthdayRevealDate;
   const parsed=raw&&/^\d{4}-\d{2}-\d{2}$/.test(raw)?new Date(raw+'T12:00:00'):new Date();
   const chosen=Number.isNaN(parsed.getTime())?new Date():parsed;
