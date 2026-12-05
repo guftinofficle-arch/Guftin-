@@ -749,7 +749,7 @@ const inviteMember=async()=>{
     <Button disabled={busy} onPress={()=>void createMoment('send')} style={{backgroundColor:'#8d43ff',paddingVertical:16,borderRadius:15,marginTop:15}}><Text style={{color:'#fff',fontSize:15,fontWeight:'900'}}>{busy?'Sending…':'🎉  Send Surprise'}</Text></Button>
     <Button disabled={busy} onPress={()=>void createMoment('draft')} style={{backgroundColor:colors.panel,borderWidth:1,borderColor:colors.line,paddingVertical:15,borderRadius:15,marginTop:9}}><Text style={{color:colors.gold,fontSize:14,fontWeight:'900'}}>{busy?'Saving…':'Save as Draft'}</Text></Button>
     <Text style={{fontSize:10,color:colors.muted,textAlign:'center',marginTop:9}}>Save as Draft keeps this card private and does not notify friends.</Text>
-   </ScrollView></ScrollView>:<ScrollView style={{flex:1}} contentContainerStyle={{paddingHorizontal:14,paddingTop:12,paddingBottom:22}}>
+   </ScrollView>:<ScrollView style={{flex:1}} contentContainerStyle={{paddingHorizontal:14,paddingTop:12,paddingBottom:22}}>
    <View style={{backgroundColor:'#100a36',borderRadius:25,borderWidth:1,borderColor:'#7a45d5',padding:15,overflow:'hidden',marginBottom:12,elevation:10,shadowColor:'#a765ff',shadowOpacity:.28,shadowRadius:18,shadowOffset:{width:0,height:6}}}>
     <View style={{position:'absolute',right:-30,top:-50,width:190,height:190,borderRadius:100,backgroundColor:'#9c48ff',opacity:.2}}/>
     <View style={{position:'absolute',right:35,bottom:-90,width:180,height:180,borderRadius:100,backgroundColor:'#ff45d2',opacity:.13}}/>
