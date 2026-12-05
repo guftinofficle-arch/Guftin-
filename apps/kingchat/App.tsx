@@ -978,7 +978,7 @@ function OfficialTickBadge({label='Guftin Official verified account'}:{label?:st
         <Text style={{fontSize:27,lineHeight:28,includeFontPadding:false,textAlign:'center',textAlignVertical:'center',color:'#fff',fontWeight:'900',textShadowColor:'#087b43',textShadowRadius:1}}>✹</Text>
       </View>
       <View pointerEvents="none" style={{position:'absolute',left:1,top:1,width:22,height:22,alignItems:'center',justifyContent:'center'}}>
-        <Text style={{fontSize:15,lineHeight:22,includeFontPadding:false,textAlign:'center',textAlignVertical:'center',color:'#2387e8',fontWeight:'900',textShadowColor:'#fff',textShadowRadius:2}}>✓</Text>
+        <Text style={{position:'absolute',left:0,top:0,width:22,height:22,fontSize:15,lineHeight:22,includeFontPadding:false,textAlign:'center',textAlignVertical:'center',color:'#2387e8',fontWeight:'900',textShadowColor:'#fff',textShadowRadius:2}}>✓</Text>
       </View>
     </View>
     <Text style={{fontSize:8,lineHeight:11,color:'#2387e8',fontWeight:'900',letterSpacing:.55}}>OFFICIAL</Text>
