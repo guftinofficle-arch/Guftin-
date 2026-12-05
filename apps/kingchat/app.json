@@ -49,6 +49,11 @@
               "scheme": "https",
               "host": "guftin-official.pages.dev",
               "pathPrefix": "/channel"
+            },
+            {
+              "scheme": "https",
+              "host": "guftin-official.pages.dev",
+              "pathPrefix": "/magic"
             }
           ]
         }

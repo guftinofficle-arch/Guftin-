@@ -309,6 +309,17 @@ const extractBusinessStoreOwner=(url:string)=>{
   const owner=businessIndex>=0?parts[businessIndex+1]:'';
   return owner&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(owner)?owner:'';
 };
+const extractMagicMomentId=(url:string)=>{
+  const parts=String(url||'').replace(/[?#].*$/, '').split('/').filter(Boolean);
+  const magicIndex=parts.findIndex(part=>part.toLowerCase()==='magic');
+  const id=magicIndex>=0?parts[magicIndex+1]:'';
+  return isGuftinUuid(id)?id:'';
+};
+const MAGIC_MOMENT_CARD_PREFIX='GUFTIN_MAGIC_MOMENT_CARD_V1:';
+const parseMagicMomentCard=(body:any)=>{
+  if(typeof body!=='string'||!body.startsWith(MAGIC_MOMENT_CARD_PREFIX))return null;
+  try{const card=JSON.parse(body.slice(MAGIC_MOMENT_CARD_PREFIX.length));return card&&isGuftinUuid(card.momentId)&&['birthday','wedding_anniversary'].includes(card.kind)?card:null;}catch{return null;}
+};
 const extractChannelInviteCode=(url:string)=>{
   const parts=url.replace(/[?#].*$/, '').split('/').filter(Boolean);
   const channelIndex=parts.findIndex(part=>part.toLowerCase()==='channel');
@@ -1305,6 +1316,8 @@ function GuftinApp() {
   const [selectedBusinessProduct,setSelectedBusinessProduct]=useState<any>(null);
   const [communityGroupTarget,setCommunityGroupTarget]=useState<string|null>(null);
   const [pendingChannelInvite,setPendingChannelInvite]=useState<string|null>(null);
+  const [pendingMagicMomentId,setPendingMagicMomentId]=useState<string|null>(null);
+  useEffect(()=>{if(session?.user?.id&&pendingMagicMomentId&&tab!=='Magic')setTab('Magic');},[session?.user?.id,pendingMagicMomentId,tab]);
   const [pendingCommunityInvite,setPendingCommunityInvite]=useState<string|null>(null);
   const [communityInvitePreview,setCommunityInvitePreview]=useState<any>(null);
   const [communityInvitePreviewLoading,setCommunityInvitePreviewLoading]=useState(false);
@@ -1496,7 +1509,9 @@ function GuftinApp() {
     });
     const handleIncomingUrl=(url:string)=>{
       void completeAuthUrl(url);
-      const inviteCode=extractChannelInviteCode(url);
+      const magicMomentId=extractMagicMomentId(url);
+       if(magicMomentId)setPendingMagicMomentId(magicMomentId);
+       const inviteCode=extractChannelInviteCode(url);
       if(inviteCode)setPendingChannelInvite(inviteCode);
       const communityCode=extractCommunityInviteCode(url);
       if(communityCode)setPendingCommunityInvite(communityCode);
@@ -4372,7 +4387,21 @@ function GuftinApp() {
     if(data===true)throw new Error('Messaging is unavailable because one of the participants has blocked the other.');
   };
 
-  const loadBlockedUsers=async()=>{
+  const sendMagicMomentInviteMessage=async(conversationId:string,cardBody:string)=>{
+     if(!session?.user?.id)throw new Error('Sign in required.');
+     const sourceChat=chats.find(chat=>chat.id===conversationId);
+     if(!sourceChat||!['direct','group'].includes(sourceChat.kind)||sourceChat.isOfficialDirect||sourceChat.isSelfChat)throw new Error('This is not an eligible direct or group chat.');
+     const chat=sourceChat.kind==='direct'?await ensureActiveDirectConversation(sourceChat):sourceChat;
+     if(!isGuftinUuid(chat.id))throw new Error('This chat is not ready for secure message delivery.');
+     const {data:members,error}=await supabase.from('kc_conversation_members').select('user_id').eq('conversation_id',chat.id);
+     if(error)throw error;
+     if(!(members||[]).some((row:any)=>row.user_id===session.user.id))throw new Error('You are no longer a member of this chat.');
+     if(chat.kind==='direct')await assertDirectConversationAllowed(chat.id);
+     await queueOfflineTextMessage(chat.id,cardBody,chat,null);
+     void flushPendingMessagesRef.current?.();
+   };
+
+   const loadBlockedUsers=async()=>{
     if(!session?.user?.id)return;
     setBlockedUsersLoading(true);
     try{
@@ -6332,7 +6361,17 @@ function GuftinApp() {
         ListHeaderComponent={active.kind==='group'&&(groupPolls.length>0||groupEvents.length>0||groupCollabLoading)?<View style={{gap:10,marginBottom:10}}>{groupCollabLoading?<GuftinLoader color={C.green}/>:null}{groupPolls.map(poll=><View key={poll.id} style={{backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:15,padding:13}}><Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>{poll.question}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{poll.allows_multiple?'Multiple choices allowed':'Choose one option'} · {poll.kc_poll_votes?.length||0} votes</Text>{poll.options.map((option:any)=><Btn key={option.id} disabled={!!poll.closed_at||poll.myVoteOptionIds.includes(option.id)||!!poll.myVoteOptionIds.length&&!poll.allows_multiple} onPress={()=>void voteInGroupPoll(poll.id,option.id)} style={{backgroundColor:poll.myVoteOptionIds.includes(option.id)?C.mint:C.paper,borderRadius:10,padding:10,marginTop:7,alignItems:'flex-start'}}><Text style={{color:C.ink,fontSize:12,fontWeight:'800'}}>{option.label}　·　{option.voteCount}</Text></Btn>)}{poll.closed_at?<Text style={{fontSize:10,color:C.muted,marginTop:7}}>Poll closed</Text>:poll.creator_id===session?.user?.id?<Btn onPress={()=>Alert.alert('Close this poll?','Members will no longer be able to vote.',[{text:'Keep open',style:'cancel'},{text:'Close poll',style:'destructive',onPress:()=>void (async()=>{try{await upgrade20.closePoll(poll.id);await loadGroupPolls(active.id);}catch(error:any){Alert.alert('Poll not closed',error?.message||'Please try again.');}})()}])} style={{alignSelf:'flex-end',padding:7,marginTop:7}}><Text style={{fontSize:10,color:C.red,fontWeight:'900'}}>Close poll</Text></Btn>:null}</View>)}{groupEvents.map(event=><View key={event.id} style={{backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:15,padding:13}}><Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>{event.title}</Text><Text style={{fontSize:10,color:C.muted,marginTop:4}}>{new Date(event.starts_at).toLocaleString()} · Reminder {event.reminder_minutes} min before</Text>{event.details?<Text style={{fontSize:12,color:C.ink,marginTop:7}}>{event.details}</Text>:null}<Text style={{fontSize:10,color:C.muted,marginTop:7}}>{(event.kc_group_event_rsvps||[]).filter((r:any)=>r.response==='going').length} going · {(event.kc_group_event_rsvps||[]).filter((r:any)=>r.response==='maybe').length} maybe</Text><View style={{flexDirection:'row',gap:6,marginTop:9}}>{(['going','maybe','not_going'] as const).map(response=><Btn key={response} onPress={()=>void respondToGroupEvent(event.id,response)} style={{flex:1,padding:8,borderRadius:9,backgroundColor:(event.kc_group_event_rsvps||[]).some((r:any)=>r.user_id===session?.user?.id&&r.response===response)?C.mint:C.paper,alignItems:'center'}}><Text style={{fontSize:10,color:C.green,fontWeight:'900'}}>{response==='going'?'Going':response==='maybe'?'Maybe':'No'}</Text></Btn>)}</View>{event.creator_id===session?.user?.id?<Btn onPress={()=>cancelGroupEvent(event.id)} style={{marginTop:7,padding:7,alignSelf:'flex-end'}}><Text style={{fontSize:10,color:C.red,fontWeight:'900'}}>Cancel event</Text></Btn>:null}</View>)}</View>:null}
         ListEmptyComponent={<Text style={{textAlign:'center',color:C.muted}}>No messages yet. Send the first message.</Text>}
         renderItem={({item})=><TouchableOpacity activeOpacity={1} onLongPress={(active.kind==='channel'||active.kind==='announcement')&&!active.isChannelOwner?undefined:()=>deleteMessage(item)} delayLongPress={420} style={{alignSelf:item.mine?'flex-end':'flex-start',maxWidth:'86%',backgroundColor:item.mine?'#d2f8bd':'#fff',paddingHorizontal:16,paddingVertical:13,borderRadius:23,borderBottomRightRadius:item.mine?6:23,borderTopLeftRadius:item.mine?23:6,borderWidth:1,borderColor:item.mine?'#b7e9a2':'#eeeae3',elevation:2,shadowColor:'#8c806c',shadowOpacity:.10,shadowRadius:4,shadowOffset:{width:0,height:2}}}>
-          {item.deleted_at?<Text style={{fontSize:12,color:C.muted,fontStyle:'italic'}}>This message was deleted</Text>:item.message_type==='image'&&item.attachment_url?<Image source={{uri:item.attachment_url}} style={{width:210,height:210,borderRadius:12}} resizeMode="cover"/>:item.message_type==='video'&&item.attachment_url?<VideoBubble uri={item.attachment_url}/>:item.message_type==='audio'&&item.attachment_url?<AudioBubble uri={item.attachment_url}/>:item.message_type==='file'&&item.attachment_url?<View style={{minWidth:225,maxWidth:270,backgroundColor:C.paper,borderRadius:13,padding:12}}>
+          {item.deleted_at?<Text style={{fontSize:12,color:C.muted,fontStyle:'italic'}}>This message was deleted</Text>:parseMagicMomentCard(item.body)?<View style={{width:255,maxWidth:'100%',backgroundColor:'#073d2d',borderRadius:18,borderWidth:1.5,borderColor:'#e3bd57',padding:13,overflow:'hidden'}}>
+             <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{fontSize:9,color:'#f8dfa0',fontWeight:'900',letterSpacing:1}}>✦ GUFTIN MAGIC MOMENT</Text><Text style={{fontSize:19}}>{parseMagicMomentCard(item.body).kind==='wedding_anniversary'?'💍':'🎂'}</Text></View>
+             <Text style={{fontSize:19,fontWeight:'900',color:'#fff7d8',marginTop:12}}>{parseMagicMomentCard(item.body).kind==='wedding_anniversary'?'Wedding Anniversary':'Birthday Surprise'}</Text>
+             <Text style={{fontSize:16,fontWeight:'900',color:'#ffdc7e',marginTop:4}}>{parseMagicMomentCard(item.body).personName||parseMagicMomentCard(item.body).title}</Text>
+             {parseMagicMomentCard(item.body).age?<Text style={{fontSize:12,color:'#fff7d8',marginTop:4}}>Turning {parseMagicMomentCard(item.body).age}</Text>:null}
+             {parseMagicMomentCard(item.body).anniversaryYears?<Text style={{fontSize:12,color:'#fff7d8',marginTop:4}}>{parseMagicMomentCard(item.body).anniversaryYears} Years of Love</Text>:null}
+             {parseMagicMomentCard(item.body).eventDate?<Text style={{fontSize:11,color:'#f6e8c3',marginTop:8}}>📅 {new Date(parseMagicMomentCard(item.body).eventDate+'T12:00:00').toLocaleDateString()}</Text>:null}
+             {parseMagicMomentCard(item.body).revealAt?<Text style={{fontSize:11,color:'#f6e8c3',marginTop:4}}>⏰ Surprise at {new Date(parseMagicMomentCard(item.body).revealAt).toLocaleString()}</Text>:null}
+             <Text style={{fontSize:11,color:'#fff7d8',lineHeight:17,marginTop:10}}>You are invited to help prepare a special surprise. Open the shared room to add wishes, photos and memories.</Text>
+             <Btn onPress={()=>{setPendingMagicMomentId(parseMagicMomentCard(item.body).momentId);setTab('Magic');setActive(null);}} style={{marginTop:12,backgroundColor:'#f5cf64',borderRadius:13,paddingVertical:12,borderWidth:1,borderColor:'#fff0ba'}}><Text style={{color:'#123827',fontWeight:'900',fontSize:13}}>✨ Join Surprise →</Text></Btn>
+           </View>:item.message_type==='image'&&item.attachment_url?<Image source={{uri:item.attachment_url}} style={{width:210,height:210,borderRadius:12}} resizeMode="cover"/>:item.message_type==='video'&&item.attachment_url?<VideoBubble uri={item.attachment_url}/>:item.message_type==='audio'&&item.attachment_url?<AudioBubble uri={item.attachment_url}/>:item.message_type==='file'&&item.attachment_url?<View style={{minWidth:225,maxWidth:270,backgroundColor:C.paper,borderRadius:13,padding:12}}>
             <Text style={{fontSize:25,color:C.green}}>▤</Text>
             <Text numberOfLines={2} style={{fontSize:13,fontWeight:'900',color:C.ink,marginTop:5}}>{item.body||'Document'}</Text>
             <Text style={{fontSize:10,color:C.muted,marginTop:3}}>{getDocumentMimeType(item.body||'').replace('application/','').replace('vnd.openxmlformats-officedocument.','')}</Text>
@@ -6611,7 +6650,7 @@ function GuftinApp() {
       {hubCommunities.length?hubCommunities.map(x=><View key={x.id} style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink}}>{x.title}</Text><Text style={{fontSize:10,color:C.muted,marginTop:4}}>{x.role==='owner'?'Community owner':x.role==='admin'?'Community admin':'Community member'} · {timeLabel(x.created_at)}</Text></View>{x.owner_id===officialOwnerId?<OfficialTickBadge/>:null}<Btn onPress={()=>void loadCommunityDetails(x)} style={{backgroundColor:C.green,padding:9,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>Open</Text></Btn></View></View>):<Text style={{fontSize:11,color:C.muted}}>Your joined communities will appear here.</Text>}
 
     </ScrollView>:null}
-    {tab==='Magic'?<MagicMomentsScreen userId={session.user.id} chats={chats} getDeviceIdentity={ensureDeviceIdentity} onBack={()=>setTab('Chats')} onOpenProfile={()=>setTab('You')} onOpenChat={(chat:any)=>openChat(chat)}/>:null}
+    {tab==='Magic'?<MagicMomentsScreen userId={session.user.id} chats={chats} getDeviceIdentity={ensureDeviceIdentity} initialMomentId={pendingMagicMomentId} onInitialMomentHandled={()=>setPendingMagicMomentId(null)} onSendInvitationMessage={sendMagicMomentInviteMessage} onBack={()=>setTab('Chats')} onOpenProfile={()=>setTab('You')} onOpenChat={(chat:any)=>openChat(chat)}/>:null}
     {tab==='AI'?<View style={{flex:1,paddingHorizontal:14,paddingTop:14,paddingBottom:10}}>
       <View style={{backgroundColor:C.mint,borderRadius:18,padding:15,marginBottom:10}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
