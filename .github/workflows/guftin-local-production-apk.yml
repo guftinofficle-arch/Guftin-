@@ -6,9 +6,11 @@ on:
       - main
       - release/guftin-v1.5.7-no-email-verification
       - feature/guftin-chat-memories-2026-11-28
+      - feature/magic-moments-chat-invites-2026-12-05
     paths:
       - ".github/workflows/guftin-local-production-apk.yml"
       - "apps/kingchat/App.tsx"
+      - "apps/kingchat/app.json"
       - "apps/kingchat/src/**"
       - "apps/kingchat/supabase/migrations/**"
       - "apps/kingchat/tests/**"
