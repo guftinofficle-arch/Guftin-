@@ -280,9 +280,9 @@ const THEMES:any = {
   sunset:{ink:'#472b2b',muted:'#987c73',green:'#d45b42',mint:'#ffede4',paper:'#fff7f2',white:'#fff',line:'#f3e4dc',red:'#b63f4b'},
   night:{ink:'#edf3ff',muted:'#9baac0',green:'#77b9ff',mint:'#223d5d',paper:'#101a2b',white:'#1a2940',line:'#2a3b54',red:'#ff8894'}
 };
-type Chat = { id:string; name:string; avatar:string; avatarUrl?:string; color:string; last:string; time:string; unread:number; online:boolean; kind:string; lastAt:number; peerId?:string; isOfficialBadge?:boolean; communityId?:string; communityRole?:string; isCommunityAdmin?:boolean; isOfficial?:boolean; isVerified?:boolean; isChannelOwner?:boolean; inviteCode?:string; isPublic?:boolean; ownerId?:string; description?:string; hasConversationActivity?:boolean; hasCallActivity?:boolean; pendingContactId?:string; hasPendingActivity?:boolean };
+type Chat = { id:string; name:string; avatar:string; avatarUrl?:string; color:string; last:string; time:string; unread:number; online:boolean; kind:string; lastAt:number; peerId?:string; isSelfChat?:boolean; isOfficialBadge?:boolean; communityId?:string; communityRole?:string; isCommunityAdmin?:boolean; isOfficial?:boolean; isVerified?:boolean; isChannelOwner?:boolean; inviteCode?:string; isPublic?:boolean; ownerId?:string; description?:string; hasConversationActivity?:boolean; hasCallActivity?:boolean; pendingContactId?:string; hasPendingActivity?:boolean };
 type Message = { id:string; conversation_id:string; sender_id:string|null; body:string|null; message_type:string; attachment_url?:string|null; created_at:string; edited_at?:string|null; mine:boolean; deleted_at?:string|null; pending?:boolean };
-const sortInboxChats=(items:Chat[])=>items.slice().sort((a,b)=>(Number(!!b.isOfficial)-Number(!!a.isOfficial))||((Number(b.lastAt)||0)-(Number(a.lastAt)||0)));
+const sortInboxChats=(items:Chat[])=>items.slice().sort((a,b)=>(Number(!!b.isSelfChat)-Number(!!a.isSelfChat))||(Number(!!b.isOfficial)-Number(!!a.isOfficial))||((Number(b.lastAt)||0)-(Number(a.lastAt)||0)));
 const isGuftinUuid=(value:any):value is string=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 const normalizeGuftinPhone=(value:string):string|null=>{
   const raw=String(value||'').trim();
@@ -971,6 +971,16 @@ function VerifiedBadge({label='Verified account'}:{label?:string}) {
   return <Text accessibilityRole="image" accessibilityLabel={label} style={{color:'#2387e8',fontWeight:'900',fontSize:14,marginLeft:3}}>✓</Text>;
 }
 
+function OfficialTickBadge({label='Guftin Official verified account'}:{label?:string}) {
+  return <View accessible accessibilityRole="image" accessibilityLabel={label} style={{flexDirection:'row',alignItems:'center',gap:2,marginLeft:3}}>
+    <View style={{width:19,height:19,alignItems:'center',justifyContent:'center'}}>
+      <Text style={{position:'absolute',fontSize:20,lineHeight:22,color:'#16a45c',fontWeight:'900'}}>✺</Text>
+      <Text style={{fontSize:12,lineHeight:15,color:'#2387e8',fontWeight:'900',textShadowColor:'#fff',textShadowRadius:1}}>✓</Text>
+    </View>
+    <Text style={{fontSize:8,lineHeight:11,color:'#2387e8',fontWeight:'900',letterSpacing:.45}}>OFFICIAL</Text>
+  </View>;
+}
+
 function GuftinApp() {
   const insets=useSafeAreaInsets();
   const [tab,setTab]=useState('Chats');
@@ -1045,6 +1055,7 @@ function GuftinApp() {
   const [officialMetricsLoading,setOfficialMetricsLoading]=useState(false);
   const [officialMetricsError,setOfficialMetricsError]=useState('');
   const [canManageOfficialBadges,setCanManageOfficialBadges]=useState(false);
+  const [officialOwnerId,setOfficialOwnerId]=useState<string|null>(null);
   const [officialBadgeTarget,setOfficialBadgeTarget]=useState<Chat|null>(null);
   const [officialBadgeMode,setOfficialBadgeMode]=useState<'grant'|'revoke'>('grant');
   const [officialBadgeChallengeId,setOfficialBadgeChallengeId]=useState<string|null>(null);
@@ -1076,13 +1087,20 @@ function GuftinApp() {
   useEffect(()=>{
     let live=true;
     setCanManageOfficialBadges(false);
+    setOfficialOwnerId(null);
     if(!session?.user?.id)return ()=>{live=false;};
     void (async()=>{
-      try{
-        const {data,error}=await supabase.functions.invoke('official-badge-control',{body:{action:'status'}});
-        if(live)setCanManageOfficialBadges(!error&&data?.isOfficialOwner===true);
-      }catch{if(live)setCanManageOfficialBadges(false);}
-    })();
+      const [ownerResult,statusResult]=await Promise.all([
+        supabase.from('kc_channels').select('owner_id').eq('handle','guftin-official').eq('is_official',true).maybeSingle(),
+        supabase.functions.invoke('official-badge-control',{body:{action:'status'}})
+      ]);
+      if(!live)return;
+      const isOwner=!statusResult.error&&statusResult.data?.isOfficialOwner===true;
+      setCanManageOfficialBadges(isOwner);
+      setOfficialOwnerId(ownerResult.data?.owner_id||(isOwner?session.user.id:null));
+    })().catch(()=>{
+      if(live){setCanManageOfficialBadges(false);setOfficialOwnerId(null);}
+    });
     return ()=>{live=false;};
   },[session?.user?.id]);
   const [chatToolsOpen,setChatToolsOpen]=useState(false);
@@ -1635,12 +1653,12 @@ function GuftinApp() {
     const inboxCacheKey='guftin-cache-inbox:'+session.user.id;
     try{
       const cached=await AsyncStorage.getItem(inboxCacheKey);
-      if(cached){const parsed=JSON.parse(cached);if(Array.isArray(parsed)){const safeCached=(parsed as Chat[]).filter(chat=>chat.kind!=='channel'&&(chat.kind!=='direct'||chat.hasConversationActivity===true||chat.hasCallActivity===true||chat.hasPendingActivity===true));setChats(sortInboxChats(safeCached));setLoading(false);}}
+      if(cached){const parsed=JSON.parse(cached);if(Array.isArray(parsed)){const safeCached=(parsed as Chat[]).filter(chat=>chat.kind!=='channel'&&(chat.isSelfChat===true||chat.kind!=='direct'||chat.hasConversationActivity===true||chat.hasCallActivity===true||chat.hasPendingActivity===true));setChats(sortInboxChats(safeCached));setLoading(false);}}
     }catch{ /* Ignore a damaged local inbox cache and try the server. */ }
     if(!onlineRef.current){setLoading(false);return;}
     try{
       const {data:memberships,error}=await supabase.from('kc_conversation_members')
-        .select('conversation_id,joined_at,last_read_at,hidden_at,conversation:kc_conversations!inner(id,kind,title,photo_url,updated_at)')
+        .select('conversation_id,joined_at,last_read_at,hidden_at,conversation:kc_conversations!inner(id,kind,title,photo_url,updated_at,created_by,is_self)')
         .eq('user_id',session.user.id).is('hidden_at',null);
       if(error) throw error;
       const rows=(memberships||[]) as any[];
@@ -1679,7 +1697,7 @@ function GuftinApp() {
       const members=(memberResult.data||[]) as any[];
       // Only request profiles for people in this user's conversations. Fetching
       // every other profile on each inbox refresh scales poorly and leaks excess metadata.
-      const peerIds=[...new Set(members.filter(m=>m.user_id!==session.user.id).map(m=>m.user_id))];
+      const peerIds=[...new Set([...members.filter(m=>m.user_id!==session.user.id).map(m=>m.user_id),...rows.filter(r=>r.conversation?.is_self===true).map(()=>session.user.id)])];
       const [profileResult,badgeResult]=await Promise.all([
         peerIds.length
           ?supabase.from('kc_profiles').select('id,display_name,avatar_url,is_online').in('id',peerIds)
@@ -1723,11 +1741,12 @@ function GuftinApp() {
       const mappedRows=await Promise.all(rows.map(async row=>{
         const conv=row.conversation||{};
         const peers=(membersByConversation.get(row.conversation_id)||[]).filter(m=>m.user_id!==session.user.id);
-        const peer=peers.length?profileMap.get(peers[0].user_id):null;
-        // A direct membership is not itself a conversation. Require a real registered peer profile.
-        if(conv.kind==='direct'&&(!peer||!peer.id))return null;
+        const isSelfChat=conv.is_self===true;
+        const peer=isSelfChat?profileMap.get(session.user.id):(peers.length?profileMap.get(peers[0].user_id):null);
+        // A normal direct membership needs a registered peer. Self-chat is intentionally one-member.
+        if(conv.kind==='direct'&&!isSelfChat&&(!peer||!peer.id))return null;
         const channel:any=channelMap.get(row.conversation_id);
-        const name=conv.kind==='group'?(conv.title||'Group chat'):conv.kind==='channel'?(channel?.title||conv.title||'Channel'):(peer?.display_name||'Guftin member');
+        const name=isSelfChat?'You':conv.kind==='group'?(conv.title||'Group chat'):conv.kind==='channel'?(channel?.title||conv.title||'Channel'):(peer?.display_name||'Guftin member');
         const avatarPath=conv.kind==='group'?(conv.photo_url||null):conv.kind==='channel'?(channel?.logo_path||null):(peer?.avatar_url||null);
         const avatarUrl=avatarPath?(await getSignedMediaUrl(avatarPath))||undefined:undefined;
         let last=latest.get(row.conversation_id);
@@ -1748,16 +1767,16 @@ function GuftinApp() {
         return {id:row.conversation_id,name,avatar:initials(name),avatarUrl,color:colorFor(name),last:preview,
           time:last?timeLabel(last.created_at):'',unread,online:!!peer?.is_online,kind:conv.kind||'direct',
           lastAt:last?new Date(last.created_at).getTime():new Date(conv.updated_at||row.joined_at).getTime(),
-          peerId:conv.kind==='direct'?peer?.id:undefined,isOfficialBadge:conv.kind==='direct'&&officialBadgeUserIds.has(peer?.id),
+          peerId:conv.kind==='direct'?peer?.id:undefined,isSelfChat,isOfficialBadge:(isSelfChat&&session.user.id===officialOwnerId)||(conv.kind==='direct'&&officialBadgeUserIds.has(peer?.id))||(conv.kind==='group'&&!!officialOwnerId&&conv.created_by===officialOwnerId),
           isOfficial:!!channel?.is_official,isVerified:!!channel?.is_verified,isChannelOwner:channel?.owner_id===session.user.id,
-          inviteCode:channel?.invite_code,isPublic:channel?.is_public!==false,ownerId:channel?.owner_id,description:channel?.description||'',
+          inviteCode:channel?.invite_code,isPublic:channel?.is_public!==false,ownerId:channel?.owner_id||conv.created_by,description:channel?.description||'',
           hasConversationActivity:!!last&&!!last.sender_id&&last.message_type!=='system',hasCallActivity:callActivityIds.has(row.conversation_id)};
       }));
       const hiddenCommunityConversationIds=new Set<string>([
         ...(communityAnnouncementsResult.data||[]).map((row:any)=>row.conversation_id),
         ...(communityGroupsResult.data||[]).map((row:any)=>row.conversation_id)
       ]);
-      const mapped:Chat[]=sortInboxChats(mappedRows.filter(chat=>!!chat&&!hiddenCommunityConversationIds.has(chat.id)&&chat.kind!=='channel'&&(chat.kind!=='direct'||chat.hasConversationActivity===true||chat.hasCallActivity===true)) as Chat[]);
+      const mapped:Chat[]=sortInboxChats(mappedRows.filter(chat=>!!chat&&!hiddenCommunityConversationIds.has(chat.id)&&chat.kind!=='channel'&&(chat.isSelfChat===true||chat.kind!=='direct'||chat.hasConversationActivity===true||chat.hasCallActivity===true)) as Chat[]);
       const communityMetaMap=new Map((communityMetaResult.data||[]).map((row:any)=>[row.id,row]));
       const communityRoleMap=new Map((communityIdsResult.data||[]).map((row:any)=>[row.community_id,row.role]));
       const communityChats:Chat[]=await Promise.all(communityIds.map(async(communityId:string)=>{
@@ -1770,7 +1789,7 @@ function GuftinApp() {
         return {id:'community:'+communityId,communityId,communityRole:communityRoleMap.get(communityId),name:'Guftin Communication',
           avatar:initials(community.title||'G'),avatarUrl:logo,color:C.green,last:community.title||preview,
           time:latestAnnouncement?timeLabel(latestAnnouncement.created_at):'',unread:0,online:false,kind:'community_hub',
-          lastAt:latestAnnouncement?new Date(latestAnnouncement.created_at).getTime():Date.now(),ownerId:community.owner_id};
+          lastAt:latestAnnouncement?new Date(latestAnnouncement.created_at).getTime():Date.now(),ownerId:community.owner_id,isOfficialBadge:!!officialOwnerId&&community.owner_id===officialOwnerId};
       }));
       setChats(prev=>{
         const pending=prev.filter(chat=>chat.kind==='direct'&&chat.hasPendingActivity===true&&!mapped.some(item=>item.id===chat.id));
@@ -1781,7 +1800,7 @@ function GuftinApp() {
     }catch(e:any){
       if(!isConnectivityFailure(e))Alert.alert('Inbox could not load',e?.message||'Please try again.');
     }finally{setLoading(false);}
-  },[session,deviceIdentity,getSignedMediaUrl]);
+  },[session,deviceIdentity,getSignedMediaUrl,officialOwnerId]);
 
   // Coalesce bursts of realtime events into one inbox refresh instead of
   // launching a full set of database queries for every individual message.
@@ -3563,7 +3582,7 @@ function GuftinApp() {
 
   const openChatActions=(item:Chat)=>{
     const options:any[]=[];
-    if(canManageOfficialBadges&&item.kind==='direct'&&item.peerId){
+    if(canManageOfficialBadges&&item.kind==='direct'&&!item.isSelfChat&&item.peerId){
       const mode=item.isOfficialBadge?'revoke':'grant';
       options.push({
         text:item.isOfficialBadge?'Remove Official badge':'Give Official badge',
@@ -3596,6 +3615,27 @@ function GuftinApp() {
       void supabase.from('kc_conversation_members').update({hidden_at:null})
         .eq('conversation_id',chat.id).eq('user_id',session.user.id);
     }
+  };
+
+  const openSelfChat=async()=>{
+    if(!session?.user?.id)return;
+    try{
+      const {data,error}=await supabase.rpc('kc_start_self_conversation');
+      if(error)throw error;
+      const conversationId=typeof data==='string'?data:Array.isArray(data)?data[0]:data?.conversation_id;
+      if(!isGuftinUuid(conversationId))throw new Error('Guftin could not open your personal chat. Please try again.');
+      const selfChat:Chat={
+        id:conversationId,name:'You',avatar:initials(profile?.display_name||'You'),avatarUrl:profileAvatarUrl||undefined,
+        color:C.green,last:'Message yourself',time:'',unread:0,online:false,kind:'direct',lastAt:Date.now(),
+        peerId:session.user.id,isSelfChat:true,isOfficialBadge:session.user.id===officialOwnerId
+      };
+      setChats(previous=>{
+        const next=sortInboxChats([...previous.filter(item=>item.id!==conversationId),selfChat]);
+        void AsyncStorage.setItem('guftin-cache-inbox:'+session.user.id,JSON.stringify(next)).catch(()=>{});
+        return next;
+      });
+      await openChat(selfChat);
+    }catch(error:any){Alert.alert('Your chat could not open',error?.message||'Please try again.');}
   };
 
   const ensureActiveDirectConversation=async(chat:Chat):Promise<Chat>=>{
@@ -4980,6 +5020,7 @@ function GuftinApp() {
 
   const startCall=async(callType:'voice'|'video')=>{
     if(!active||!session?.user?.id||callBusy)return;
+    if(active.isSelfChat){Alert.alert('Calling unavailable','Your You chat is for personal notes, messages and files.');return;}
     if(!['direct','group'].includes(active.kind)){
       Alert.alert('Calling unavailable','Calls are available in direct chats and groups.');
       return;
@@ -6184,9 +6225,9 @@ function GuftinApp() {
         <Btn onPress={()=>{Keyboard.dismiss();setActive(null);}} style={{padding:0,width:36,height:40,alignItems:'center',justifyContent:'center',borderRadius:20,backgroundColor:'#ffffff24',borderWidth:1,borderColor:'#ffffff38'}}><Text style={{fontSize:21,lineHeight:25,color:'#fff',fontWeight:'700'}}>←</Text></Btn>
         <View style={{padding:2,borderRadius:25,borderWidth:2,borderColor:'#b8f1c6',marginLeft:5}}><Avatar label={active.avatar} color={active.color} size={42} online={active.online} uri={active.avatarUrl}/></View>
         <Btn onPress={()=>active.kind==='channel'?showChannelOptions():void openChatDetails()} style={{flex:1,minWidth:0,marginLeft:8,marginRight:4,alignItems:'flex-start',justifyContent:'center'}}>
-          <View style={{flexDirection:'row',alignItems:'center',gap:4,width:'100%'}}><Text numberOfLines={1} ellipsizeMode="tail" style={{fontWeight:'600',fontSize:16,lineHeight:20,color:'#fff',flex:1,flexShrink:1}}>{active.name}</Text>{active.isVerified?<VerifiedBadge label={active.isOfficial?'Verified Guftin Official account':'Verified channel'}/>:null}{active.isOfficialBadge?<VerifiedBadge label="Official Guftin account"/>:null}</View>
+          <View style={{flexDirection:'row',alignItems:'center',gap:4,width:'100%'}}><Text numberOfLines={1} ellipsizeMode="tail" style={{fontWeight:'600',fontSize:16,lineHeight:20,color:'#fff',flex:1,flexShrink:1}}>{active.name}</Text>{active.isOfficial||active.isOfficialBadge?<OfficialTickBadge/>:active.isVerified?<VerifiedBadge label="Verified channel"/>:null}</View>
         </Btn>
-        {active.kind!=='channel'&&active.kind!=='announcement'?(outgoingCall?<Btn onPress={()=>void endCall(outgoingCall.id)} style={{backgroundColor:'#fde8e8',borderRadius:13,width:40,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#f3c6c6'}}><Text style={{fontSize:10,fontWeight:'900',color:C.red}}>End</Text></Btn>:combinedCallButtonEnabled?<Btn disabled={callBusy} onPress={()=>setCallMenuOpen(true)} style={{backgroundColor:'#087b4c',borderRadius:14,width:42,height:40,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#65e9a6',marginLeft:2}}><PremiumCallIcon type="voice" size={30}/><Text style={{fontSize:8,fontWeight:'900',color:'#fff'}}>CALL</Text></Btn>:<>
+        {active.kind!=='channel'&&active.kind!=='announcement'&&!active.isSelfChat?(outgoingCall?<Btn onPress={()=>void endCall(outgoingCall.id)} style={{backgroundColor:'#fde8e8',borderRadius:13,width:40,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#f3c6c6'}}><Text style={{fontSize:10,fontWeight:'900',color:C.red}}>End</Text></Btn>:combinedCallButtonEnabled?<Btn disabled={callBusy} onPress={()=>setCallMenuOpen(true)} style={{backgroundColor:'#087b4c',borderRadius:14,width:42,height:40,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#65e9a6',marginLeft:2}}><PremiumCallIcon type="voice" size={30}/><Text style={{fontSize:8,fontWeight:'900',color:'#fff'}}>CALL</Text></Btn>:<>
           <Btn disabled={callBusy} onPress={()=>void startCall('voice')} style={{backgroundColor:'#fff0f2',borderRadius:15,width:43,height:44,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#ffb7c3',marginLeft:2}}><PremiumCallIcon type="voice" size={30}/><Text style={{fontSize:8,fontWeight:'900',color:'#a60e2b'}}>{active.kind==='group'?'Group':'Call'}</Text></Btn>
           <Btn disabled={callBusy} onPress={()=>void startCall('video')} style={{backgroundColor:'#e9fbf4',borderRadius:15,width:43,height:44,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1,borderColor:'#9ce8d0',marginLeft:2}}><PremiumCallIcon type="video" size={30}/><Text style={{fontSize:8,fontWeight:'900',color:'#086750'}}>Video</Text></Btn>
           <Btn onPress={()=>setLiveverseOpen(true)} style={{backgroundColor:'#073e3b',borderRadius:13,width:39,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#65e9c0'}}>
@@ -6402,6 +6443,11 @@ function GuftinApp() {
               {chatFolders.map((folder:any)=><Btn key={folder.id} onPress={()=>setActiveFolderId(folder.id)} style={{paddingHorizontal:14,paddingVertical:9,borderRadius:20,backgroundColor:activeFolderId===folder.id?C.green:C.paper}}><Text style={{color:activeFolderId===folder.id?'#fff':C.ink,fontWeight:'900',fontSize:11}}>{folder.title}</Text></Btn>)}
               <Btn onPress={()=>{setFolderTargetChat(null);setFolderTitle('');setFolderModalVisible(true);}} style={{paddingHorizontal:14,paddingVertical:9,borderRadius:20,backgroundColor:C.mint}}><Text style={{color:C.green,fontWeight:'900',fontSize:11}}>＋ Folder</Text></Btn>
             </ScrollView>
+            {(!search.trim()||['you','message yourself',String(profile?.display_name||'').toLowerCase(),String(profile?.username||'').toLowerCase(),String(session?.user?.email||'').toLowerCase()].some(term=>term&&term.includes(search.trim().toLowerCase())))?<Btn onPress={()=>void openSelfChat()} style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:16,backgroundColor:C.white,borderWidth:1,borderColor:C.line,marginBottom:9}}>
+              <Avatar label={initials(profile?.display_name||'You')} color={C.green} size={44} uri={profileAvatarUrl}/>
+              <View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontSize:14,fontWeight:'900',color:C.ink}}>You</Text>{session.user.id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Message yourself · notes, links and files</Text></View>
+              <Text style={{fontSize:22,color:C.green,fontWeight:'700'}}>›</Text>
+            </Btn>:null}
             <Btn onPress={()=>setAddOpen(true)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderRadius:16,backgroundColor:C.mint}}>
               <View style={{width:42,height:42,borderRadius:14,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff',fontWeight:'700'}}>＋</Text></View>
               <View style={{flex:1}}>
@@ -6422,7 +6468,7 @@ function GuftinApp() {
           renderItem={({item})=>item.__karaboz?<Btn onPress={()=>openKarabozAI()} onLongPress={()=>Alert.alert('Karaboz AI', 'Remove Karaboz AI from this chat list? The floating AI shortcut will remain available.',[{text:'Cancel',style:'cancel'},{text:'Remove from list',style:'destructive',onPress:()=>setAiChatRowDismissed(true)}])} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:C.mint,marginBottom:9,borderWidth:1,borderColor:'#c8efd5'}}><View style={{width:48,height:48,borderRadius:24,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff',fontWeight:'900'}}>✦</Text></View><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink,fontSize:14}}>Karaboz AI</Text><Text numberOfLines={1} style={{fontSize:12,color:C.muted,marginTop:5}}>{item.last}</Text></View><Text style={{fontSize:20,color:C.green,fontWeight:'900'}}>›</Text></Btn>:<Btn onPress={()=>openChat(item)} onLongPress={()=>openChatActions(item)} delayLongPress={canManageOfficialBadges&&item.kind==='direct'?3000:420} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:item.unread>0?'#d9f8e3':C.white,marginBottom:9,borderWidth:1,borderColor:item.unread>0?'#c8efd5':C.line}}>
             <Avatar label={item.avatar} color={item.color} online={item.online} uri={item.avatarUrl}/>
             <View style={{flex:1,paddingBottom:2,paddingTop:2}}>
-              <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><View style={{flexDirection:'row',alignItems:'center',gap:4,flex:1}}><Text numberOfLines={1} style={{fontWeight:'800',color:C.ink,fontSize:14}}>{item.name}</Text>{<>{item.isOfficial?<Text style={{fontSize:9,color:'#2387e8',fontWeight:'900'}}>OFFICIAL</Text>:null}{item.isVerified?<VerifiedBadge label={item.isOfficial?'Verified Guftin Official account':'Verified channel'}/>:null}{item.isOfficialBadge?<VerifiedBadge label="Official Guftin account"/>:null}</>}</View><Text style={{fontSize:10,color:C.muted}}>{item.time}</Text></View>
+              <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><View style={{flexDirection:'row',alignItems:'center',gap:4,flex:1}}><Text numberOfLines={1} style={{fontWeight:'800',color:C.ink,fontSize:14}}>{item.name}</Text>{<>{item.isOfficial||item.isOfficialBadge?<OfficialTickBadge/>:item.isVerified?<VerifiedBadge label="Verified channel"/>:null}</>}</View><Text style={{fontSize:10,color:C.muted}}>{item.time}</Text></View>
               <View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:6}}>
                 <Text numberOfLines={1} style={{fontSize:12,color:C.muted,flex:1}}>{item.last}</Text>
                 {item.unread>0?<View style={{minWidth:20,height:20,paddingHorizontal:6,borderRadius:10,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}>
@@ -6450,7 +6496,7 @@ function GuftinApp() {
               <Avatar label={initials(status.display_name)} color={colorFor(status.user_id)} size={36} uri={status.avatar_signed_url}/>
             </View>
             <View style={{flex:1}}>
-              <Text numberOfLines={1} style={{fontSize:12,fontWeight:'900',color:C.ink}}>{status.user_id===session.user.id?'Your status':status.display_name}</Text>
+              <Text numberOfLines={1} style={{fontSize:12,fontWeight:'900',color:C.ink}}>{status.user_id===session.user.id?'Your status':status.display_name}</Text>{status.user_id===officialOwnerId?<OfficialTickBadge/>:null}
               <Text style={{fontSize:9,color:C.muted,marginTop:3}}>{timeLabel(status.created_at)} · {status.media_url?(status.viewed_by_me?'Viewed':'New status'):'Text update'}</Text>
             </View>
           </Btn>
@@ -6476,8 +6522,8 @@ function GuftinApp() {
       </View>
       <TextInput value={channelSearch} onChangeText={setChannelSearch} placeholder="Search public channels..." autoCapitalize="none" style={{backgroundColor:C.paper,borderRadius:13,padding:13,color:C.ink,marginBottom:10}}/>
       {channelsLoading&&channels.length===0?<Text style={{color:C.muted,padding:8}}>Loading channels…</Text>:null}
-      {ownChannels.map(channel=><View key={channel.conversation_id} style={{backgroundColor:C.white,borderRadius:15,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Avatar label={initials(channel.title||'C')} color={C.green} size={43} uri={channel.logo_signed_url}/><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'My channel'}</Text><Text style={{fontSize:10,color:C.muted}}>{channel.is_public?'Public':'Private'} · Owner</Text></View><Btn onPress={()=>void shareChannelInvite(channel)} style={{padding:9,backgroundColor:C.mint,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900'}}>Invite</Text></Btn><Btn onPress={()=>openChannelChat(channel)} style={{padding:9,backgroundColor:C.paper,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900'}}>Open</Text></Btn></View></View>)}
-      {discoverChannels.map(channel=><View key={channel.conversation_id} style={{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:C.white,padding:11,borderRadius:14,marginBottom:7}}><Avatar label={initials(channel.title||'C')} color={C.green} size={42} uri={channel.logo_signed_url}/><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'Guftin channel'}</Text><Text numberOfLines={2} style={{fontSize:10,color:C.muted}}>{channel.description||'Public channel'}</Text></View>{channel.isFollowing?<Btn onPress={()=>openChannelChat(channel)}><Text style={{color:C.green,fontWeight:'900'}}>Open</Text></Btn>:<Btn disabled={channelBusy} onPress={()=>void followPublicChannel(channel)} style={{padding:9,backgroundColor:C.green,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>Follow</Text></Btn>}</View>)}
+      {ownChannels.map(channel=><View key={channel.conversation_id} style={{backgroundColor:C.white,borderRadius:15,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Avatar label={initials(channel.title||'C')} color={C.green} size={43} uri={channel.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'My channel'}</Text>{channel.is_official?<OfficialTickBadge/>:null}</View><Text style={{fontSize:10,color:C.muted}}>{channel.is_public?'Public':'Private'} · Owner</Text></View><Btn onPress={()=>void shareChannelInvite(channel)} style={{padding:9,backgroundColor:C.mint,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900'}}>Invite</Text></Btn><Btn onPress={()=>openChannelChat(channel)} style={{padding:9,backgroundColor:C.paper,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900'}}>Open</Text></Btn></View></View>)}
+      {discoverChannels.map(channel=><View key={channel.conversation_id} style={{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:C.white,padding:11,borderRadius:14,marginBottom:7}}><Avatar label={initials(channel.title||'C')} color={C.green} size={42} uri={channel.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'Guftin channel'}</Text>{channel.is_official?<OfficialTickBadge/>:null}</View><Text numberOfLines={2} style={{fontSize:10,color:C.muted}}>{channel.description||'Public channel'}</Text></View>{channel.isFollowing?<Btn onPress={()=>openChannelChat(channel)}><Text style={{color:C.green,fontWeight:'900'}}>Open</Text></Btn>:<Btn disabled={channelBusy} onPress={()=>void followPublicChannel(channel)} style={{padding:9,backgroundColor:C.green,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>Follow</Text></Btn>}</View>)}
       {!channelsLoading&&!ownChannels.length&&!discoverChannels.length?<Text style={{color:C.muted,textAlign:'center',padding:24}}>No channels found yet. Create one or search for a public channel.</Text>:null}
       <Text style={{fontSize:10,color:C.muted,marginTop:6}}>Channel broadcasts are separate from private encrypted chats.</Text>
     </ScrollView>:null}
@@ -6486,12 +6532,12 @@ function GuftinApp() {
         <Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Business & Communities</Text>
         <Text style={{fontSize:11,color:C.muted,marginTop:4}}>Your stores, published products and communities</Text>
       </View>
-      <View style={{marginTop:14,marginBottom:10}}><Text style={{fontSize:16,fontWeight:'900',color:C.ink}}>Business Directory</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Public Guftin stores from businesses across the app</Text></View>{hubBusinessStores.length?hubBusinessStores.map(store=><View key={store.user_id} style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><Text style={{fontWeight:'900',color:C.ink}}>{store.store_name}</Text><Text style={{fontSize:11,color:C.muted,marginTop:4}} numberOfLines={2}>{store.description||'Guftin business store'}</Text><Btn onPress={()=>void openBusinessStore(store.user_id)} style={{backgroundColor:C.mint,padding:9,borderRadius:10,alignSelf:'flex-start',marginTop:8}}><Text style={{color:C.green,fontWeight:'900'}}>Open store</Text></Btn></View>):<Text style={{fontSize:11,color:C.muted}}>No public stores are listed yet.</Text>}<View style={{marginTop:22,marginBottom:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View style={{flex:1}}><Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Business</Text><Text style={{fontSize:11,color:C.muted}}>Stores and published products on Guftin</Text></View><Btn onPress={()=>{setBusinessDraftName(myBusinessProfile?.store_name||'');setBusinessDraftDescription(myBusinessProfile?.description||'');setBusinessDraftEmail(myBusinessProfile?.contact_email||'');setBusinessDraftPhone(myBusinessProfile?.contact_username?'@'+myBusinessProfile.contact_username:(myBusinessProfile?.contact_phone||''));setBusinessLogoAsset(null);setBusinessSetupOpen(true);}} style={{backgroundColor:C.green,padding:10,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>{myBusinessProfile?'Edit store':'Set up store'}</Text></Btn></View>
-      {myBusinessProfile?<View style={{backgroundColor:C.mint,borderRadius:15,padding:13,marginBottom:10}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Avatar label={initials(myBusinessProfile.store_name||'S')} color={C.green} size={48} uri={myBusinessProfile.logo_signed_url}/><View style={{flex:1}}><Text style={{fontWeight:'900',fontSize:14,color:C.green}}>{myBusinessProfile.store_name}</Text><Text style={{fontSize:10,color:C.muted}}>{myBusinessProfile.contact_phone||'No contact number added'}</Text></View></View><Text style={{fontSize:11,color:C.ink,marginTop:4}}>{myBusinessProfile.description||'Your business profile'}</Text><Text style={{fontSize:10,color:C.muted,marginTop:5}}>{myBusinessProfile.contact_email||'No contact email added'}</Text><Btn onPress={()=>void openBusinessStore(session.user.id)} style={{backgroundColor:C.white,padding:9,borderRadius:10,alignSelf:'flex-start',marginTop:9}}><Text style={{color:C.green,fontWeight:'900'}}>Open my store</Text></Btn></View>:<Text style={{fontSize:11,color:C.muted,marginBottom:10}}>Set up a business profile to start a Guftin store.</Text>}
-      {hubBusinessProducts.length?hubBusinessProducts.map(p=><View key={p.id} style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:8}}><Text style={{fontWeight:'900',color:C.ink}}>{p.title}</Text><Text style={{fontSize:11,color:C.muted,marginTop:4}}>{p.description||'Business listing'}</Text><Text style={{fontSize:12,color:C.green,fontWeight:'900',marginTop:6}}>{p.price==null?'Contact business':String(p.currency_code||'PKR')+' '+String(p.price)}</Text><Btn onPress={()=>void openBusinessStore(p.owner_id)} style={{backgroundColor:C.mint,padding:8,borderRadius:10,alignSelf:'flex-start',marginTop:8}}><Text style={{color:C.green,fontWeight:'900'}}>Open business</Text></Btn></View>):<Text style={{fontSize:11,color:C.muted}}>No published products are available yet.</Text>}
+      <View style={{marginTop:14,marginBottom:10}}><Text style={{fontSize:16,fontWeight:'900',color:C.ink}}>Business Directory</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Public Guftin stores from businesses across the app</Text></View>{hubBusinessStores.length?hubBusinessStores.map(store=><View key={store.user_id} style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{store.store_name}</Text>{store.user_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:4}} numberOfLines={2}>{store.description||'Guftin business store'}</Text><Btn onPress={()=>void openBusinessStore(store.user_id)} style={{backgroundColor:C.mint,padding:9,borderRadius:10,alignSelf:'flex-start',marginTop:8}}><Text style={{color:C.green,fontWeight:'900'}}>Open store</Text></Btn></View>):<Text style={{fontSize:11,color:C.muted}}>No public stores are listed yet.</Text>}<View style={{marginTop:22,marginBottom:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View style={{flex:1}}><Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Business</Text><Text style={{fontSize:11,color:C.muted}}>Stores and published products on Guftin</Text></View><Btn onPress={()=>{setBusinessDraftName(myBusinessProfile?.store_name||'');setBusinessDraftDescription(myBusinessProfile?.description||'');setBusinessDraftEmail(myBusinessProfile?.contact_email||'');setBusinessDraftPhone(myBusinessProfile?.contact_username?'@'+myBusinessProfile.contact_username:(myBusinessProfile?.contact_phone||''));setBusinessLogoAsset(null);setBusinessSetupOpen(true);}} style={{backgroundColor:C.green,padding:10,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>{myBusinessProfile?'Edit store':'Set up store'}</Text></Btn></View>
+      {myBusinessProfile?<View style={{backgroundColor:C.mint,borderRadius:15,padding:13,marginBottom:10}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Avatar label={initials(myBusinessProfile.store_name||'S')} color={C.green} size={48} uri={myBusinessProfile.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',fontSize:14,color:C.green}}>{myBusinessProfile.store_name}</Text>{session.user.id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:10,color:C.muted}}>{myBusinessProfile.contact_phone||'No contact number added'}</Text></View></View><Text style={{fontSize:11,color:C.ink,marginTop:4}}>{myBusinessProfile.description||'Your business profile'}</Text><Text style={{fontSize:10,color:C.muted,marginTop:5}}>{myBusinessProfile.contact_email||'No contact email added'}</Text><Btn onPress={()=>void openBusinessStore(session.user.id)} style={{backgroundColor:C.white,padding:9,borderRadius:10,alignSelf:'flex-start',marginTop:9}}><Text style={{color:C.green,fontWeight:'900'}}>Open my store</Text></Btn></View>:<Text style={{fontSize:11,color:C.muted,marginBottom:10}}>Set up a business profile to start a Guftin store.</Text>}
+      {hubBusinessProducts.length?hubBusinessProducts.map(p=><View key={p.id} style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:8}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{p.title}</Text>{p.owner_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:4}}>{p.description||'Business listing'}</Text><Text style={{fontSize:12,color:C.green,fontWeight:'900',marginTop:6}}>{p.price==null?'Contact business':String(p.currency_code||'PKR')+' '+String(p.price)}</Text><Btn onPress={()=>void openBusinessStore(p.owner_id)} style={{backgroundColor:C.mint,padding:8,borderRadius:10,alignSelf:'flex-start',marginTop:8}}><Text style={{color:C.green,fontWeight:'900'}}>Open business</Text></Btn></View>):<Text style={{fontSize:11,color:C.muted}}>No published products are available yet.</Text>}
       <View style={{marginTop:22,marginBottom:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View style={{flex:1}}><Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Communities</Text><Text style={{fontSize:11,color:C.muted}}>Bring your Guftin groups together</Text></View><Btn onPress={()=>setCommunityCreateOpen(true)} style={{backgroundColor:C.green,padding:10,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Btn></View>
       {hubLoading?<Text style={{fontSize:11,color:C.muted,padding:8}}>Loading your business and communities…</Text>:null}
-      {hubCommunities.length?hubCommunities.map(x=><View key={x.id} style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink}}>{x.title}</Text><Text style={{fontSize:10,color:C.muted,marginTop:4}}>{x.role==='owner'?'Community owner':x.role==='admin'?'Community admin':'Community member'} · {timeLabel(x.created_at)}</Text></View>{x.owner_id==='44d4fbd7-fec0-4d68-9643-32d3e95da162'?<Text style={{fontSize:9,color:C.green,fontWeight:'900',marginRight:8}}>OFFICIAL</Text>:null}<Btn onPress={()=>void loadCommunityDetails(x)} style={{backgroundColor:C.green,padding:9,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>Open</Text></Btn></View></View>):<Text style={{fontSize:11,color:C.muted}}>Your joined communities will appear here.</Text>}
+      {hubCommunities.length?hubCommunities.map(x=><View key={x.id} style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink}}>{x.title}</Text><Text style={{fontSize:10,color:C.muted,marginTop:4}}>{x.role==='owner'?'Community owner':x.role==='admin'?'Community admin':'Community member'} · {timeLabel(x.created_at)}</Text></View>{x.owner_id===officialOwnerId?<OfficialTickBadge/>:null}<Btn onPress={()=>void loadCommunityDetails(x)} style={{backgroundColor:C.green,padding:9,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>Open</Text></Btn></View></View>):<Text style={{fontSize:11,color:C.muted}}>Your joined communities will appear here.</Text>}
 
     </ScrollView>:null}
     {tab==='Magic'?<MagicMomentsScreen userId={session.user.id} chats={chats} getDeviceIdentity={ensureDeviceIdentity} onBack={()=>setTab('Chats')} onOpenProfile={()=>setTab('You')} onOpenChat={(chat:any)=>openChat(chat)}/>:null}
@@ -6556,7 +6602,7 @@ function GuftinApp() {
         <Btn disabled={profileIsOfficialBadge} onPress={chooseProfilePhoto} style={{alignItems:'center',opacity:profileIsOfficialBadge?0.7:1}}><Avatar label={initials(profile?.display_name||session.user.email||'KC')} color={C.green} size={88} uri={profileAvatarUrl}/><Text style={{color:C.green,fontWeight:'800',fontSize:12,marginTop:8}}>{profileIsOfficialBadge?'Official profile photo · Locked':profileUploading?'Uploading…':'Change profile photo'}</Text></Btn>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,marginTop:12}}>
           <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>{profile?.display_name||'Your profile'}</Text>
-          {profileIsOfficialBadge?<VerifiedBadge label="Official Guftin account"/>:null}
+          {(profileIsOfficialBadge||canManageOfficialBadges||session.user.id===officialOwnerId)?<OfficialTickBadge/>:null}
         </View>
         <Text style={{color:C.muted,fontSize:12,marginTop:4}}>{session.user.email||'Verified account'}</Text>
         <Text style={{color:C.green,fontSize:13,fontWeight:'800',marginTop:6}}>@{profile?.username}</Text>
@@ -7174,7 +7220,7 @@ function GuftinApp() {
     </Modal>
     <Modal visible={!!selectedCommunity} transparent animationType="slide" onRequestClose={()=>setSelectedCommunity(null)}>
       <View style={{flex:1,backgroundColor:C.white,justifyContent:'flex-start'}}><View style={{backgroundColor:C.white,padding:18,height:'100%'}}>
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><View style={{flexDirection:'row',alignItems:'center',gap:10,flex:1}}><Avatar label={initials(selectedCommunity?.title||'G')} color={C.green} size={48} uri={selectedCommunity?.logo_signed_url}/><View style={{flex:1}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>{selectedCommunity?.title||'Community'}</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>{selectedCommunity?.role==='owner'?'Owner':selectedCommunity?.role==='admin'?'Admin':'Member'}{selectedCommunity?.role==='owner'?' · '+communityMembers.length+' members':''}</Text></View></View>{selectedCommunity?.role==='owner'?<Btn onPress={()=>{setCommunityEditTitle(selectedCommunity.title||'');setCommunityLogoAsset(null);setCommunityEditOpen(true);}} style={{padding:9,backgroundColor:C.mint,borderRadius:10,marginRight:4}}><Text style={{fontSize:11,color:C.green,fontWeight:'900'}}>Edit</Text></Btn>:null}{(selectedCommunity?.role==='owner'||selectedCommunity?.role==='admin')?<Btn onPress={()=>setCommunityMenuOpen(true)} style={{width:34,height:38,alignItems:'center',justifyContent:'center',borderRadius:10,backgroundColor:C.paper,marginRight:4}}><Text style={{fontSize:24,lineHeight:26,color:C.ink,fontWeight:'900'}}>⋮</Text></Btn>:null}<Btn onPress={()=>{setCommunityMenuOpen(false);setSelectedCommunity(null);}} style={{padding:9}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><View style={{flexDirection:'row',alignItems:'center',gap:10,flex:1}}><Avatar label={initials(selectedCommunity?.title||'G')} color={C.green} size={48} uri={selectedCommunity?.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>{selectedCommunity?.title||'Community'}</Text>{selectedCommunity?.owner_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:3}}>{selectedCommunity?.role==='owner'?'Owner':selectedCommunity?.role==='admin'?'Admin':'Member'}{selectedCommunity?.role==='owner'?' · '+communityMembers.length+' members':''}</Text></View></View>{selectedCommunity?.role==='owner'?<Btn onPress={()=>{setCommunityEditTitle(selectedCommunity.title||'');setCommunityLogoAsset(null);setCommunityEditOpen(true);}} style={{padding:9,backgroundColor:C.mint,borderRadius:10,marginRight:4}}><Text style={{fontSize:11,color:C.green,fontWeight:'900'}}>Edit</Text></Btn>:null}{(selectedCommunity?.role==='owner'||selectedCommunity?.role==='admin')?<Btn onPress={()=>setCommunityMenuOpen(true)} style={{width:34,height:38,alignItems:'center',justifyContent:'center',borderRadius:10,backgroundColor:C.paper,marginRight:4}}><Text style={{fontSize:24,lineHeight:26,color:C.ink,fontWeight:'900'}}>⋮</Text></Btn>:null}<Btn onPress={()=>{setCommunityMenuOpen(false);setSelectedCommunity(null);}} style={{padding:9}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View>
         {selectedCommunity?.role==='owner'?<View style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:12,borderWidth:1,borderColor:C.line}}>
           <Text style={{fontWeight:'900',fontSize:15,color:C.ink,marginBottom:7}}>Members ({communityMembers.length})</Text>
           {(selectedCommunity?.title||'').trim().toLowerCase()!=='guftin official'?<View style={{flexDirection:'row',gap:7,marginBottom:9}}><TextInput value={communityMemberUsername} onChangeText={setCommunityMemberUsername} placeholder="Add member by Guftin username" autoCapitalize="none" style={{flex:1,backgroundColor:C.paper,borderRadius:10,padding:11,color:C.ink}}/><Btn disabled={communityMemberBusy||!communityMemberUsername.trim()} onPress={()=>void addCommunityMember()} style={{backgroundColor:C.green,paddingHorizontal:13,justifyContent:'center',borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>{communityMemberBusy?'…':'Add'}</Text></Btn></View>:null}
@@ -7187,7 +7233,7 @@ function GuftinApp() {
         </View>
         {communityDetailsLoading?<Text style={{color:C.muted,padding:10}}>Loading community…</Text>:null}
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:6,marginBottom:7}}><Text style={{fontWeight:'900',fontSize:16,color:C.ink}}>Community groups</Text><Btn onPress={()=>{const communityId=selectedCommunity.id;setSelectedCommunity(null);void openGroupCreator(communityId);}} style={{backgroundColor:C.green,paddingHorizontal:11,paddingVertical:8,borderRadius:9}}><Text style={{color:'#fff',fontWeight:'900',fontSize:11}}>＋ Create group</Text></Btn></View>
-        <ScrollView style={{maxHeight:210}}>{communityGroups.length?communityGroups.map((group:any)=><View key={group.id} style={{flexDirection:'row',alignItems:'center',backgroundColor:C.paper,borderRadius:11,padding:10,marginBottom:7}}><View style={{flex:1}}><Text style={{fontWeight:'800',color:C.ink}}>{group.title||'Community group'}</Text><Text style={{fontSize:10,color:C.muted}}>Open this group chat</Text></View><Btn onPress={()=>void openCommunityGroup(group)} style={{backgroundColor:C.green,padding:9,borderRadius:9}}><Text style={{color:'#fff',fontWeight:'900'}}>Open</Text></Btn></View>):<Text style={{fontSize:11,color:C.muted}}>No group chats yet. Create one to start conversations.</Text>}</ScrollView>
+        <ScrollView style={{maxHeight:210}}>{communityGroups.length?communityGroups.map((group:any)=><View key={group.id} style={{flexDirection:'row',alignItems:'center',backgroundColor:C.paper,borderRadius:11,padding:10,marginBottom:7}}><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'800',color:C.ink}}>{group.title||'Community group'}</Text>{selectedCommunity?.owner_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:10,color:C.muted}}>Open this group chat</Text></View><Btn onPress={()=>void openCommunityGroup(group)} style={{backgroundColor:C.green,padding:9,borderRadius:9}}><Text style={{color:'#fff',fontWeight:'900'}}>Open</Text></Btn></View>):<Text style={{fontSize:11,color:C.muted}}>No group chats yet. Create one to start conversations.</Text>}</ScrollView>
 
       </View></View>
     </Modal>
@@ -7205,9 +7251,9 @@ function GuftinApp() {
     </Modal>
     <Modal visible={!!selectedBusinessStore} transparent animationType="slide" onRequestClose={()=>setSelectedBusinessStore(null)}>
       <View style={{flex:1,backgroundColor:C.white,justifyContent:'flex-start'}}><View style={{backgroundColor:C.white,padding:18,height:'100%'}}>
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><View style={{flex:1,flexDirection:'row',alignItems:'center',gap:10}}><Avatar label={initials(selectedBusinessStore?.store_name||'S')} color={C.green} size={52} uri={selectedBusinessStore?.logo_signed_url}/><View style={{flex:1}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>{selectedBusinessStore?.store_name||'Business store'}</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin business storefront</Text></View></View><View style={{flexDirection:'row',alignItems:'center',gap:6}}><Btn onPress={()=>void shareBusinessStore()} style={{padding:9,backgroundColor:C.mint,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900',fontSize:11}}>Share</Text></Btn><Btn onPress={()=>setSelectedBusinessStore(null)} style={{padding:9}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View></View>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><View style={{flex:1,flexDirection:'row',alignItems:'center',gap:10}}><Avatar label={initials(selectedBusinessStore?.store_name||'S')} color={C.green} size={52} uri={selectedBusinessStore?.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>{selectedBusinessStore?.store_name||'Business store'}</Text>{selectedBusinessStore?.user_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin business storefront</Text></View></View><View style={{flexDirection:'row',alignItems:'center',gap:6}}><Btn onPress={()=>void shareBusinessStore()} style={{padding:9,backgroundColor:C.mint,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900',fontSize:11}}>Share</Text></Btn><Btn onPress={()=>setSelectedBusinessStore(null)} style={{padding:9}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View></View>
         {businessStoreLoading?<Text style={{color:C.muted,padding:10}}>Loading store…</Text>:null}
-        <ScrollView><Text style={{fontSize:12,color:C.ink,lineHeight:19}}>{selectedBusinessStore?.description||'Welcome to this Guftin business store.'}</Text>{selectedBusinessStore?.contact_phone?<Text style={{fontSize:11,color:C.green,marginTop:7}}>Contact number: {selectedBusinessStore.contact_phone}</Text>:null}{selectedBusinessStore?.contact_username?<Text style={{fontSize:11,color:C.green,marginTop:7}}>Guftin username: @{selectedBusinessStore.contact_username}</Text>:null}{selectedBusinessStore?.contact_email?<Text style={{fontSize:11,color:C.green,marginTop:4}}>Email: {selectedBusinessStore.contact_email}</Text>:null}{selectedBusinessStore?.user_id===session?.user?.id?<Btn onPress={()=>openProductEditor()} style={{backgroundColor:C.green,padding:12,borderRadius:11,alignSelf:'flex-start',marginTop:14}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Add new product</Text></Btn>:null}<Text style={{fontWeight:'900',color:C.ink,marginTop:16,marginBottom:8}}>Products</Text>{businessStoreProducts.length?businessStoreProducts.map((product:any)=><View key={product.id} style={{backgroundColor:C.paper,borderRadius:12,padding:10,marginBottom:9}}><Btn onPress={()=>setSelectedBusinessProduct({...product,store_owner_id:selectedBusinessStore?.user_id})} style={{alignItems:'stretch'}}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}>{product.image_signed_url?<Image source={{uri:product.image_signed_url}} style={{width:88,height:76,borderRadius:10}}/>:<View style={{width:88,height:76,borderRadius:10,backgroundColor:C.mint,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26}}>🛍️</Text></View>}<View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink}}>{product.title}</Text><Text numberOfLines={2} style={{fontSize:11,color:C.muted,marginTop:4}}>{product.description||'Business listing'}</Text><Text style={{fontSize:12,color:C.green,fontWeight:'900',marginTop:6}}>{String(product.currency_code||'PKR')+' '+String(product.price)}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{product.availability||'available'}{product.is_published===false?' · Draft':''}</Text></View></View></Btn>{selectedBusinessStore?.user_id===session?.user?.id?<Btn onPress={()=>openProductEditor(product)} style={{alignSelf:'flex-end',padding:7,marginTop:5}}><Text style={{color:C.green,fontWeight:'900'}}>Edit product</Text></Btn>:null}</View>):<Text style={{fontSize:11,color:C.muted}}>This store has no products yet.</Text>}</ScrollView>
+        <ScrollView><Text style={{fontSize:12,color:C.ink,lineHeight:19}}>{selectedBusinessStore?.description||'Welcome to this Guftin business store.'}</Text>{selectedBusinessStore?.contact_phone?<Text style={{fontSize:11,color:C.green,marginTop:7}}>Contact number: {selectedBusinessStore.contact_phone}</Text>:null}{selectedBusinessStore?.contact_username?<Text style={{fontSize:11,color:C.green,marginTop:7}}>Guftin username: @{selectedBusinessStore.contact_username}</Text>:null}{selectedBusinessStore?.contact_email?<Text style={{fontSize:11,color:C.green,marginTop:4}}>Email: {selectedBusinessStore.contact_email}</Text>:null}{selectedBusinessStore?.user_id===session?.user?.id?<Btn onPress={()=>openProductEditor()} style={{backgroundColor:C.green,padding:12,borderRadius:11,alignSelf:'flex-start',marginTop:14}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Add new product</Text></Btn>:null}<Text style={{fontWeight:'900',color:C.ink,marginTop:16,marginBottom:8}}>Products</Text>{businessStoreProducts.length?businessStoreProducts.map((product:any)=><View key={product.id} style={{backgroundColor:C.paper,borderRadius:12,padding:10,marginBottom:9}}><Btn onPress={()=>setSelectedBusinessProduct({...product,store_owner_id:selectedBusinessStore?.user_id})} style={{alignItems:'stretch'}}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}>{product.image_signed_url?<Image source={{uri:product.image_signed_url}} style={{width:88,height:76,borderRadius:10}}/>:<View style={{width:88,height:76,borderRadius:10,backgroundColor:C.mint,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26}}>🛍️</Text></View>}<View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{product.title}</Text>{selectedBusinessStore?.user_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text numberOfLines={2} style={{fontSize:11,color:C.muted,marginTop:4}}>{product.description||'Business listing'}</Text><Text style={{fontSize:12,color:C.green,fontWeight:'900',marginTop:6}}>{String(product.currency_code||'PKR')+' '+String(product.price)}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{product.availability||'available'}{product.is_published===false?' · Draft':''}</Text></View></View></Btn>{selectedBusinessStore?.user_id===session?.user?.id?<Btn onPress={()=>openProductEditor(product)} style={{alignSelf:'flex-end',padding:7,marginTop:5}}><Text style={{color:C.green,fontWeight:'900'}}>Edit product</Text></Btn>:null}</View>):<Text style={{fontSize:11,color:C.muted}}>This store has no products yet.</Text>}</ScrollView>
       </View></View>
     </Modal>
     <Modal visible={productEditorOpen} transparent animationType="slide" onRequestClose={()=>setProductEditorOpen(false)}>
