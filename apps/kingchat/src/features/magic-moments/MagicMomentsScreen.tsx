@@ -656,7 +656,21 @@ const inviteMember=async()=>{
      </Button>
      <Text style={{fontSize:10,color:colors.muted,textAlign:'center',lineHeight:15,marginTop:10}}>The message will be delivered into the selected chat at the scheduled time.</Text>
     </View>
-   </ScrollView>:birthdayIntroOpen&&!birthdayPreviewOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:36}}>
+   </ScrollView>:birthdayIntroOpen?<ScrollView contentContainerStyle={{padding:18,paddingBottom:34}}>
+    <View style={{backgroundColor:'#17113f',borderRadius:24,padding:20,borderWidth:1,borderColor:colors.line,alignItems:'center'}}>
+      <Animated.View style={{transform:[{perspective:850},{translateY:heroFloat},{rotateY:heroTilt}]}}><MagicMomentArtwork kind="birthday" size={142}/></Animated.View>
+      <Text style={{fontSize:27,fontWeight:'900',color:colors.white,textAlign:'center',marginTop:10}}>Make a birthday unforgettable</Text>
+      <Text style={{fontSize:12,color:colors.muted,lineHeight:19,textAlign:'center',marginTop:8}}>Create a personal card, add their name, age and photo, then invite friends from your existing Guftin chats.</Text>
+      <View style={{backgroundColor:'#1b1447',borderRadius:16,padding:13,marginTop:16,width:'100%'}}>
+        <Text style={{color:colors.gold,fontWeight:'900',fontSize:11,textAlign:'center'}}>YOUR MAGIC BIRTHDAY EXPERIENCE</Text>
+        <Text style={{color:colors.white,fontSize:22,fontWeight:'900',textAlign:'center',marginTop:8}}>🎂 Birthday Card · 🎁 Shared Room</Text>
+        <Text style={{color:colors.muted,fontSize:10,lineHeight:16,textAlign:'center',marginTop:6}}>Personal details · 3D-style card · Chat invitations · Countdown · Shared memories</Text>
+      </View>
+      <Button onPress={()=>{setKind('birthday');setBirthdayName('');setBirthdayAge('');setBirthdayDate('');setBirthdayRevealDate('');setBirthdayRevealTime('09:00');setBirthdayPhotoAsset(null);setBirthdayCardDesign('confetti');setTitle('');setDescription('');setSelectedChatIds([]);setCreateOpen(true);setBirthdayIntroOpen(false);}} style={{backgroundColor:'#8d43ff',paddingVertical:16,borderRadius:15,marginTop:17,width:'100%'}}>
+        <Text style={{color:'#fff',fontSize:15,fontWeight:'900'}}>🎂  Create Birthday Surprise</Text>
+      </Button>
+    </View>
+   </ScrollView>:birthdayPreviewOpen?<ScrollView contentContainerStyle={{padding:16,paddingBottom:36}}>
    <View style={{backgroundColor:'#17113f',borderRadius:25,padding:20,borderWidth:1,borderColor:colors.line,overflow:'hidden'}}>
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
      <Text style={{fontSize:10,color:colors.gold,fontWeight:'900',letterSpacing:1.3}}>A LITTLE MAGIC FOR THEIR BIG DAY</Text>
@@ -669,17 +683,22 @@ const inviteMember=async()=>{
     </View>
     <View style={{backgroundColor:'#1b1447',borderRadius:21,padding:16,borderWidth:1,borderColor:'#42377f',marginTop:8}}>
      <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-      <Text style={{fontSize:10,fontWeight:'900',color:colors.gold,letterSpacing:1}}>A SPECIAL BIRTHDAY CARD</Text>
-      <Text style={{fontSize:18}}>🎈</Text>
+      <Text style={{fontSize:10,fontWeight:'900',color:colors.gold,letterSpacing:1}}>{kind==='wedding_anniversary'?'YOUR WEDDING ANNIVERSARY SURPRISE CARD':'YOUR BIRTHDAY SURPRISE CARD'}</Text>
+      <Text style={{fontSize:18}}>{kind==='wedding_anniversary'?'💍':'🎈'}</Text>
      </View>
-     <Text style={{fontSize:25,fontWeight:'900',color:'#fff3ff',textAlign:'center',marginTop:12}}>Happy Birthday!</Text>
-     <Text style={{fontSize:12,color:colors.muted,textAlign:'center',marginTop:5}}>A surprise made just for you</Text>
+     {birthdayPhotoAsset?.uri?<Image source={{uri:birthdayPhotoAsset.uri}} style={{width:'100%',height:190,borderRadius:13,marginTop:12}} resizeMode="cover"/>:null}
+     <Text style={{fontSize:25,fontWeight:'900',color:activeCardDesign.accent,textAlign:'center',marginTop:12}}>{kind==='wedding_anniversary'?'Happy '+(weddingAnniversaryYears.trim()||'')+'th Wedding Anniversary!':'Happy Birthday!'}</Text>
+     <Text style={{fontSize:19,fontWeight:'900',color:activeCardDesign.accent,textAlign:'center',marginTop:5}}>{kind==='wedding_anniversary'?weddingAnniversaryNames.trim():birthdayName.trim()}</Text>
+     {kind==='birthday'&&birthdayAge.trim()?<Text style={{fontSize:13,color:activeCardDesign.accent,textAlign:'center',marginTop:5}}>Turning {birthdayAge.trim()}</Text>:null}
+     {kind==='wedding_anniversary'?<Text style={{fontSize:13,color:activeCardDesign.accent,textAlign:'center',marginTop:5}}>{weddingAnniversaryYears.trim()} Years of Love</Text>:null}
+     <Text style={{fontSize:12,color:activeCardDesign.accent,textAlign:'center',marginTop:10}}>{description.trim()||'A surprise made with love by your friends'}</Text>
      <View style={{flexDirection:'row',gap:7,marginTop:16,alignItems:'center',justifyContent:'center'}}>
-      <View style={{width:'29%',height:88,borderRadius:13,backgroundColor:'#2b205e',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:28}}>🎁</Text></View>
-      <View style={{width:'29%',height:104,borderRadius:13,backgroundColor:'#37205e',alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:'#8d69c9'}}><Text style={{fontSize:36}}>🎂</Text></View>
-      <View style={{width:'29%',height:88,borderRadius:13,backgroundColor:'#21154e',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:28}}>🎉</Text></View>
+      <View style={{width:'29%',height:88,borderRadius:13,backgroundColor:'#2b205e',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:28}}>{kind==='wedding_anniversary'?'🌹':'🎁'}</Text></View>
+      <View style={{width:'29%',height:104,borderRadius:13,backgroundColor:'#37205e',alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:activeCardDesign.accent}}><Text style={{fontSize:36}}>{kind==='wedding_anniversary'?'💍':'🎂'}</Text></View>
+      <View style={{width:'29%',height:88,borderRadius:13,backgroundColor:'#21154e',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:28}}>{kind==='wedding_anniversary'?'✨':'🎉'}</Text></View>
      </View>
-     <Text style={{fontSize:10,color:colors.muted,textAlign:'center',marginTop:12}}>Wishes • Photos • Videos • Shared memories</Text>
+     <Text style={{fontSize:10,color:activeCardDesign.accent,textAlign:'center',marginTop:12}}>{kind==='wedding_anniversary'?(weddingAnniversaryDate?'Wedding date · '+weddingAnniversaryDate:'Wedding date not selected'):(birthdayDate?'Birthday date · '+birthdayDate:'Birthday date not selected')}</Text>
+     <Text style={{fontSize:10,color:colors.muted,textAlign:'center',marginTop:6}}>Wishes • Photos • Videos • Shared memories</Text>
     </View>
    </View>
    <View style={{backgroundColor:colors.panel,borderRadius:19,padding:16,marginTop:14,borderWidth:1,borderColor:colors.line}}>
