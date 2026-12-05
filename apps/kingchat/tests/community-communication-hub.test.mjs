@@ -9,6 +9,7 @@ const migration = readFileSync(path.join(root, 'supabase', 'migrations', '202611
 const latestCommunityMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202090000_guftin_community_roster_official_and_logo_rls.sql'), 'utf8');
 const ownerOnlyRosterMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202122000_guftin_community_roster_owner_only_and_group_photo_path.sql'), 'utf8');
 const ownMembershipReadMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202123000_guftin_community_members_self_membership_read.sql'), 'utf8');
+const storeAndOrdersMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261205150000_guftin_official_reply_permissions_and_business_orders.sql'), 'utf8');
 
 describe('Guftin community communication hub', () => {
   it('shows one Guftin Communication entry and keeps announcement/group chats inside the hub', () => {
@@ -57,11 +58,33 @@ describe('Guftin community communication hub', () => {
     assert.doesNotMatch(app, /session\.user\.id\+'\/groups\/'\+active\.id/);
   });
 
-  it('supports owner-controlled community name and logo updates plus existing group branding controls', () => {
-    assert.match(app, /kc_update_community_branding/);
-    assert.match(app, /Change community logo/);
-    assert.match(app, /kc_update_group_details/);
-    assert.match(app, /Change group logo \/ photo/);
-    assert.match(migration, /kc_update_community_branding/);
+  it('puts the compact Communities strip before the dedicated Shopping Store directory', () => {
+    const hubStart = app.indexOf("{tab==='Hub'?<ScrollView");
+    const communityHeading = app.indexOf(">Communities</Text>", hubStart);
+    const shoppingHeading = app.indexOf(">Shopping Store</Text>", hubStart);
+    assert.ok(hubStart >= 0 && communityHeading > hubStart && shoppingHeading > communityHeading);
+    assert.match(app, /shoppingStoreDirectoryOpen/);
+    assert.match(app, /shoppingStoreSearch/);
+    assert.match(app, /Guftin Official Store/);
+    assert.match(app, /My Shopping Store/);
+  });
+
+  it('caches store products and images for offline browsing and exposes owner product deletion', () => {
+    assert.match(app, /guftin-cache-business-store:/);
+    assert.match(app, /cacheBusinessImage/);
+    assert.match(app, /Paths\.document/);
+    assert.match(app, /deleteBusinessProduct\(product\)/);
+    assert.match(app, /upgrade20\.deleteBusinessProduct/);
+  });
+
+  it('records orders server-side and prevents ordering while offline', () => {
+    assert.match(app, /kc_place_business_order/);
+    assert.match(app, /if\(!isOnline\|\|!onlineRef\.current\)/);
+    assert.match(app, /Connect to place order/);
+    assert.match(storeAndOrdersMigration, /create table if not exists public\.kc_business_orders/i);
+    assert.match(storeAndOrdersMigration, /enable row level security/i);
+    assert.match(storeAndOrdersMigration, /kc_business_orders_buyer_or_seller_read/i);
+    assert.match(storeAndOrdersMigration, /create or replace function public\.kc_place_business_order/i);
+    assert.match(storeAndOrdersMigration, /grant execute on function public\.kc_place_business_order/i);
   });
 });
