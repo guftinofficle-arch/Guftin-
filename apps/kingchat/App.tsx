@@ -1653,7 +1653,7 @@ function GuftinApp() {
     const inboxCacheKey='guftin-cache-inbox:'+session.user.id;
     try{
       const cached=await AsyncStorage.getItem(inboxCacheKey);
-      if(cached){const parsed=JSON.parse(cached);if(Array.isArray(parsed)){const safeCached=(parsed as Chat[]).filter(chat=>chat.kind!=='channel'&&(chat.isSelfChat===true||chat.kind!=='direct'||chat.hasConversationActivity===true||chat.hasCallActivity===true||chat.hasPendingActivity===true));setChats(sortInboxChats(safeCached));setLoading(false);}}
+      if(cached){const parsed=JSON.parse(cached);if(Array.isArray(parsed)){const safeCached=(parsed as Chat[]).filter(chat=>chat.kind!=='channel'&&(chat.isSelfChat===true||chat.isOfficialDirect===true||chat.kind!=='direct'||chat.hasConversationActivity===true||chat.hasCallActivity===true||chat.hasPendingActivity===true));setChats(sortInboxChats(safeCached));setLoading(false);}}
     }catch{ /* Ignore a damaged local inbox cache and try the server. */ }
     if(!onlineRef.current){setLoading(false);return;}
     try{
@@ -6032,17 +6032,18 @@ function GuftinApp() {
   useEffect(()=>{if(session?.user?.id)void loadChatFolders();else{setChatFolders([]);setActiveFolderId(null);}},[session?.user?.id]);
 
   const selfChatSearchQuery=search.trim().toLowerCase().replace(/^@/,'');
+  const chatSearchQuery=search.trim().toLowerCase().replace(/^@/,'');
   const ownUsernameSearchMatches=!!selfChatSearchQuery&&!!profile?.username&&
     String(profile.username).toLowerCase().includes(selfChatSearchQuery);
   const showSelfChatSearchResult=ownUsernameSearchMatches;
   const visible=useMemo(()=>chats.filter(c=>{
     if(c.isSelfChat)return false;
     const searchableText=[c.name,c.peerUsername||''].join(' ').toLowerCase();
-    if(!searchableText.includes(search.trim().toLowerCase()))return false;
+    if(!searchableText.includes(chatSearchQuery))return false;
     if(!activeFolderId)return true;
     const folder=chatFolders.find((item:any)=>item.id===activeFolderId);
     return shouldShowChatInFolder(c,folder);
-  }),[chats,search,activeFolderId,chatFolders]);
+  }),[chats,chatSearchQuery,activeFolderId,chatFolders]);
   const invokeGuftinAI=async(body:any)=>{
     const {data,error}=await supabase.functions.invoke('ai-chat',{body});
     if(error)throw new Error(error.message||'Karaboz AI could not be reached.');
