@@ -184,6 +184,9 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(app, /kc_conversations!inner\(id,kind,title,photo_url,created_by\)/);
     assert.match(app, /group\.kc_conversations\?\.created_by===officialOwnerId/);
     assert.match(app, /conv\.kind==='group'&&!!officialOwnerId&&conv\.created_by===officialOwnerId/);
+    assert.match(app, /peer\?\.id===officialOwnerId/);
+    assert.match(app, /setProfileIsOfficialBadge\(data\?\.hasBadge===true\|\|canManageOfficialBadges\|\|session\.user\.id===officialOwnerId\)/);
+    assert.match(app, /const ownBadgeActive=!!ownActiveBadge\|\|session\.user\.id===officialOwnerId\|\|canManageOfficialBadges/);
   });
 
   it('keeps the You self-chat discoverable through You, U, and Message yourself searches', () => {
