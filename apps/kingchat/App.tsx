@@ -3803,13 +3803,13 @@ function GuftinApp() {
       ]);
       if(cm.error)throw cm.error;if(pr.error)throw pr.error;if(bp.error)throw bp.error;if(stores.error)throw stores.error;
       setHubCommunities((cm.data||[]).map((r:any)=>({...((Array.isArray(r.kc_communities)?r.kc_communities[0]:r.kc_communities)||{}),role:r.role})).filter((x:any)=>x.id));
-      const productsWithImages=await Promise.all((pr.data||[]).map(async(row:any)=>({...row,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id):null})));
-      const storesWithLogos=await Promise.all((stores.data||[]).map(async(row:any)=>({...row,logo_signed_url:row.logo_path?await cacheBusinessImage(row.logo_path,'store-'+row.user_id):null})));
-      const myProfile=bp.data?{...bp.data,logo_signed_url:bp.data.logo_path?await cacheBusinessImage(bp.data.logo_path,'store-'+bp.data.user_id):null}:null;
+      const productsWithImages=await Promise.all((pr.data||[]).map(async(row:any)=>({...row,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id+'-'+row.image_path.split('/').pop()):null})));
+      const storesWithLogos=await Promise.all((stores.data||[]).map(async(row:any)=>({...row,logo_signed_url:row.logo_path?await cacheBusinessImage(row.logo_path,'store-'+row.user_id+'-'+row.logo_path.split('/').pop()):null})));
+      const myProfile=bp.data?{...bp.data,logo_signed_url:bp.data.logo_path?await cacheBusinessImage(bp.data.logo_path,'store-'+bp.data.user_id+'-'+bp.data.logo_path.split('/').pop()):null}:null;
       setHubBusinessProducts(productsWithImages);setMyBusinessProfile(myProfile);setHubBusinessStores(storesWithLogos);
       void AsyncStorage.setItem(hubCacheKey,JSON.stringify({communities:(cm.data||[]).map((r:any)=>({...((Array.isArray(r.kc_communities)?r.kc_communities[0]:r.kc_communities)||{}),role:r.role})).filter((x:any)=>x.id),products:productsWithImages,stores:storesWithLogos,myProfile})).catch(()=>{});
     }catch(e:any){console.warn('Updates hub load:',e?.message||e);}finally{setHubLoading(false);}
-  },[session?.user?.id,getSignedBusinessMediaUrl]);
+  },[session?.user?.id,cacheBusinessImage]);
   const loadCommunityDetails=async(community:any)=>{
     if(!community?.id||!session?.user?.id)return;
     const communityCacheKey='guftin-cache-community:'+session.user.id+':'+community.id;
@@ -3963,9 +3963,9 @@ function GuftinApp() {
       ]);
       if(profileResult.error)throw profileResult.error;if(productsResult.error)throw productsResult.error;
       const profile:any=profileResult.data||{user_id:ownerId,store_name:ownerId===officialOwnerId?'Guftin Official Store':'Business store',description:'No public store profile has been added yet.',logo_path:null,contact_phone:null,contact_email:null};
-      const logoUrl=profile.logo_path?await cacheBusinessImage(profile.logo_path,'store-'+ownerId):null;
+      const logoUrl=profile.logo_path?await cacheBusinessImage(profile.logo_path,'store-'+ownerId+'-'+profile.logo_path.split('/').pop()):null;
       const profileWithLogo={...profile,logo_signed_url:logoUrl};setSelectedBusinessStore(profileWithLogo);
-      const products=await Promise.all((productsResult.data||[]).map(async(row:any)=>({...row,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id):null})));
+      const products=await Promise.all((productsResult.data||[]).map(async(row:any)=>({...row,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id+'-'+row.image_path.split('/').pop()):null})));
       setBusinessStoreProducts(products);void AsyncStorage.setItem(cacheKey,JSON.stringify({profile:profileWithLogo,products})).catch(()=>{});
     }catch(error:any){
       if(!businessStoreProducts.length)Alert.alert('Business store could not open',error?.message||'Please try again.');
