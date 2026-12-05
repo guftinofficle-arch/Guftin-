@@ -164,8 +164,8 @@ describe('Guftin Official badge application and owner controls', () => {
     const generatedTemplateHtml = emailTemplateConfigurator.slice(templateHtmlStart, templateHtmlEnd);
     assert.match(generatedTemplateHtml, /\{\{ \.Token \}\}/);
     assert.doesNotMatch(generatedTemplateHtml, /\{\{ \.ConfirmationURL \}\}/);
-    const ownerHtmlStart = emailTemplateConfigurator.indexOf('const ownerHtml = \\`') + 'const ownerHtml = \\`'.length;
-    const ownerHtmlEnd = emailTemplateConfigurator.indexOf('\\`.trim();', ownerHtmlStart);
+    const ownerHtmlStart = emailTemplateConfigurator.indexOf('const ownerHtml = `') + 'const ownerHtml = \\`'.length;
+    const ownerHtmlEnd = emailTemplateConfigurator.indexOf('`.trim();', ownerHtmlStart);
     assert.ok(ownerHtmlStart >= 0 && ownerHtmlEnd > ownerHtmlStart, 'Dedicated Official Tick email HTML must be present');
     const ownerHtml = emailTemplateConfigurator.slice(ownerHtmlStart, ownerHtmlEnd);
     assert.match(ownerHtml, /\{\{ \.Token \}\}/);
