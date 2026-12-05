@@ -1,5 +1,5 @@
 name: Guftin Android APK — Build and Startup QA
-# QA Guftin 1.6.2 offline queues, explicit status viewing, complete channel history and account discovery.
+# QA Guftin 1.6.3 offline queues, explicit status viewing, complete channel history and account discovery.
 
 on:
   workflow_dispatch:
@@ -8,6 +8,7 @@ on:
       - release/guftin-v1.5.8-no-email-verification
       - release/guftin-v1.5.7-no-email-verification
       - feature/guftin-20-feature-upgrade
+      - feature/guftin-chat-memories-2026-11-28
     paths:
       - "apps/kingchat/**"
       - ".github/workflows/guftin-android-apk.yml"
@@ -69,13 +70,13 @@ jobs:
           const fs = require('node:fs');
           const pkg = require('./package.json');
           const appConfig = fs.readFileSync('app.config.js', 'utf8');
-          if (pkg.version !== '1.6.2' ||
-              !/version:\s*"1\.6\.2"/.test(appConfig) ||
-              !/versionCode:\s*48/.test(appConfig) ||
+          if (pkg.version !== '1.6.4' ||
+              !/version:\s*"1\.6\.4"/.test(appConfig) ||
+              !/versionCode:\s*50/.test(appConfig) ||
               !/package:\s*"com\.guftin\.app"/.test(appConfig)) {
-            throw new Error('Guftin package/version metadata does not match the expected 1.6.2 / Android 48 release.');
+            throw new Error('Guftin package/version metadata does not match the expected 1.6.4 / Android 50 release.');
           }
-          console.log('Validated Guftin 1.6.2, Android versionCode 48, package com.guftin.app.');
+          console.log('Validated Guftin 1.6.4, Android versionCode 50, package com.guftin.app.');
           NODE
 
       - name: Install JavaScript dependencies
@@ -90,6 +91,10 @@ jobs:
         working-directory: apps/kingchat
         run: npm run patch:expo-fullscreen
 
+      - name: Run focused chat and memories tests
+        working-directory: apps/kingchat
+        run: npm run test:features
+
       - name: Run TypeScript validation
         working-directory: apps/kingchat
         run: npm run typecheck
@@ -101,6 +106,10 @@ jobs:
       - name: Generate native Android project
         working-directory: apps/kingchat
         run: npx expo prebuild --platform android --no-install
+
+      - name: Configure Maven Central mirror for Gradle plugin and dependency resolution
+        working-directory: apps/kingchat
+        run: node scripts/patch-gradle-maven-mirror.js
 
       - name: Configure Gradle memory for Android release build
         working-directory: apps/kingchat/android
