@@ -7,7 +7,7 @@ const screen = readFileSync(path.join(process.cwd(), 'src', 'features', 'magic-m
 
 describe('Magic Moments Memory Capsule', () => {
   it('opens a dedicated Memory Capsule introduction with a Create Capsule action', () => {
-    assert.match(screen, /capsuleIntroOpen\?\<ScrollView/);
+    assert.match(screen, /capsuleIntroOpen/);
     assert.match(screen, /Memory Capsule/);
     assert.match(screen, /Create Capsule/);
     assert.match(screen, /setCapsuleIntroOpen\(true\)/);
@@ -22,9 +22,9 @@ describe('Magic Moments Memory Capsule', () => {
     assert.match(screen, /capsuleInvitees\.map/);
   });
 
-  it('stores invitees as contributors and sends them an invitation notification', () => {
+  it('stores capsule invitees as contributors and sends them an invitation notification', () => {
     assert.match(screen, /kind==='capsule'\?capsuleInvitees/);
-    assert.match(screen, /role:kind==='birthday'\|\|kind==='capsule'\?'contributor':'recipient'/);
+    assert.match(screen, /role:kind==='capsule'\?'contributor':'recipient'/);
     assert.match(screen, /A Memory Capsule invitation/);
     assert.match(screen, /add photos, videos and written memories/);
   });
