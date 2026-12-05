@@ -14,7 +14,7 @@ describe('Guftin Official one-way API communication', () => {
     assert.match(badge, /color:'#fff'/);
     assert.match(badge, /color:'#2387e8'/);
     assert.match(badge, /position:'absolute'.*textAlign:'center'/);
-    assert.match(badge, />OFFICIAL<\\/Text>/);
+    assert.ok(badge.includes('>OFFICIAL</Text>'));
   });
 
   it('hides You from the default inbox and exposes it only when the account username is searched', () => {
