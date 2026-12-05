@@ -196,7 +196,7 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(app, /name:'You'/);
     assert.match(app, /const ownUsernameSearchMatches/);
     assert.ok(app.includes("showSelfChatSearchResult?"));
-    assert.ok(app.includes("String(profile?.username).toLowerCase().includes(selfChatSearchQuery)"));
+    assert.ok(app.includes("String(profile.username).toLowerCase().includes(selfChatSearchQuery)"));
     assert.ok(app.includes("Your personal chat"));
     assert.ok(!app.includes("['you','u','message yourself']"));
   });
