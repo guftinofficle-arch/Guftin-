@@ -3408,17 +3408,26 @@ function GuftinApp() {
   const requestOfficialOwnerBadgeCode=async()=>{
     if(!session?.user?.id||!canManageOfficialBadges){setOfficialBadgeError('Only the verified Guftin Official owner can verify this account.');return;}
     setOfficialBadgeBusy(true);setOfficialBadgeError('');
-    setOfficialBadgeMessage('Sending a 6-digit code to Guftin Official email…');
+    setOfficialBadgeMessage('Preparing the Official Tick verification email…');
+    const isolatedAuth=createIsolatedAuthClient();
     try{
+      if(!session.access_token||!session.refresh_token)throw new Error('Your secure sign-in session needs to be refreshed. Sign in again and retry.');
       const {data,error}=await supabase.functions.invoke('official-badge-control',{body:{action:'owner_self_request'}});
-      if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not request the Official account verification code.'));
+      if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not prepare the Official account verification.'));
       if(!data?.challenge_id)throw new Error(data?.error||'The Official account verification could not be started.');
+      const {error:sessionError}=await isolatedAuth.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token});
+      if(sessionError)throw new Error(sessionError.message||'Could not refresh the secure verification session.');
+      const {error:reauthError}=await isolatedAuth.auth.reauthenticate();
+      if(reauthError)throw new Error(reauthError.message||'Could not send the Official Tick verification code.');
       setOfficialBadgeChallengeId(data.challenge_id);
-      setOfficialBadgeMessage('A 6-digit code was sent to the Guftin Official email address. Enter that code and the Guftin Official account password below. The code expires in 10 minutes.');
+      setOfficialBadgeMessage('A 6-digit Official Tick code was sent to the Guftin Official email. This code is for identity verification only; it does not reset or change your password. Enter it with the account password below. The code expires in 10 minutes.');
     }catch(error:any){
       setOfficialBadgeChallengeId(null);setOfficialBadgeMessage('');
       setOfficialBadgeError(error?.message||'Could not send the verification code.');
-    }finally{setOfficialBadgeBusy(false);}
+    }finally{
+      try{await isolatedAuth.auth.signOut();}catch{}
+      setOfficialBadgeBusy(false);
+    }
   };
 
   const openOfficialOwnerVerification=()=>{
@@ -3520,7 +3529,7 @@ function GuftinApp() {
     finally{setOfficialBadgeApplicationBusy(false);}
   };
 
-  // This screen accepts the six-digit code from Supabase Auth. The hosted Magic Link template must render {{ .Token }} (not {{ .ConfirmationURL }}).
+  // Owner self-verification uses Supabase's dedicated Reauthentication email template; member badge changes use the Magic Link OTP template.
   const completeOfficialBadgeVerification=async()=>{
     const completingOwnerSelfVerification=officialBadgeIsSelfVerification;
     if(!officialBadgeTarget||!officialBadgeChallengeId){setOfficialBadgeError('Request a verification code first.');return;}
@@ -3529,10 +3538,15 @@ function GuftinApp() {
     setOfficialBadgeBusy(true);setOfficialBadgeError('');
     const isolatedAuth=createIsolatedAuthClient();
     try{
+      if(completingOwnerSelfVerification){
+        if(!session?.access_token||!session?.refresh_token)throw new Error('Your secure sign-in session needs to be refreshed. Sign in again and retry.');
+        const {error:sessionError}=await isolatedAuth.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token});
+        if(sessionError)throw new Error(sessionError.message||'Could not refresh the secure verification session.');
+      }
       const {data:otpData,error:otpError}=await isolatedAuth.auth.verifyOtp({
         email:'guftinofficle@gmail.com',
         token:officialBadgeCode.trim(),
-        type:completingOwnerSelfVerification?'recovery':'email'
+        type:completingOwnerSelfVerification?'reauthentication':'email'
       });
       if(otpError||otpData?.user?.id!==session?.user?.id||!otpData?.session?.access_token){
         throw new Error(otpError?.message||'The email code is incorrect or does not belong to Guftin Official.');
