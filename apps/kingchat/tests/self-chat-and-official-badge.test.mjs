@@ -25,14 +25,14 @@ describe('Guftin You chat and Official identity badge', () => {
   });
 
   it('shows You only when the signed-in user searches their own username', () => {
-    assert.match(app, /const openSelfChat=async\\(\\)=>/);
-    assert.match(app, /supabase\\.rpc\\('kc_start_self_conversation'\\)/);
+    assert.ok(app.includes("const openSelfChat=async()=>"));
+    assert.ok(app.includes("supabase.rpc('kc_start_self_conversation')"));
     assert.match(app, /name:'You'/);
     assert.match(app, /isSelfChat:true/);
     assert.match(app, /const ownUsernameSearchMatches/);
     assert.match(app, /showSelfChatSearchResult/);
-    assert.match(app, /String\\(profile\\?\\.username\\)\\.toLowerCase\\(\\)\\.includes/);
-    assert.match(app, /if\\(c\\.isSelfChat\\)return false/);
+    assert.ok(app.includes("String(profile?.username).toLowerCase().includes(selfChatSearchQuery)"));
+    assert.ok(app.includes("if(c.isSelfChat)return false"));
     assert.match(app, /isSelfChat===true/);
   });
 
