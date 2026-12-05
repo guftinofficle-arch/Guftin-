@@ -16,7 +16,7 @@ const emailTemplateConfigurator = readFileSync(path.join(root, 'scripts', 'confi
 describe('Guftin Official badge application and owner controls', () => {
   it('limits badge management to the verified Guftin Official owner and uses the requested three-second chat hold', () => {
     assert.match(app, /action:'status'/);
-    assert.match(app, /setCanManageOfficialBadges\(!error&&data\?\.isOfficialOwner===true\)/);
+    assert.match(app, /setCanManageOfficialBadges\(isOwner\)/);
     assert.match(app, /delayLongPress=\{canManageOfficialBadges&&item\.kind==='direct'\?3000:420\}/);
     assert.match(app, /Give Official badge/);
     assert.match(app, /Remove Official badge/);
@@ -133,18 +133,21 @@ describe('Guftin Official badge application and owner controls', () => {
   it('uses a real six-digit email OTP and validates numeric codes correctly', () => {
     assert.match(app, /if\(!\/\^\\d\{6\}\$\/\.test\(officialBadgeCode\.trim\(\)\)\)/);
     assert.match(app, /token:officialBadgeCode\.trim\(\)/);
-    assert.match(app, /type:completingOwnerSelfVerification\?'recovery':'email'/);
+    assert.match(app, /type:completingOwnerSelfVerification\?'reauthentication':'email'/);
     assert.match(app, /keyboardType="number-pad"/);
     assert.match(app, /autoComplete="one-time-code"/);
-    assert.match(edge, /authClient\.auth\.resetPasswordForEmail\(OFFICIAL_EMAIL\)/);
+    assert.doesNotMatch(edge, /resetPasswordForEmail\(OFFICIAL_EMAIL\)/);
+    assert.match(edge, /Official Tick email separate from the shared Password Recovery template/);
+    assert.match(app, /isolatedAuth\.auth\.reauthenticate\(\)/);
     assert.match(edge, /authClient\.auth\.signInWithOtp\(\{/);
     assert.match(edge, /options: \{ shouldCreateUser: false \}/);
     assert.doesNotMatch(edge, /emailRedirectTo/);
     const otpTemplate = emailDocs.split('## Member badge grant/removal email')[1]?.split('## Official owner self-verification')[0] || '';
     assert.match(otpTemplate, /Authentication → Email Templates → Magic Link/);
-    assert.match(emailDocs, /Official owner self-verification — existing Recovery OTP template/);
-    assert.match(emailDocs, /verifyOtp\(\{ type: "recovery" \}\)/);
-    assert.match(emailDocs, /does not change the current account password/);
+    assert.match(emailDocs, /Official owner self-verification — dedicated Reauthentication OTP template/);
+    assert.match(emailDocs, /verifyOtp\(\{ type: "reauthentication" \}\)/);
+    assert.match(emailDocs, /does not reset or change your account password/);
+    assert.match(emailDocs, /The normal \*\*Reset password \/ Recovery\*\* template remains dedicated to Forgot Password/);
     const otpTemplateHtml = otpTemplate.match(/```html\n([\s\S]*?)\n```/)?.[1] || '';
     assert.ok(otpTemplateHtml.length > 0, 'Official badge OTP HTML template must be present');
     assert.match(otpTemplateHtml, /\{\{ \.Token \}\}/);
@@ -152,11 +155,21 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(emailTemplateConfigurator, /SUPABASE_ACCESS_TOKEN/);
     assert.match(emailTemplateConfigurator, /mailer_subjects_magic_link/);
     assert.match(emailTemplateConfigurator, /mailer_templates_magic_link_content/);
+    assert.match(emailTemplateConfigurator, /mailer_subjects_reauthentication/);
+    assert.match(emailTemplateConfigurator, /mailer_templates_reauthentication_content/);
+    assert.match(emailTemplateConfigurator, /Guftin Official Tick verification code/);
     const templateHtmlStart = emailTemplateConfigurator.indexOf('const html = \`') + 'const html = \`'.length;
     const templateHtmlEnd = emailTemplateConfigurator.indexOf('\`.trim();', templateHtmlStart);
     assert.ok(templateHtmlStart >= 0 && templateHtmlEnd > templateHtmlStart, 'Six-digit email HTML must be configured');
     const generatedTemplateHtml = emailTemplateConfigurator.slice(templateHtmlStart, templateHtmlEnd);
     assert.match(generatedTemplateHtml, /\{\{ \.Token \}\}/);
     assert.doesNotMatch(generatedTemplateHtml, /\{\{ \.ConfirmationURL \}\}/);
+    const ownerHtmlStart = emailTemplateConfigurator.indexOf('const ownerHtml = \\`') + 'const ownerHtml = \\`'.length;
+    const ownerHtmlEnd = emailTemplateConfigurator.indexOf('\\`.trim();', ownerHtmlStart);
+    assert.ok(ownerHtmlStart >= 0 && ownerHtmlEnd > ownerHtmlStart, 'Dedicated Official Tick email HTML must be present');
+    const ownerHtml = emailTemplateConfigurator.slice(ownerHtmlStart, ownerHtmlEnd);
+    assert.match(ownerHtml, /\{\{ \.Token \}\}/);
+    assert.doesNotMatch(ownerHtml, /\{\{ \.ConfirmationURL \}\}/);
+    assert.match(ownerHtml, /does not reset or change your account password/);
   });
 });
