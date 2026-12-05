@@ -286,11 +286,11 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
   if(kind==='birthday'&&!birthdayName.trim())return Alert.alert('Birthday name required','Enter the name of the person this surprise is for.');
   if(kind==='birthday'&&!birthdayPhotoAsset?.uri)return Alert.alert('Birthday photo required','Choose a photo for the birthday card.');
   if(kind==='birthday'&&!birthdayDate.trim())return Alert.alert('Birthday date required','Enter the birthday date.');
-  if(kind==='birthday'&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthdayDate.trim()))return Alert.alert('Date format','Enter the date as YYYY-MM-DD.');
-  if(kind==='birthday'&&birthdayAge.trim()&&(!/^\\d+$/.test(birthdayAge.trim())||Number(birthdayAge)<1||Number(birthdayAge)>120))return Alert.alert('Age is not valid','Enter an age between 1 and 120.');
+  if(kind==='birthday'&&!/^\d{4}-\d{2}-\d{2}$/.test(birthdayDate.trim()))return Alert.alert('Date format','Enter the date as YYYY-MM-DD.');
+  if(kind==='birthday'&&birthdayAge.trim()&&(!/^\d+$/.test(birthdayAge.trim())||Number(birthdayAge)<1||Number(birthdayAge)>120))return Alert.alert('Age is not valid','Enter an age between 1 and 120.');
   if(kind==='wedding_anniversary'&&!weddingAnniversaryNames.trim())return Alert.alert('Couple names required','Enter the names of the couple celebrating their anniversary.');
   if(kind==='wedding_anniversary'&&!weddingAnniversaryDate.trim())return Alert.alert('Wedding date required','Enter the original wedding date.');
-  if(kind==='wedding_anniversary'&&(!/^\\d+$/.test(weddingAnniversaryYears.trim())||Number(weddingAnniversaryYears)<1||Number(weddingAnniversaryYears)>100))return Alert.alert('Anniversary count required','Enter the number of years being celebrated (1–100).');
+  if(kind==='wedding_anniversary'&&(!/^\d+$/.test(weddingAnniversaryYears.trim())||Number(weddingAnniversaryYears)<1||Number(weddingAnniversaryYears)>100))return Alert.alert('Anniversary count required','Enter the number of years being celebrated (1–100).');
   const momentTitle=kind==='birthday'?(title.trim()||('Happy Birthday, '+birthdayName.trim()+'!')):kind==='wedding_anniversary'?(title.trim()||('Happy '+weddingAnniversaryYears.trim()+'th Wedding Anniversary · '+weddingAnniversaryNames.trim())):title.trim();
   if(!momentTitle)return Alert.alert('Add a title','Enter a name for this moment.');
   if(['birthday','wedding_anniversary'].includes(kind)&&mode==='send'&&!birthdayRevealDate.trim())return Alert.alert('Reveal schedule required','Choose a future reveal date and time before sending this surprise.');
@@ -303,7 +303,7 @@ export function MagicMomentsScreen({userId,chats=[],getDeviceIdentity,onBack,onO
     const eventCheck=new Date(eventDate+'T12:00:00+05:00');
     if(Number.isNaN(eventCheck.getTime())||eventCheck.toISOString().slice(0,10)!==eventDate)throw new Error(kind==='birthday'?'Enter a real birthday date in YYYY-MM-DD format.':'Enter a real wedding date in YYYY-MM-DD format.');
     if(birthdayRevealDate.trim()){
-     if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthdayRevealDate.trim())||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(birthdayRevealTime.trim()))throw new Error('Enter a valid reveal date and time.');
+     if(!/^\d{4}-\d{2}-\d{2}$/.test(birthdayRevealDate.trim())||!/^([01]\d|2[0-3]):[0-5]\d$/.test(birthdayRevealTime.trim()))throw new Error('Enter a valid reveal date and time.');
      date=new Date(birthdayRevealDate.trim()+'T'+birthdayRevealTime.trim()+':00+05:00');
      if(Number.isNaN(date.getTime())||date.getTime()<=Date.now())throw new Error('Reveal time must be in the future. Choose a later date and time.');
     }

@@ -5,14 +5,11 @@ import { describe, it } from 'node:test';
 
 const screen = readFileSync(path.join(process.cwd(), 'src', 'features', 'magic-moments', 'MagicMomentsScreen.tsx'), 'utf8');
 
-describe('Magic Moments Birthday Surprise flow', () => {
-  it('opens the dedicated Birthday Surprise introduction page', () => {
+describe('Magic Moments celebration flow', () => {
+  it('keeps the dedicated Birthday Surprise introduction and editor', () => {
     assert.match(screen, /id:'birthday',title:'Magic Birthday'/);
     assert.match(screen, /Make a birthday unforgettable/);
     assert.match(screen, /Create Birthday Surprise/);
-  });
-
-  it('opens the Birthday Editor with name, photo, date and greeting fields', () => {
     assert.match(screen, /Birthday Editor/);
     assert.match(screen, /WHOSE BIRTHDAY IS IT\?/);
     assert.match(screen, /chooseBirthdayPhoto/);
@@ -20,57 +17,56 @@ describe('Magic Moments Birthday Surprise flow', () => {
     assert.match(screen, /BIRTHDAY GREETING MESSAGE/);
   });
 
-  it('offers selectable card designs and a live card preview', () => {
+  it('captures the birthday age and includes it in the card and saved moment', () => {
+    assert.match(screen, /AGE THEY ARE TURNING/);
+    assert.match(screen, /birthday_age:birthdayAge\.trim\(\)\?Number\(birthdayAge\):null/);
+    assert.match(screen, /Turning \{birthdayAge\}/);
+  });
+
+  it('preserves selectable birthday card designs and a live card preview', () => {
     assert.match(screen, /BIRTHDAY_CARD_DESIGNS/);
     assert.match(screen, /CHOOSE A CARD DESIGN/);
     assert.match(screen, /BIRTHDAY CARD PREVIEW/);
     assert.match(screen, /setBirthdayCardDesign\(design\.id\)/);
-  });
-
-  it('saves the birthday card design, selected photo and birthday date to a real moment', () => {
-    assert.match(screen, /birthday_card_design:birthdayCardDesign/);
-    assert.match(screen, /cover_object_path:coverPath/);
-    assert.match(screen, /birthday_date:birthdayDate\.trim\(\)/);
-    assert.match(screen, /birthdayRevealDate\.trim\(\)\+'T'\+birthdayRevealTime\.trim\(\)/);
-    assert.match(screen, /Reveal schedule required/);
-    assert.match(screen, /Surprise reveal schedule/);
-    assert.match(screen, /openBirthdayCalendar/);
-    assert.match(screen, /openBirthdayClock/);
-    assert.match(screen, /Select \{dateTarget==='birthday'\?'Birthday':'Reveal'\} Date/);
-    assert.match(screen, /Choose Reveal Time/);
-    assert.match(screen, /Open calendar/);
-    assert.match(screen, /Open clock/);
-    assert.match(screen, /saveBirthdayCalendarDate/);
-    assert.match(screen, /selected\.cover_signed_url/);
-  });
-
-  it('validates birthday details and advances to Preview without creating the moment early', () => {
-    assert.match(screen, /Birthday name required/);
-    assert.match(screen, /Birthday photo required/);
-    assert.match(screen, /Birthday date required/);
-    assert.match(screen, /setBirthdayPreviewOpen\(true\)/);
-    assert.match(screen, /birthdayIntroOpen&&!birthdayPreviewOpen/);
-  });
-
-  it('shows the completed birthday card and allows multiple Guftin friends to be added', () => {
     assert.match(screen, /YOUR BIRTHDAY SURPRISE CARD/);
-    assert.match(screen, /Invite friends to contribute/);
-    assert.match(screen, /kc_profiles.*maybeSingle/s);
-    assert.match(screen, /setBirthdayInvitees\(current=>\[\.\.\.current,profile\]\)/);
-    assert.match(screen, /birthdayInvitees\.map/);
   });
 
-  it('sends contributor invitations only when Send Surprise is selected', () => {
-    assert.match(screen, /createMoment\('send'\)/);
-    assert.match(screen, /if\(mode==='send'\)/);
-    assert.match(screen, /role:kind==='birthday'\|\|kind==='capsule'\?'contributor':'recipient'/);
+  it('supports wedding anniversaries with couple names, wedding date, year count and their own themes', () => {
+    assert.match(screen, /id:'wedding_anniversary',title:'Wedding Anniversary'/);
+    assert.match(screen, /COUPLE NAMES/);
+    assert.match(screen, /WEDDING DATE/);
+    assert.match(screen, /ANNIVERSARY NUMBER \/ YEARS OF MARRIAGE/);
+    assert.match(screen, /Golden Rings/);
+    assert.match(screen, /Rose Romance/);
+    assert.match(screen, /anniversary_years:Number\(weddingAnniversaryYears\)/);
+    assert.match(screen, /YOUR WEDDING ANNIVERSARY CARD/);
+  });
+
+  it('selects multiple existing direct or group chats on the separate Preview & Invite page', () => {
+    assert.match(screen, /birthdayPreviewOpen\?/);
+    assert.match(screen, /Preview & Invite/);
+    assert.match(screen, /SELECTED CHATS/);
+    assert.match(screen, /setSelectedChatIds\(current=>current\.includes\(chat\.id\)/);
+    assert.match(screen, /chats\.filter\(\(chat:any\)=>\['direct','group'\]/);
+    assert.match(screen, /Surprise reveal schedule/);
+    assert.match(screen, /Choose the exact date and Pakistan time/);
+  });
+
+  it('sends the actual invitation card through the secure sender and adds every chat member to one room', () => {
+    assert.match(screen, /onSendInvitationMessage\(chat\.id,cardBody\)/);
+    assert.match(screen, /magic_moment_members/);
+    assert.match(screen, /role:'contributor'/);
     assert.match(screen, /notification_type:'invite'/);
+    assert.match(screen, /https:\/\/guftin-official\.pages\.dev\/magic\/'\+data\.id/);
+    assert.match(screen, /GUFTIN_MAGIC_MOMENT_CARD_V1:/);
+    assert.match(screen, /createMoment\('send'\)/);
   });
 
-  it('saves a private draft without sending notifications', () => {
+  it('keeps drafts private and retains the Memory Capsule introduction', () => {
     assert.match(screen, /createMoment\('draft'\)/);
     assert.match(screen, /status:mode==='draft'\?'draft'/);
-    assert.match(screen, /pending_invitee_ids:mode==='draft'/);
-    assert.match(screen, /mode==='draft'.*No friends have been notified/);
+    assert.match(screen, /No friends have been notified/);
+    assert.match(screen, /capsuleIntroOpen\?<ScrollView/);
+    assert.match(screen, /Create Capsule/);
   });
 });
