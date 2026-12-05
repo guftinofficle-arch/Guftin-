@@ -6711,19 +6711,74 @@ function GuftinApp() {
       {!channelsLoading&&!ownChannels.length&&!discoverChannels.length?<Text style={{color:C.muted,textAlign:'center',padding:24}}>No channels found yet. Create one or search for a public channel.</Text>:null}
       <Text style={{fontSize:10,color:C.muted,marginTop:6}}>Channel broadcasts are separate from private encrypted chats.</Text>
     </ScrollView>:null}
-    {tab==='Hub'?<ScrollView contentContainerStyle={{padding:20,paddingBottom:30}}>
-      <View style={{backgroundColor:C.paper,borderRadius:18,padding:16,marginBottom:14}}>
-        <Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Business & Communities</Text>
-        <Text style={{fontSize:11,color:C.muted,marginTop:4}}>Your stores, published products and communities</Text>
+    {tab==='Hub'?<ScrollView contentContainerStyle={{padding:16,paddingBottom:30}}>
+      <View style={{backgroundColor:C.paper,borderRadius:18,padding:16,marginBottom:13}}>
+        <Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Guftin Communication</Text>
+        <Text style={{fontSize:11,color:C.muted,marginTop:4}}>Communities first, then the Guftin Shopping Store</Text>
       </View>
-      <View style={{marginTop:14,marginBottom:10}}><Text style={{fontSize:16,fontWeight:'900',color:C.ink}}>Business Directory</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Public Guftin stores from businesses across the app</Text></View>{hubBusinessStores.length?hubBusinessStores.map(store=><View key={store.user_id} style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{store.store_name}</Text>{store.user_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:4}} numberOfLines={2}>{store.description||'Guftin business store'}</Text><Btn onPress={()=>void openBusinessStore(store.user_id)} style={{backgroundColor:C.mint,padding:9,borderRadius:10,alignSelf:'flex-start',marginTop:8}}><Text style={{color:C.green,fontWeight:'900'}}>Open store</Text></Btn></View>):<Text style={{fontSize:11,color:C.muted}}>No public stores are listed yet.</Text>}<View style={{marginTop:22,marginBottom:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View style={{flex:1}}><Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Business</Text><Text style={{fontSize:11,color:C.muted}}>Stores and published products on Guftin</Text></View><Btn onPress={()=>{setBusinessDraftName(myBusinessProfile?.store_name||'');setBusinessDraftDescription(myBusinessProfile?.description||'');setBusinessDraftEmail(myBusinessProfile?.contact_email||'');setBusinessDraftPhone(myBusinessProfile?.contact_username?'@'+myBusinessProfile.contact_username:(myBusinessProfile?.contact_phone||''));setBusinessLogoAsset(null);setBusinessSetupOpen(true);}} style={{backgroundColor:C.green,padding:10,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>{myBusinessProfile?'Edit store':'Set up store'}</Text></Btn></View>
-      {myBusinessProfile?<View style={{backgroundColor:C.mint,borderRadius:15,padding:13,marginBottom:10}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Avatar label={initials(myBusinessProfile.store_name||'S')} color={C.green} size={48} uri={myBusinessProfile.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',fontSize:14,color:C.green}}>{myBusinessProfile.store_name}</Text>{session.user.id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:10,color:C.muted}}>{myBusinessProfile.contact_phone||'No contact number added'}</Text></View></View><Text style={{fontSize:11,color:C.ink,marginTop:4}}>{myBusinessProfile.description||'Your business profile'}</Text><Text style={{fontSize:10,color:C.muted,marginTop:5}}>{myBusinessProfile.contact_email||'No contact email added'}</Text><Btn onPress={()=>void openBusinessStore(session.user.id)} style={{backgroundColor:C.white,padding:9,borderRadius:10,alignSelf:'flex-start',marginTop:9}}><Text style={{color:C.green,fontWeight:'900'}}>Open my store</Text></Btn></View>:<Text style={{fontSize:11,color:C.muted,marginBottom:10}}>Set up a business profile to start a Guftin store.</Text>}
-      {hubBusinessProducts.length?hubBusinessProducts.map(p=><View key={p.id} style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:8}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{p.title}</Text>{p.owner_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:4}}>{p.description||'Business listing'}</Text><Text style={{fontSize:12,color:C.green,fontWeight:'900',marginTop:6}}>{p.price==null?'Contact business':String(p.currency_code||'PKR')+' '+String(p.price)}</Text><Btn onPress={()=>void openBusinessStore(p.owner_id)} style={{backgroundColor:C.mint,padding:8,borderRadius:10,alignSelf:'flex-start',marginTop:8}}><Text style={{color:C.green,fontWeight:'900'}}>Open business</Text></Btn></View>):<Text style={{fontSize:11,color:C.muted}}>No published products are available yet.</Text>}
-      <View style={{marginTop:22,marginBottom:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View style={{flex:1}}><Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Communities</Text><Text style={{fontSize:11,color:C.muted}}>Bring your Guftin groups together</Text></View><Btn onPress={()=>setCommunityCreateOpen(true)} style={{backgroundColor:C.green,padding:10,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Btn></View>
-      {hubLoading?<Text style={{fontSize:11,color:C.muted,padding:8}}>Loading your business and communities…</Text>:null}
-      {hubCommunities.length?hubCommunities.map(x=><View key={x.id} style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink}}>{x.title}</Text><Text style={{fontSize:10,color:C.muted,marginTop:4}}>{x.role==='owner'?'Community owner':x.role==='admin'?'Community admin':'Community member'} · {timeLabel(x.created_at)}</Text></View>{x.owner_id===officialOwnerId?<OfficialTickBadge/>:null}<Btn onPress={()=>void loadCommunityDetails(x)} style={{backgroundColor:C.green,padding:9,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>Open</Text></Btn></View></View>):<Text style={{fontSize:11,color:C.muted}}>Your joined communities will appear here.</Text>}
-
+      <View style={{backgroundColor:C.white,borderRadius:16,padding:12,borderWidth:1,borderColor:C.line}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:9}}>
+          <View style={{flex:1}}><Text style={{fontSize:15,fontWeight:'900',color:C.ink}}>Communities</Text><Text style={{fontSize:10,color:C.muted,marginTop:2}}>Your community spaces</Text></View>
+          <Btn onPress={()=>setCommunityCreateOpen(true)} style={{backgroundColor:C.green,paddingHorizontal:11,paddingVertical:8,borderRadius:10}}><Text style={{color:'#fff',fontSize:11,fontWeight:'900'}}>＋ Create</Text></Btn>
+        </View>
+        {hubLoading?<Text style={{fontSize:10,color:C.muted,paddingVertical:8}}>Refreshing communities and stores…</Text>:null}
+        {hubCommunities.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingBottom:2}}>
+          {hubCommunities.map(x=><Btn key={x.id} onPress={()=>void loadCommunityDetails(x)} style={{minWidth:145,maxWidth:190,alignItems:'flex-start',backgroundColor:C.mint,padding:11,borderRadius:12,borderWidth:1,borderColor:'#d5eee0'}}>
+            <Text numberOfLines={1} style={{fontSize:12,fontWeight:'900',color:C.green}}>{x.title}</Text>
+            <Text style={{fontSize:9,color:C.muted,marginTop:4}}>{x.role==='owner'?'Owner':x.role==='admin'?'Admin':'Member'}</Text>
+          </Btn>)}
+        </ScrollView>:<Text style={{fontSize:11,color:C.muted,paddingVertical:9}}>No communities yet. Create one to start.</Text>}
+      </View>
+      <Btn onPress={()=>{setShoppingStoreSearch('');setShoppingStoreDirectoryOpen(true);}} style={{marginTop:14,backgroundColor:'#e8f5ef',borderWidth:1,borderColor:'#ccebd9',borderRadius:17,padding:15,alignItems:'stretch'}}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+          <View style={{width:48,height:48,borderRadius:15,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff'}}>🛍️</Text></View>
+          <View style={{flex:1}}><Text style={{fontSize:17,fontWeight:'900',color:C.green}}>Shopping Store</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin Official, your store and stores from other members</Text></View>
+          <Text style={{fontSize:23,color:C.green,fontWeight:'900'}}>›</Text>
+        </View>
+        <Text style={{fontSize:10,color:C.muted,marginTop:9}}>Saved products stay available offline. Ordering requires an internet connection.</Text>
+      </Btn>
+      <View style={{backgroundColor:C.white,borderRadius:15,padding:13,marginTop:13,borderWidth:1,borderColor:C.line}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+          <View style={{flex:1}}><Text style={{fontSize:14,fontWeight:'900',color:C.ink}}>My Shopping Store</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{myBusinessProfile?.store_name||'Set up your own store and upload products'}</Text></View>
+          <Btn onPress={()=>{setBusinessDraftName(myBusinessProfile?.store_name||'');setBusinessDraftDescription(myBusinessProfile?.description||'');setBusinessDraftEmail(myBusinessProfile?.contact_email||'');setBusinessDraftPhone(myBusinessProfile?.contact_username?'@'+myBusinessProfile.contact_username:(myBusinessProfile?.contact_phone||''));setBusinessLogoAsset(null);setBusinessSetupOpen(true);}} style={{backgroundColor:C.green,padding:10,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900',fontSize:10}}>{myBusinessProfile?'Edit store':'Set up store'}</Text></Btn>
+        </View>
+        {myBusinessProfile?<Btn onPress={()=>void openBusinessStore(session.user.id)} style={{backgroundColor:C.mint,padding:9,borderRadius:10,alignSelf:'flex-start',marginTop:10}}><Text style={{color:C.green,fontWeight:'900',fontSize:11}}>Open my store</Text></Btn>:null}
+      </View>
     </ScrollView>:null}
+    <Modal visible={shoppingStoreDirectoryOpen} animationType="slide" onRequestClose={()=>setShoppingStoreDirectoryOpen(false)}>
+      <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
+        <View style={{backgroundColor:C.white,paddingHorizontal:16,paddingTop:10,paddingBottom:13,borderBottomWidth:1,borderColor:C.line}}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+            <View style={{flex:1}}><Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>Shopping Store</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>Official store first, then member stores</Text></View>
+            <Btn onPress={()=>setShoppingStoreDirectoryOpen(false)} style={{width:38,height:38,borderRadius:19,backgroundColor:C.paper,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn>
+          </View>
+          <TextInput value={shoppingStoreSearch} onChangeText={setShoppingStoreSearch} placeholder="Search stores by name…" style={{marginTop:12,backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink}}/>
+          <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:9}}>
+            <Btn onPress={()=>{setBusinessDraftName(myBusinessProfile?.store_name||'');setBusinessDraftDescription(myBusinessProfile?.description||'');setBusinessDraftEmail(myBusinessProfile?.contact_email||'');setBusinessDraftPhone(myBusinessProfile?.contact_username?'@'+myBusinessProfile.contact_username:(myBusinessProfile?.contact_phone||''));setBusinessLogoAsset(null);setBusinessSetupOpen(true);}} style={{backgroundColor:C.green,paddingHorizontal:12,paddingVertical:9,borderRadius:10}}><Text style={{color:'#fff',fontSize:11,fontWeight:'900'}}>{myBusinessProfile?'Edit my store':'＋ Create my store'}</Text></Btn>
+          </View>
+        </View>
+        <ScrollView contentContainerStyle={{padding:14,paddingBottom:30}}>
+          <Text style={{fontSize:13,fontWeight:'900',color:C.ink,marginBottom:8}}>1 · Guftin Official Store</Text>
+          <Btn onPress={()=>{setShoppingStoreDirectoryOpen(false);void openBusinessStore(officialOwnerId);}} style={{flexDirection:'row',alignItems:'center',gap:11,backgroundColor:C.white,borderRadius:15,borderWidth:1.5,borderColor:'#dfbd62',padding:12,marginBottom:13}}>
+            <View style={{width:48,height:48,borderRadius:14,backgroundColor:'#e8f6ee',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:27}}>♛</Text></View>
+            <View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontWeight:'900',fontSize:13,color:C.ink}}>Guftin Official Store</Text><OfficialTickBadge/></View><Text style={{fontSize:10,color:C.muted,marginTop:3}}>Official Guftin products and listings</Text></View>
+            <Text style={{fontSize:21,color:C.green}}>›</Text>
+          </Btn>
+          {session?.user?.id!==officialOwnerId?<><Text style={{fontSize:13,fontWeight:'900',color:C.ink,marginBottom:8}}>2 · My Store</Text>
+            {myBusinessProfile?<Btn onPress={()=>{setShoppingStoreDirectoryOpen(false);void openBusinessStore(session.user.id);}} style={{flexDirection:'row',alignItems:'center',gap:11,backgroundColor:C.mint,borderRadius:14,padding:12,marginBottom:13}}>
+              <Avatar label={initials(myBusinessProfile.store_name||'S')} color={C.green} size={45} uri={myBusinessProfile.logo_signed_url}/>
+              <View style={{flex:1}}><Text numberOfLines={1} style={{fontWeight:'900',color:C.green}}>{myBusinessProfile.store_name}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>Your store · Manage products</Text></View><Text style={{color:C.green,fontSize:20}}>›</Text>
+            </Btn>:<Text style={{fontSize:10,color:C.muted,marginBottom:13}}>Your store is not set up yet. Use Create my store above.</Text>}
+          </>:null}
+          <Text style={{fontSize:13,fontWeight:'900',color:C.ink,marginBottom:8}}>{session?.user?.id===officialOwnerId?'2':'3'} · Member Stores</Text>
+          {hubBusinessStores.filter((store:any)=>store.user_id!==officialOwnerId&&store.user_id!==session?.user?.id&&String(store.store_name||'').toLowerCase().includes(shoppingStoreSearch.trim().toLowerCase())).length?
+            hubBusinessStores.filter((store:any)=>store.user_id!==officialOwnerId&&store.user_id!==session?.user?.id&&String(store.store_name||'').toLowerCase().includes(shoppingStoreSearch.trim().toLowerCase())).map((store:any)=><Btn key={store.user_id} onPress={()=>{setShoppingStoreDirectoryOpen(false);void openBusinessStore(store.user_id);}} style={{flexDirection:'row',alignItems:'center',gap:11,backgroundColor:C.white,borderRadius:14,padding:11,marginBottom:8,borderWidth:1,borderColor:C.line}}>
+              <Avatar label={initials(store.store_name||'S')} color={C.green} size={44} uri={store.logo_signed_url}/>
+              <View style={{flex:1}}><Text numberOfLines={1} style={{fontWeight:'900',color:C.ink}}>{store.store_name}</Text><Text numberOfLines={1} style={{fontSize:10,color:C.muted,marginTop:3}}>{store.description||'Guftin member store'}</Text></View><Text style={{fontSize:20,color:C.green}}>›</Text>
+            </Btn>):<Text style={{fontSize:11,color:C.muted,textAlign:'center',padding:22}}>No matching member stores found.</Text>}
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
     {tab==='Magic'?<MagicMomentsScreen userId={session.user.id} chats={chats} getDeviceIdentity={ensureDeviceIdentity} initialMomentId={pendingMagicMomentId} onInitialMomentHandled={()=>setPendingMagicMomentId(null)} onSendInvitationMessage={sendMagicMomentInviteMessage} onBack={()=>setTab('Chats')} onOpenProfile={()=>setTab('You')} onOpenChat={(chat:any)=>openChat(chat)}/>:null}
     {tab==='AI'?<View style={{flex:1,paddingHorizontal:14,paddingTop:14,paddingBottom:10}}>
       <View style={{backgroundColor:C.mint,borderRadius:18,padding:15,marginBottom:10}}>
