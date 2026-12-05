@@ -6759,7 +6759,7 @@ function GuftinApp() {
         </View>
         <ScrollView contentContainerStyle={{padding:14,paddingBottom:30}}>
           <Text style={{fontSize:13,fontWeight:'900',color:C.ink,marginBottom:8}}>1 · Guftin Official Store</Text>
-          <Btn onPress={()=>{setShoppingStoreDirectoryOpen(false);void openBusinessStore(officialOwnerId);}} style={{flexDirection:'row',alignItems:'center',gap:11,backgroundColor:C.white,borderRadius:15,borderWidth:1.5,borderColor:'#dfbd62',padding:12,marginBottom:13}}>
+          <Btn disabled={!officialOwnerId} onPress={()=>{setShoppingStoreDirectoryOpen(false);if(officialOwnerId)void openBusinessStore(officialOwnerId);}} style={{flexDirection:'row',alignItems:'center',gap:11,backgroundColor:C.white,borderRadius:15,borderWidth:1.5,borderColor:'#dfbd62',padding:12,marginBottom:13}}>
             <View style={{width:48,height:48,borderRadius:14,backgroundColor:'#e8f6ee',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:27}}>♛</Text></View>
             <View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontWeight:'900',fontSize:13,color:C.ink}}>Guftin Official Store</Text><OfficialTickBadge/></View><Text style={{fontSize:10,color:C.muted,marginTop:3}}>Official Guftin products and listings</Text></View>
             <Text style={{fontSize:21,color:C.green}}>›</Text>
