@@ -1385,6 +1385,27 @@ function GuftinApp() {
     const {data,error}=await supabase.storage.from('business-store-media').createSignedUrl(path,60*60*24);
     return error||!data?.signedUrl?null:data.signedUrl;
   },[]);
+  const cacheBusinessImage=useCallback(async(path:string,cacheKey:string):Promise<string|null>=>{
+    if(!path)return null;
+    const safeKey=String(cacheKey||'image').replace(/[^a-z0-9_-]/gi,'_').slice(0,110);
+    const localFile=new File(Paths.document,'guftin-business-'+safeKey+'.cache');
+    if(localFile.exists)return localFile.uri;
+    try{
+      const signedUrl=await getSignedBusinessMediaUrl(path);
+      if(!signedUrl)return null;
+      const response=await fetch(signedUrl);
+      if(!response.ok)throw new Error('Business image download failed.');
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      if(bytes.byteLength>8*1024*1024){bytes.fill(0);return signedUrl;}
+      if(!localFile.exists)localFile.create();
+      await localFile.write(bytes);
+      bytes.fill(0);
+      return localFile.uri;
+    }catch(error:any){
+      console.warn('Business image offline cache:',error?.message||error);
+      return await getSignedBusinessMediaUrl(path);
+    }
+  },[getSignedBusinessMediaUrl]);
 
   useEffect(()=>{
     let active=true;
@@ -3782,9 +3803,9 @@ function GuftinApp() {
       ]);
       if(cm.error)throw cm.error;if(pr.error)throw pr.error;if(bp.error)throw bp.error;if(stores.error)throw stores.error;
       setHubCommunities((cm.data||[]).map((r:any)=>({...((Array.isArray(r.kc_communities)?r.kc_communities[0]:r.kc_communities)||{}),role:r.role})).filter((x:any)=>x.id));
-      const productsWithImages=await Promise.all((pr.data||[]).map(async(row:any)=>({...row,image_signed_url:row.image_path?await getSignedBusinessMediaUrl(row.image_path):null})));
-      const storesWithLogos=await Promise.all((stores.data||[]).map(async(row:any)=>({...row,logo_signed_url:row.logo_path?await getSignedBusinessMediaUrl(row.logo_path):null})));
-      const myProfile=bp.data?{...bp.data,logo_signed_url:bp.data.logo_path?await getSignedBusinessMediaUrl(bp.data.logo_path):null}:null;
+      const productsWithImages=await Promise.all((pr.data||[]).map(async(row:any)=>({...row,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id):null})));
+      const storesWithLogos=await Promise.all((stores.data||[]).map(async(row:any)=>({...row,logo_signed_url:row.logo_path?await cacheBusinessImage(row.logo_path,'store-'+row.user_id):null})));
+      const myProfile=bp.data?{...bp.data,logo_signed_url:bp.data.logo_path?await cacheBusinessImage(bp.data.logo_path,'store-'+bp.data.user_id):null}:null;
       setHubBusinessProducts(productsWithImages);setMyBusinessProfile(myProfile);setHubBusinessStores(storesWithLogos);
       void AsyncStorage.setItem(hubCacheKey,JSON.stringify({communities:(cm.data||[]).map((r:any)=>({...((Array.isArray(r.kc_communities)?r.kc_communities[0]:r.kc_communities)||{}),role:r.role})).filter((x:any)=>x.id),products:productsWithImages,stores:storesWithLogos,myProfile})).catch(()=>{});
     }catch(e:any){console.warn('Updates hub load:',e?.message||e);}finally{setHubLoading(false);}
@@ -3922,22 +3943,34 @@ function GuftinApp() {
   };
   const openBusinessStore=async(ownerId:string)=>{
     if(!ownerId)return;
-    setSelectedBusinessStore({user_id:ownerId,store_name:'Business store'});setBusinessStoreLoading(true);setBusinessStoreProducts([]);
+    const cacheKey='guftin-cache-business-store:'+session?.user?.id+':'+ownerId;
+    setSelectedBusinessStore({user_id:ownerId,store_name:ownerId===officialOwnerId?'Guftin Official Store':'Business store'});setBusinessStoreLoading(true);setBusinessStoreProducts([]);
     try{
-      const productQuery=supabase.from('kc_business_products').select('id,owner_id,title,description,price,currency_code,availability,image_path,is_published,created_at').eq('owner_id',ownerId).order('created_at',{ascending:false}).limit(80);
+      const cachedRaw=await AsyncStorage.getItem(cacheKey);
+      if(cachedRaw){
+        const cached=JSON.parse(cachedRaw);
+        if(cached?.profile&&Array.isArray(cached.products)){
+          setSelectedBusinessStore(cached.profile);setBusinessStoreProducts(cached.products);setBusinessStoreLoading(false);
+        }
+      }
+    }catch(error:any){console.warn('Store offline cache could not be read:',error?.message||error);}
+    if(!onlineRef.current){setBusinessStoreLoading(false);return;}
+    try{
+      const productQuery=supabase.from('kc_business_products').select('id,owner_id,title,description,price,currency_code,availability,image_path,is_published,created_at,updated_at').eq('owner_id',ownerId).order('created_at',{ascending:false}).limit(80);
       if(ownerId!==session?.user?.id)productQuery.eq('is_published',true);
       const [profileResult,productsResult]=await Promise.all([
-        supabase.from('kc_business_profiles').select('user_id,store_name,description,contact_email,contact_phone,contact_username,currency_code,logo_path,tagline').eq('user_id',ownerId).maybeSingle(),
-        productQuery
+        supabase.from('kc_business_profiles').select('user_id,store_name,description,contact_email,contact_phone,contact_username,currency_code,logo_path,tagline').eq('user_id',ownerId).maybeSingle(),productQuery
       ]);
       if(profileResult.error)throw profileResult.error;if(productsResult.error)throw productsResult.error;
-      const profile:any=profileResult.data||{user_id:ownerId,store_name:'Business store',description:'No public store profile has been added yet.',logo_path:null,contact_phone:null,contact_email:null};
-      const logoUrl=profile.logo_path?await getSignedBusinessMediaUrl(profile.logo_path):null;
-      setSelectedBusinessStore({...profile,logo_signed_url:logoUrl});
-      const products=await Promise.all((productsResult.data||[]).map(async(row:any)=>({...row,image_signed_url:row.image_path?await getSignedBusinessMediaUrl(row.image_path):null})));
-      setBusinessStoreProducts(products);
-    }catch(error:any){Alert.alert('Business store could not open',error?.message||'Please try again.');setSelectedBusinessStore(null);}
-    finally{setBusinessStoreLoading(false);}
+      const profile:any=profileResult.data||{user_id:ownerId,store_name:ownerId===officialOwnerId?'Guftin Official Store':'Business store',description:'No public store profile has been added yet.',logo_path:null,contact_phone:null,contact_email:null};
+      const logoUrl=profile.logo_path?await cacheBusinessImage(profile.logo_path,'store-'+ownerId):null;
+      const profileWithLogo={...profile,logo_signed_url:logoUrl};setSelectedBusinessStore(profileWithLogo);
+      const products=await Promise.all((productsResult.data||[]).map(async(row:any)=>({...row,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id):null})));
+      setBusinessStoreProducts(products);void AsyncStorage.setItem(cacheKey,JSON.stringify({profile:profileWithLogo,products})).catch(()=>{});
+    }catch(error:any){
+      if(!businessStoreProducts.length)Alert.alert('Business store could not open',error?.message||'Please try again.');
+      else console.warn('Could not refresh cached business store:',error?.message||error);
+    }finally{setBusinessStoreLoading(false);}
   };
   useEffect(()=>{
     if(!session?.user?.id||!pendingBusinessStoreOwner)return;
@@ -4043,6 +4076,31 @@ function GuftinApp() {
     }catch(e:any){Alert.alert('Product not saved',e?.message||'Please try again.');}
     finally{setProductBusy(false);}
   };
+  const deleteBusinessProduct=async(product:any)=>{
+    if(!product?.id||product.owner_id!==session?.user?.id)return;
+    Alert.alert('Delete this product?','This product will be removed from your Guftin store.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Delete product',style:'destructive',onPress:()=>void (async()=>{
+        try{await upgrade20.deleteBusinessProduct(product.id);setSelectedBusinessProduct(null);await loadUpdatesHub();await openBusinessStore(session.user.id);Alert.alert('Product deleted','The product has been removed from your store.');}
+        catch(error:any){Alert.alert('Product not deleted',error?.message||'Please try again.');}
+      })()}
+    ]);
+  };
+  const placeBusinessOrder=async(product:any)=>{
+    if(!isOnline||!onlineRef.current){Alert.alert('Internet required','Saved products can be browsed offline, but orders can only be placed online.');return;}
+    if(!product?.id||product.store_owner_id===session?.user?.id||businessOrderBusy)return;
+    const quantity=Number(businessOrderQuantity);
+    if(!Number.isInteger(quantity)||quantity<1||quantity>99){Alert.alert('Quantity not valid','Choose a quantity between 1 and 99.');return;}
+    setBusinessOrderBusy(true);
+    try{
+      const {data,error}=await supabase.rpc('kc_place_business_order',{p_product_id:product.id,p_quantity:quantity});
+      if(error)throw error;
+      const orderId=typeof data==='string'?data:(data?.order_id||data?.id||'');
+      setSelectedBusinessProduct(null);Alert.alert('Order placed',`Your order has been recorded${orderId?' · '+String(orderId).slice(0,8):''}. The store owner can review it and contact you.`);
+    }catch(error:any){Alert.alert('Order not placed',error?.message||'Please reconnect and try again.');}
+    finally{setBusinessOrderBusy(false);}
+  };
+
   const contactBusinessSeller=async(product?:any)=>{
     const phone=String(selectedBusinessStore?.contact_phone||'').replace(/[^0-9]/g,'');
     const username=String(selectedBusinessStore?.contact_username||'').trim().replace(/^@/,'');
