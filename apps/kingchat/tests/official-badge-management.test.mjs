@@ -14,10 +14,10 @@ const emailDocs = readFileSync(path.join(root, 'docs', 'email-otp-setup.md'), 'u
 const emailTemplateConfigurator = readFileSync(path.join(root, 'scripts', 'configure-official-badge-email-template.mjs'), 'utf8');
 
 describe('Guftin Official badge application and owner controls', () => {
-  it('limits badge management to the verified Guftin Official owner and uses the requested three-second chat hold', () => {
+  it('limits badge management to the verified Guftin Official owner and uses the requested one-second chat hold', () => {
     assert.match(app, /action:'status'/);
     assert.match(app, /setCanManageOfficialBadges\(isOwner\)/);
-    assert.ok(app.includes("canManageOfficialBadges&&item.kind==='direct'?3000:420"));
+    assert.ok(app.includes("canManageOfficialBadges&&item.kind==='direct'?1000:420"));
     assert.match(app, /Give Official badge/);
     assert.match(app, /Remove Official badge/);
     assert.match(edge, /const isOwner = actor\.id === ownerId/);
