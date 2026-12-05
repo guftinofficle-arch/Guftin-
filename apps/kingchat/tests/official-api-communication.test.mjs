@@ -36,7 +36,7 @@ describe('Guftin Official one-way API communication', () => {
   it('allows only the verified Official owner to toggle per-user API Communication after the user follows the Official channel', () => {
     assert.match(migration, /create or replace function public\.kc_set_official_api_communication/);
     assert.ok(migration.includes("lower(u.email) = 'guftinofficle@gmail.com'"));
-    assert.match(migration, /official_api_enabled = p_enabled/);
+    assert.ok(migration.includes("set official_api_enabled = coalesce(p_enabled, false)"));
     assert.match(migration, /kc_channels/);
     assert.match(migration, /kc_conversation_members/);
     assert.match(migration, /follow Guftin Official/i);
