@@ -209,10 +209,6 @@ Deno.serve(async (req: Request) => {
     if (currentBadgeError) return json({ error: "Could not check the Official account badge status." }, 500);
     if (currentBadge) return json({ error: "The Guftin Official account already has its Official tick." }, 409);
 
-    let key: string;
-    try { key = publicKey(); }
-    catch { return json({ error: "Supabase email verification is not configured." }, 503); }
-
     const now = Date.now();
     const { data: recent, error: recentError } = await admin.from("kc_official_badge_challenges")
       .select("id,created_at").eq("requested_by", ownerId)
@@ -241,16 +237,9 @@ Deno.serve(async (req: Request) => {
       }).select("id,expires_at").single();
     if (challengeError || !challenge) return json({ error: "Could not prepare the Official account verification." }, 500);
 
-    // The owner self-verification route deliberately uses the existing
-    // Recovery OTP template because the project's Reset Password code email
-    // is already confirmed to deliver. The code is only verified below;
-    // this flow never calls updateUser({ password }) or changes the password.
-    const authClient = createIsolatedAuthClient(url, key);
-    const { error: sendError } = await authClient.auth.resetPasswordForEmail(OFFICIAL_EMAIL);
-    if (sendError) {
-      await admin.from("kc_official_badge_challenges").update({ expires_at: new Date().toISOString() }).eq("id", challenge.id);
-      return json({ error: sendError.message || "Could not send a code to Guftin Official email." }, 502);
-    }
+    // The signed-in app sends a dedicated Reauthentication OTP with
+    // auth.reauthenticate() after this challenge is created. This keeps the
+    // Official Tick email separate from the shared Password Recovery template.
     return json({
       challenge_id: challenge.id,
       target_name: targetName,
