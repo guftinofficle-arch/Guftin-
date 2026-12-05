@@ -1634,7 +1634,7 @@ function GuftinApp() {
     void AsyncStorage.setItem(profileCacheKey,JSON.stringify(data)).catch(()=>{});
     const {data:ownActiveBadge}=await supabase.from('kc_official_badges')
       .select('user_id').eq('user_id',session.user.id).maybeSingle();
-    const ownBadgeActive=!!ownActiveBadge;
+    const ownBadgeActive=!!ownActiveBadge||session.user.id===officialOwnerId||canManageOfficialBadges;
     setProfileIsOfficialBadge(ownBadgeActive);
     void AsyncStorage.setItem('guftin-cache-official-badge:'+session.user.id,ownBadgeActive?'1':'0').catch(()=>{});
     setProfileName(data?.display_name||session.user.user_metadata?.display_name||'');
@@ -1646,7 +1646,7 @@ function GuftinApp() {
     if(data?.avatar_url){setProfileAvatarUrl(await getSignedMediaUrl(data.avatar_url)||'');}
     else setProfileAvatarUrl('');
     setProfileReady(true);
-  },[session,getSignedMediaUrl]);
+  },[session,getSignedMediaUrl,officialOwnerId,canManageOfficialBadges]);
 
   const loadInbox=useCallback(async()=>{
     if(!session) return;
@@ -1767,7 +1767,7 @@ function GuftinApp() {
         return {id:row.conversation_id,name,avatar:initials(name),avatarUrl,color:colorFor(name),last:preview,
           time:last?timeLabel(last.created_at):'',unread,online:!!peer?.is_online,kind:conv.kind||'direct',
           lastAt:last?new Date(last.created_at).getTime():new Date(conv.updated_at||row.joined_at).getTime(),
-          peerId:conv.kind==='direct'?peer?.id:undefined,isSelfChat,isOfficialBadge:(isSelfChat&&session.user.id===officialOwnerId)||(conv.kind==='direct'&&officialBadgeUserIds.has(peer?.id))||(conv.kind==='group'&&!!officialOwnerId&&conv.created_by===officialOwnerId),
+          peerId:conv.kind==='direct'?peer?.id:undefined,isSelfChat,isOfficialBadge:(isSelfChat&&session.user.id===officialOwnerId)||(conv.kind==='direct'&&(officialBadgeUserIds.has(peer?.id)||peer?.id===officialOwnerId))||(conv.kind==='group'&&!!officialOwnerId&&conv.created_by===officialOwnerId),
           isOfficial:!!channel?.is_official,isVerified:!!channel?.is_verified,isChannelOwner:channel?.owner_id===session.user.id,
           inviteCode:channel?.invite_code,isPublic:channel?.is_public!==false,ownerId:channel?.owner_id||conv.created_by,description:channel?.description||'',
           hasConversationActivity:!!last&&!!last.sender_id&&last.message_type!=='system',hasCallActivity:callActivityIds.has(row.conversation_id)};
@@ -3305,7 +3305,7 @@ function GuftinApp() {
     try{
       const {data,error}=await supabase.functions.invoke('official-badge-control',{body:{action:'my_status'}});
       if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not refresh your Official badge status.'));
-      setProfileIsOfficialBadge(data?.hasBadge===true);
+      setProfileIsOfficialBadge(data?.hasBadge===true||canManageOfficialBadges||session.user.id===officialOwnerId);
       setMyOfficialBadgeApplication(data?.application||null);
       void AsyncStorage.setItem('guftin-cache-official-badge:'+session.user.id,data?.hasBadge?'1':'0').catch(()=>{});
     }catch(error:any){
@@ -3592,7 +3592,7 @@ function GuftinApp() {
     if(!session?.user?.id||!isOnline)return;
     void loadMyOfficialBadgeStatus();
     if(canManageOfficialBadges)void loadOfficialBadgeApplications();
-  },[session?.user?.id,canManageOfficialBadges,isOnline]);
+  },[session?.user?.id,canManageOfficialBadges,officialOwnerId,isOnline]);
 
   const openChatActions=(item:Chat)=>{
     const options:any[]=[];
