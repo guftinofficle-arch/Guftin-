@@ -210,8 +210,7 @@ $function$;
 revoke all on function private.kc_guard_official_api_message_sender()
   from public, anon, authenticated;
 
-drop table if exists public.kc_business_orders cascade;
-create table public.kc_business_orders (
+create table if not exists public.kc_business_orders (
   id uuid primary key default gen_random_uuid(),
   buyer_id uuid not null references auth.users(id) on delete cascade,
   seller_id uuid not null references auth.users(id) on delete cascade,
@@ -226,11 +225,11 @@ create table public.kc_business_orders (
   created_at timestamptz not null default now()
 );
 
-create index kc_business_orders_buyer_created_idx
+create index if not exists kc_business_orders_buyer_created_idx
   on public.kc_business_orders(buyer_id, created_at desc);
-create index kc_business_orders_seller_created_idx
+create index if not exists kc_business_orders_seller_created_idx
   on public.kc_business_orders(seller_id, created_at desc);
-create index kc_business_orders_product_id_idx
+create index if not exists kc_business_orders_product_id_idx
   on public.kc_business_orders(product_id);
 
 alter table public.kc_business_orders enable row level security;
