@@ -369,9 +369,8 @@ Deno.serve(async (req: Request) => {
     const otpUser = otpAuth.data?.user;
     const passwordUser = passwordAuth.data?.user;
     const challengeTime = Math.floor(new Date(challenge.created_at).getTime() / 1000);
-    // Both email OTP verification paths mint an OTP-authenticated session.
-    // The owner path uses the Recovery email template, but verifyOtp(type:
-    // "recovery") still records the AMR method as "otp".
+    // Member badge changes use the Magic Link OTP template; owner self-checks
+    // use the dedicated Reauthentication template. Both produce a fresh OTP AMR.
     const otpMethod = "otp";
     const otpFresh = !otpAuth.error && otpUser?.id === ownerId &&
       String(otpUser.email || "").toLowerCase() === OFFICIAL_EMAIL &&
