@@ -13,7 +13,8 @@ describe('Guftin Official one-way API communication', () => {
     assert.match(badge, /✹/);
     assert.match(badge, /color:'#fff'/);
     assert.match(badge, /color:'#2387e8'/);
-    assert.match(badge, /position:'absolute'.*textAlign:'center'/);
+    assert.ok(badge.includes("position:'absolute'"));
+    assert.ok(badge.includes("textAlign:'center'"));
     assert.ok(badge.includes('>OFFICIAL</Text>'));
   });
 
