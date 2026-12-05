@@ -6366,6 +6366,7 @@ function GuftinApp() {
              <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{fontSize:9,color:'#f8dfa0',fontWeight:'900',letterSpacing:1}}>✦ GUFTIN MAGIC MOMENT</Text><Text style={{fontSize:19}}>{parseMagicMomentCard(item.body).kind==='wedding_anniversary'?'💍':'🎂'}</Text></View>
              <Text style={{fontSize:19,fontWeight:'900',color:'#fff7d8',marginTop:12}}>{parseMagicMomentCard(item.body).kind==='wedding_anniversary'?'Wedding Anniversary':'Birthday Surprise'}</Text>
              <Text style={{fontSize:16,fontWeight:'900',color:'#ffdc7e',marginTop:4}}>{parseMagicMomentCard(item.body).personName||parseMagicMomentCard(item.body).title}</Text>
+             {parseMagicMomentCard(item.body).coverUrl?<Image source={{uri:parseMagicMomentCard(item.body).coverUrl}} style={{width:'100%',height:132,borderRadius:11,marginTop:10}} resizeMode="cover"/>:null}
              {parseMagicMomentCard(item.body).age?<Text style={{fontSize:12,color:'#fff7d8',marginTop:4}}>Turning {parseMagicMomentCard(item.body).age}</Text>:null}
              {parseMagicMomentCard(item.body).anniversaryYears?<Text style={{fontSize:12,color:'#fff7d8',marginTop:4}}>{parseMagicMomentCard(item.body).anniversaryYears} Years of Love</Text>:null}
              {parseMagicMomentCard(item.body).eventDate?<Text style={{fontSize:11,color:'#f6e8c3',marginTop:8}}>📅 {new Date(parseMagicMomentCard(item.body).eventDate+'T12:00:00').toLocaleDateString()}</Text>:null}
