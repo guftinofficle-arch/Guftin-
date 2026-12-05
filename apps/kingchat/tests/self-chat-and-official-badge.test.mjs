@@ -32,6 +32,8 @@ describe('Guftin You chat and Official identity badge', () => {
     assert.match(app, /Message yourself · notes, links and files/);
     assert.match(app, /isSelfChat===true/);
     assert.match(app, /Number\(!!b\.isSelfChat\)/);
+    assert.match(app, /const selfChatAlreadyListed=chats\.some\(chat=>chat\.isSelfChat===true\)/);
+    assert.match(app, /const showSelfChatShortcut=selfChatSearchMatches/);
   });
 
   it('keeps self chat available for text and media but does not offer calls', () => {
