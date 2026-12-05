@@ -973,9 +973,13 @@ function VerifiedBadge({label='Verified account'}:{label?:string}) {
 
 function OfficialTickBadge({label='Guftin Official verified account'}:{label?:string}) {
   return <View accessible accessibilityRole="image" accessibilityLabel={label} style={{flexDirection:'row',alignItems:'center',gap:3,marginLeft:3}}>
-    <View style={{width:24,height:24,borderRadius:12,backgroundColor:'#16a45c',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#e4fff0',elevation:2}}>
-      <Text pointerEvents="none" style={{position:'absolute',width:28,height:28,textAlign:'center',textAlignVertical:'center',includeFontPadding:false,fontSize:27,lineHeight:28,color:'#fff',fontWeight:'900',textShadowColor:'#087b43',textShadowRadius:1}}>✹</Text>
-      <Text style={{position:'absolute',width:22,height:22,textAlign:'center',textAlignVertical:'center',includeFontPadding:false,fontSize:15,lineHeight:22,color:'#2387e8',fontWeight:'900',textShadowColor:'#fff',textShadowRadius:2}}>✓</Text>
+    <View style={{width:24,height:24,borderRadius:12,backgroundColor:'#16a45c',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#e4fff0',elevation:2,overflow:'visible'}}>
+      <View pointerEvents="none" style={{position:'absolute',left:-2,top:-2,width:28,height:28,alignItems:'center',justifyContent:'center'}}>
+        <Text style={{fontSize:27,lineHeight:28,includeFontPadding:false,textAlign:'center',textAlignVertical:'center',color:'#fff',fontWeight:'900',textShadowColor:'#087b43',textShadowRadius:1}}>✹</Text>
+      </View>
+      <View pointerEvents="none" style={{position:'absolute',left:1,top:1,width:22,height:22,alignItems:'center',justifyContent:'center'}}>
+        <Text style={{fontSize:15,lineHeight:22,includeFontPadding:false,textAlign:'center',textAlignVertical:'center',color:'#2387e8',fontWeight:'900',textShadowColor:'#fff',textShadowRadius:2}}>✓</Text>
+      </View>
     </View>
     <Text style={{fontSize:8,lineHeight:11,color:'#2387e8',fontWeight:'900',letterSpacing:.55}}>OFFICIAL</Text>
   </View>;
