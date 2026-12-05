@@ -34,6 +34,7 @@ describe('Magic Moments celebration flow', () => {
   it('supports wedding anniversaries with couple names, wedding date, year count and their own themes', () => {
     assert.match(screen, /id:'wedding_anniversary',title:'Wedding Anniversary'/);
     assert.match(screen, /COUPLE NAMES/);
+    assert.match(screen, /COUPLE PHOTO \(OPTIONAL\)/);
     assert.match(screen, /WEDDING DATE/);
     assert.match(screen, /ANNIVERSARY NUMBER \/ YEARS OF MARRIAGE/);
     assert.match(screen, /Golden Rings/);
