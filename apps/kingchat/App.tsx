@@ -1338,6 +1338,10 @@ function GuftinApp() {
   const [selectedBusinessStore,setSelectedBusinessStore]=useState<any>(null);
   const [businessStoreProducts,setBusinessStoreProducts]=useState<any[]>([]);
   const [businessStoreLoading,setBusinessStoreLoading]=useState(false);
+  const [shoppingStoreDirectoryOpen,setShoppingStoreDirectoryOpen]=useState(false);
+  const [shoppingStoreSearch,setShoppingStoreSearch]=useState('');
+  const [businessOrderQuantity,setBusinessOrderQuantity]=useState('1');
+  const [businessOrderBusy,setBusinessOrderBusy]=useState(false);
   const [channelsLoading,setChannelsLoading]=useState(false);
   const [channelSearch,setChannelSearch]=useState('');
   const [channelCreateOpen,setChannelCreateOpen]=useState(false);
@@ -3632,8 +3636,8 @@ function GuftinApp() {
       const nextEnabled=data===true;
       setChats(previous=>previous.map(item=>item.id===chat.id?{...item,officialApiEnabled:nextEnabled}:item));
       Alert.alert('API Communication',nextEnabled
-        ?'ON — Guftin Official can now send messages to this member.'
-        :'OFF — Guftin Official cannot send messages to this member.');
+        ?'ON — This member can now reply to Guftin Official. You can always send messages to them.'
+        :'OFF — This member cannot reply to Guftin Official. You can still send messages to them.');
     }catch(error:any){
       Alert.alert('API Communication not changed',error?.message||'This member may need to follow Guftin Official first.');
     }
@@ -3738,6 +3742,17 @@ function GuftinApp() {
     };
     void openChat(chat);
     void recordChannelAnalyticsEvent(supabase,channel.conversation_id,session.user.id,'view').catch(error=>console.warn('Channel view analytics unavailable:',error?.message||error));
+  };
+
+  const openOfficialBroadcastChat=async()=>{
+    if(!session?.user?.id)return;
+    try{
+      const {data,error}=await supabase.from('kc_channels').select('conversation_id,owner_id,title,description,logo_path,invite_code,is_public,is_official,is_verified,handle').eq('handle','guftin-official').eq('is_official',true).maybeSingle();
+      if(error)throw error;
+      if(!data?.conversation_id)throw new Error('The Guftin Official Broadcast channel is not available yet.');
+      const logoUrl=data.logo_path?await getSignedMediaUrl(data.logo_path):null;
+      openChannelChat({...data,title:data.title||'Guftin Official',logo_signed_url:logoUrl});
+    }catch(error:any){Alert.alert('Official Broadcast could not open',error?.message||'Please try again.');}
   };
 
   const loadUpdatesHub=useCallback(async()=>{
@@ -4444,12 +4459,8 @@ function GuftinApp() {
     // string override (used by the Schedule composer); otherwise send the draft.
     const body=(typeof bodyOverride==='string'?bodyOverride:draft).trim();
     if(!body||!active||!session||sending||clearingConversationIds.current.has(active.id))return;
-    if(active.isOfficialDirect&&session.user.id!==officialOwnerId){
-      Alert.alert('Official chat is read-only','Only Guftin Official can send messages in this chat.');
-      return;
-    }
-    if(active.isOfficialDirect&&!active.officialApiEnabled){
-      Alert.alert('API Communication is OFF','Turn on API Communication from this member chat options before sending.');
+    if(active.isOfficialDirect&&session.user.id!==officialOwnerId&&!active.officialApiEnabled){
+      Alert.alert('Replies are OFF','Guftin Official has not enabled replies for your account yet.');
       return;
     }
     if(active.kind==='channel'||active.kind==='announcement'){
@@ -6312,8 +6323,8 @@ function GuftinApp() {
 
   if(active){
     const list=messages[active.id]||[];
-    const officialReadOnly=!!active.isOfficialDirect&&session.user.id!==officialOwnerId;
-    const officialApiNeedsEnable=!!active.isOfficialDirect&&session.user.id===officialOwnerId&&!active.officialApiEnabled;
+    const officialReadOnly=!!active.isOfficialDirect&&session.user.id!==officialOwnerId&&!active.officialApiEnabled;
+    const officialApiNeedsEnable=false;
     return <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={Platform.OS==='ios'?insets.top:0}>
       <SafeAreaView edges={chatKeyboardVisible?['top','left','right']:['top','left','right','bottom']} style={{flex:1,backgroundColor:'#fbf5eb'}}>
       <StatusBar barStyle="light-content" backgroundColor="#078b55"/>
@@ -6387,7 +6398,7 @@ function GuftinApp() {
         </TouchableOpacity>}/>
       <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:9,paddingVertical:9,gap:7,backgroundColor:'#fff',borderTopLeftRadius:24,borderTopRightRadius:24,borderTopWidth:1,borderColor:'#eee8df',elevation:6,shadowColor:'#8c806c',shadowOpacity:.12,shadowRadius:8,shadowOffset:{width:0,height:-3}}}>
         {officialReadOnly
-          ?<Text style={{flex:1,textAlign:'center',fontSize:12,color:C.muted,fontWeight:'800',paddingVertical:12}}>Follow Guftin Official to receive messages. Only Guftin Official can send in this chat.</Text>
+          ?<Text style={{flex:1,textAlign:'center',fontSize:12,color:C.muted,fontWeight:'800',paddingVertical:12}}>Replies are OFF for this account. Only Guftin Official can send messages here.</Text>
           :officialApiNeedsEnable
             ?<Text style={{flex:1,textAlign:'center',fontSize:12,color:C.muted,fontWeight:'800',paddingVertical:12}}>Message sending is only available from Guftin Official after API Communication is turned ON.</Text>
             :(active.kind==='channel'||active.kind==='announcement')&&!active.isChannelOwner
@@ -6553,6 +6564,11 @@ function GuftinApp() {
               {chatFolders.map((folder:any)=><Btn key={folder.id} onPress={()=>setActiveFolderId(folder.id)} style={{paddingHorizontal:14,paddingVertical:9,borderRadius:20,backgroundColor:activeFolderId===folder.id?C.green:C.paper}}><Text style={{color:activeFolderId===folder.id?'#fff':C.ink,fontWeight:'900',fontSize:11}}>{folder.title}</Text></Btn>)}
               <Btn onPress={()=>{setFolderTargetChat(null);setFolderTitle('');setFolderModalVisible(true);}} style={{paddingHorizontal:14,paddingVertical:9,borderRadius:20,backgroundColor:C.mint}}><Text style={{color:C.green,fontWeight:'900',fontSize:11}}>＋ Folder</Text></Btn>
             </ScrollView>
+            <Btn onPress={()=>void openOfficialBroadcastChat()} style={{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderRadius:16,backgroundColor:'#eaf4ff',borderWidth:1,borderColor:'#d2e6ff',marginBottom:9}}>
+              <View style={{width:42,height:42,borderRadius:14,backgroundColor:'#176fc1',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:'#fff'}}>✦</Text></View>
+              <View style={{flex:1}}><Text style={{fontSize:14,fontWeight:'900',color:'#155b9d'}}>Guftin Official Broadcast</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>{session.user.id===officialOwnerId?'One message to all Guftin accounts':'Official updates · Replies are disabled'}</Text></View>
+              <Text style={{fontSize:22,color:'#176fc1',fontWeight:'700'}}>›</Text>
+            </Btn>
             {showSelfChatSearchResult?<Btn onPress={()=>void openSelfChat()} style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:16,backgroundColor:C.white,borderWidth:1,borderColor:C.line,marginBottom:9}}>
               <Avatar label={initials(profile?.display_name||'You')} color={C.green} size={44} uri={profileAvatarUrl}/>
               <View style={{flex:1}}><Text style={{fontSize:14,fontWeight:'900',color:C.ink}}>You</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Your personal chat · @{profile?.username||'username'}</Text></View>
@@ -6575,7 +6591,7 @@ function GuftinApp() {
             <Text style={{fontSize:18,color:'#28785b',fontWeight:'800',fontStyle:'italic'}}>Chat Freely · Connect Always</Text>
             <View style={{width:90,height:3,borderRadius:3,backgroundColor:'#8bd9ad',marginTop:10}}/>
           </View>:null}
-          renderItem={({item})=>item.__karaboz?<Btn onPress={()=>openKarabozAI()} onLongPress={()=>Alert.alert('Karaboz AI', 'Remove Karaboz AI from this chat list? The floating AI shortcut will remain available.',[{text:'Cancel',style:'cancel'},{text:'Remove from list',style:'destructive',onPress:()=>setAiChatRowDismissed(true)}])} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:C.mint,marginBottom:9,borderWidth:1,borderColor:'#c8efd5'}}><View style={{width:48,height:48,borderRadius:24,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff',fontWeight:'900'}}>✦</Text></View><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink,fontSize:14}}>Karaboz AI</Text><Text numberOfLines={1} style={{fontSize:12,color:C.muted,marginTop:5}}>{item.last}</Text></View><Text style={{fontSize:20,color:C.green,fontWeight:'900'}}>›</Text></Btn>:<Btn onPress={()=>openChat(item)} onLongPress={()=>openChatActions(item)} delayLongPress={item.isOfficialDirect&&session.user.id===officialOwnerId?450:canManageOfficialBadges&&item.kind==='direct'?3000:420} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:item.unread>0?'#d9f8e3':C.white,marginBottom:9,borderWidth:1,borderColor:item.unread>0?'#c8efd5':C.line}}>
+          renderItem={({item})=>item.__karaboz?<Btn onPress={()=>openKarabozAI()} onLongPress={()=>Alert.alert('Karaboz AI', 'Remove Karaboz AI from this chat list? The floating AI shortcut will remain available.',[{text:'Cancel',style:'cancel'},{text:'Remove from list',style:'destructive',onPress:()=>setAiChatRowDismissed(true)}])} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:C.mint,marginBottom:9,borderWidth:1,borderColor:'#c8efd5'}}><View style={{width:48,height:48,borderRadius:24,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff',fontWeight:'900'}}>✦</Text></View><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink,fontSize:14}}>Karaboz AI</Text><Text numberOfLines={1} style={{fontSize:12,color:C.muted,marginTop:5}}>{item.last}</Text></View><Text style={{fontSize:20,color:C.green,fontWeight:'900'}}>›</Text></Btn>:<Btn onPress={()=>openChat(item)} onLongPress={()=>openChatActions(item)} delayLongPress={item.isOfficialDirect&&session.user.id===officialOwnerId?1000:canManageOfficialBadges&&item.kind==='direct'?1000:420} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:item.unread>0?'#d9f8e3':C.white,marginBottom:9,borderWidth:1,borderColor:item.unread>0?'#c8efd5':C.line}}>
             <Avatar label={item.avatar} color={item.color} online={item.online} uri={item.avatarUrl}/>
             <View style={{flex:1,paddingBottom:2,paddingTop:2}}>
               <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><View style={{flexDirection:'row',alignItems:'center',gap:4,flex:1}}><Text numberOfLines={1} style={{fontWeight:'800',color:C.ink,fontSize:14}}>{item.name}</Text>{<>{item.isOfficial||item.isOfficialBadge?<OfficialTickBadge/>:item.isVerified?<VerifiedBadge label="Verified channel"/>:null}</>}</View><Text style={{fontSize:10,color:C.muted}}>{item.time}</Text></View>
