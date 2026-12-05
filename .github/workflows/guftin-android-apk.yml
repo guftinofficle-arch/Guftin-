@@ -9,6 +9,7 @@ on:
       - release/guftin-v1.5.7-no-email-verification
       - feature/guftin-20-feature-upgrade
       - feature/guftin-chat-memories-2026-11-28
+      - feature/guftin-official-permissions-store-hub-2026-12-05
     paths:
       - "apps/kingchat/**"
       - ".github/workflows/guftin-android-apk.yml"
