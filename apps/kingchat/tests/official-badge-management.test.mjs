@@ -17,7 +17,7 @@ describe('Guftin Official badge application and owner controls', () => {
   it('limits badge management to the verified Guftin Official owner and uses the requested three-second chat hold', () => {
     assert.match(app, /action:'status'/);
     assert.match(app, /setCanManageOfficialBadges\(isOwner\)/);
-    assert.match(app, /delayLongPress=\{canManageOfficialBadges&&item\.kind==='direct'\?3000:420\}/);
+    assert.ok(app.includes("canManageOfficialBadges&&item.kind==='direct'?3000:420"));
     assert.match(app, /Give Official badge/);
     assert.match(app, /Remove Official badge/);
     assert.match(edge, /const isOwner = actor\.id === ownerId/);
@@ -192,13 +192,13 @@ describe('Guftin Official badge application and owner controls', () => {
   });
 
   it('keeps the You self-chat discoverable only through the account username search result', () => {
-    assert.match(app, /supabase\\.rpc\\('kc_start_self_conversation'\\)/);
+    assert.ok(app.includes("supabase.rpc('kc_start_self_conversation')"));
     assert.match(app, /name:'You'/);
     assert.match(app, /const ownUsernameSearchMatches/);
-    assert.match(app, /showSelfChatSearchResult\\?/);
-    assert.match(app, /String\\(profile\\?\\.username\\)\\.toLowerCase\\(\\)\\.includes/);
-    assert.match(app, /Your personal chat/);
-    assert.doesNotMatch(app, /\\['you','u','message yourself'\\]/);
+    assert.ok(app.includes("showSelfChatSearchResult?"));
+    assert.ok(app.includes("String(profile?.username).toLowerCase().includes(selfChatSearchQuery)"));
+    assert.ok(app.includes("Your personal chat"));
+    assert.ok(!app.includes("['you','u','message yourself']"));
   });
 
 });
