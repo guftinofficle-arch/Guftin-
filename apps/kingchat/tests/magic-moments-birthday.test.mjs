@@ -54,8 +54,8 @@ describe('Magic Moments Birthday Surprise flow', () => {
 
   it('shows the completed birthday card and allows multiple Guftin friends to be added', () => {
     assert.match(screen, /YOUR BIRTHDAY SURPRISE CARD/);
-    assert.match(screen, /Invite friends to contribute/);
-    assert.match(screen, /kc_profiles.*maybeSingle/s);
+    assert.match(screen, /Choose existing chats/);
+    assert.match(screen, /selectedChatIds/);
     assert.match(screen, /setBirthdayInvitees\(current=>\[\.\.\.current,profile\]\)/);
     assert.match(screen, /birthdayInvitees\.map/);
   });
@@ -64,13 +64,13 @@ describe('Magic Moments Birthday Surprise flow', () => {
     assert.match(screen, /createMoment\('send'\)/);
     assert.match(screen, /if\(mode==='send'\)/);
     assert.match(screen, /role:kind==='birthday'\|\|kind==='capsule'\?'contributor':'recipient'/);
-    assert.match(screen, /notification_type:'invite'/);
+    assert.match(screen, /notification_type:'invite'/);\n    assert.match(screen, /onSendInvitationMessage\\(chat\\.id,cardBody\\)/);
   });
 
   it('saves a private draft without sending notifications', () => {
     assert.match(screen, /createMoment\('draft'\)/);
     assert.match(screen, /status:mode==='draft'\?'draft'/);
-    assert.match(screen, /pending_invitee_ids:mode==='draft'/);
+    assert.match(screen, /invited_chat_ids:mode==='draft'\\?\\[\\]:selectedChatIds/);
     assert.match(screen, /mode==='draft'.*No friends have been notified/);
   });
 });
