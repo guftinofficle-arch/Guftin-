@@ -5997,6 +5997,15 @@ function GuftinApp() {
     const folder=chatFolders.find((item:any)=>item.id===activeFolderId);
     return shouldShowChatInFolder(c,folder);
   }),[chats,search,activeFolderId,chatFolders]);
+  const selfChatAlreadyListed=chats.some(chat=>chat.isSelfChat===true);
+  const selfChatSearchQuery=search.trim().toLowerCase();
+  const ownProfileSearchMatches=!!selfChatSearchQuery&&[
+    String(profile?.display_name||'').toLowerCase(),
+    String(profile?.username||'').toLowerCase(),
+    String(session?.user?.email||'').toLowerCase()
+  ].some(value=>!!value&&value.includes(selfChatSearchQuery));
+  const selfChatSearchMatches=!selfChatSearchQuery||'you'.includes(selfChatSearchQuery)||ownProfileSearchMatches;
+  const showSelfChatShortcut=selfChatSearchMatches&&(!selfChatAlreadyListed||(ownProfileSearchMatches&&!('you'.includes(selfChatSearchQuery))));
   const invokeGuftinAI=async(body:any)=>{
     const {data,error}=await supabase.functions.invoke('ai-chat',{body});
     if(error)throw new Error(error.message||'Karaboz AI could not be reached.');
@@ -6457,7 +6466,7 @@ function GuftinApp() {
               {chatFolders.map((folder:any)=><Btn key={folder.id} onPress={()=>setActiveFolderId(folder.id)} style={{paddingHorizontal:14,paddingVertical:9,borderRadius:20,backgroundColor:activeFolderId===folder.id?C.green:C.paper}}><Text style={{color:activeFolderId===folder.id?'#fff':C.ink,fontWeight:'900',fontSize:11}}>{folder.title}</Text></Btn>)}
               <Btn onPress={()=>{setFolderTargetChat(null);setFolderTitle('');setFolderModalVisible(true);}} style={{paddingHorizontal:14,paddingVertical:9,borderRadius:20,backgroundColor:C.mint}}><Text style={{color:C.green,fontWeight:'900',fontSize:11}}>＋ Folder</Text></Btn>
             </ScrollView>
-            {(!search.trim()||['you','message yourself',String(profile?.display_name||'').toLowerCase(),String(profile?.username||'').toLowerCase(),String(session?.user?.email||'').toLowerCase()].some(term=>term&&term.includes(search.trim().toLowerCase())))?<Btn onPress={()=>void openSelfChat()} style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:16,backgroundColor:C.white,borderWidth:1,borderColor:C.line,marginBottom:9}}>
+            {showSelfChatShortcut?<Btn onPress={()=>void openSelfChat()} style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:16,backgroundColor:C.white,borderWidth:1,borderColor:C.line,marginBottom:9}}>
               <Avatar label={initials(profile?.display_name||'You')} color={C.green} size={44} uri={profileAvatarUrl}/>
               <View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontSize:14,fontWeight:'900',color:C.ink}}>You</Text>{session.user.id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Message yourself · notes, links and files</Text></View>
               <Text style={{fontSize:22,color:C.green,fontWeight:'700'}}>›</Text>
