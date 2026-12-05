@@ -31,7 +31,7 @@ describe('Guftin You chat and Official identity badge', () => {
     assert.match(app, /isSelfChat:true/);
     assert.match(app, /const ownUsernameSearchMatches/);
     assert.match(app, /showSelfChatSearchResult/);
-    assert.ok(app.includes("String(profile?.username).toLowerCase().includes(selfChatSearchQuery)"));
+    assert.ok(app.includes("String(profile.username).toLowerCase().includes(selfChatSearchQuery)"));
     assert.ok(app.includes("if(c.isSelfChat)return false"));
     assert.match(app, /isSelfChat===true/);
   });
