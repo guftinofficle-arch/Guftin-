@@ -172,4 +172,26 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.doesNotMatch(ownerHtml, /\{\{ \.ConfirmationURL \}\}/);
     assert.match(ownerHtml, /does not reset or change your account password/);
   });
+  it('renders the original green spiked Official seal with a blue check and blue OFFICIAL label', () => {
+    assert.match(app, /function OfficialTickBadge/);
+    assert.match(app, /backgroundColor:'#16a45c20'/);
+    assert.match(app, /✹/);
+    assert.match(app, /color:'#2387e8'.*fontWeight:'900'.*letterSpacing:\.55/);
+    assert.match(app, />OFFICIAL<\/Text>/);
+  });
+
+  it('shows the official seal on groups created by Guftin Official, including community group listings', () => {
+    assert.match(app, /kc_conversations!inner\(id,kind,title,photo_url,created_by\)/);
+    assert.match(app, /group\.kc_conversations\?\.created_by===officialOwnerId/);
+    assert.match(app, /conv\.kind==='group'&&!!officialOwnerId&&conv\.created_by===officialOwnerId/);
+  });
+
+  it('keeps the You self-chat discoverable through You, U, and Message yourself searches', () => {
+    assert.match(app, /supabase\.rpc\('kc_start_self_conversation'\)/);
+    assert.match(app, /name:'You'/);
+    assert.match(app, /\['you','u','message yourself'\]\.some\(value=>value\.includes\(selfChatSearchQuery\)\)/);
+    assert.match(app, /Message yourself · notes, links and files/);
+    assert.match(app, /showSelfChatShortcut\?/);
+  });
+
 });
