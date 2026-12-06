@@ -15,7 +15,7 @@ const realtimeMigration = readFileSync(
 
 describe('Guftin message reactions and channel discovery', () => {
   it('supports emoji reactions on direct, group and channel messages', () => {
-    assert.match(app, /MESSAGE_REACTION_CHOICES=\['❤️','😂','👍','😮','🔥','👏','🎉','✨','🥳','💯'\]/);
+    assert.match(app, /selectedMessage\?\.id===item\.id&&!item\.pending&&!item\.deleted_at\?<View[^\n]*MESSAGE_REACTION_CHOICES/);
     assert.match(app, /from\('kc_message_reactions'\)\.insert/);
     assert.match(app, /from\('kc_message_reactions'\)\.delete/);
     assert.match(app, /toggleMessageReaction\(item,emoji\)/);
