@@ -1070,6 +1070,10 @@ function GuftinApp() {
   const [voiceDraftUri,setVoiceDraftUri]=useState<string|null>(null);
   const voiceGestureOriginRef=useRef<{x:number;y:number}|null>(null);
   const voiceGestureMovedRef=useRef(false);
+  const voiceGestureActiveRef=useRef(false);
+  const voiceGestureReleasePendingRef=useRef(false);
+  const voiceGestureLockedRef=useRef(false);
+  const voiceGestureDeletingRef=useRef(false);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [officialUsersOpen,setOfficialUsersOpen]=useState(false);
   const [officialMetrics,setOfficialMetrics]=useState<any>(null);
@@ -4966,6 +4970,7 @@ function GuftinApp() {
       await Audio.setAudioModeAsync({allowsRecordingIOS:true,playsInSilentModeIOS:true,shouldDuckAndroid:true,playThroughEarpieceAndroid:false});
       const next=new Audio.Recording();await next.prepareToRecordAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);await next.startAsync();
       recordingRef.current=next;setRecording(next);
+      if(voiceGestureReleasePendingRef.current){voiceGestureReleasePendingRef.current=false;if(voiceGestureDeletingRef.current)void finishVoiceRecording('discard');else if(!voiceGestureLockedRef.current)void finishVoiceRecording('send');}
     }catch(e:any){Alert.alert('Recording unavailable',e?.message||'Check microphone permission.');}
   };
 
@@ -4975,7 +4980,7 @@ function GuftinApp() {
     try{
       await current.stopAndUnloadAsync();
       const uri=current.getURI();
-      recordingRef.current=null;setRecording(null);setVoiceGestureLocked(false);setVoiceGestureDeleting(false);
+      recordingRef.current=null;setRecording(null);setVoiceGestureLocked(false);setVoiceGestureDeleting(false);voiceGestureLockedRef.current=false;voiceGestureDeletingRef.current=false;voiceGestureActiveRef.current=false;voiceGestureReleasePendingRef.current=false;
       if(action==='send'&&uri)await uploadVoiceMessage(uri);
       else if(action==='keep'&&uri)setVoiceDraftUri(uri);
       else setVoiceDraftUri(null);
@@ -4997,30 +5002,33 @@ function GuftinApp() {
     if(draft.trim()||recordingBusy||voiceDraftUri)return;
     const {pageX,pageY}=event.nativeEvent;
     voiceGestureOriginRef.current={x:pageX,y:pageY};voiceGestureMovedRef.current=false;
+    voiceGestureActiveRef.current=true;voiceGestureReleasePendingRef.current=false;
+    voiceGestureLockedRef.current=false;voiceGestureDeletingRef.current=false;
     setVoiceGestureLocked(false);setVoiceGestureDeleting(false);
     void startVoiceRecording();
   };
   const handleVoiceTouchMove=(event:any)=>{
-    if(!voiceGestureOriginRef.current||!recordingRef.current)return;
+    if(!voiceGestureOriginRef.current)return;
     const {pageX,pageY}=event.nativeEvent,origin=voiceGestureOriginRef.current;
     const dx=pageX-origin.x,dy=pageY-origin.y;
     if(Math.abs(dx)>8||Math.abs(dy)>8)voiceGestureMovedRef.current=true;
-    if(dx>75){setVoiceGestureLocked(true);setVoiceGestureDeleting(false);}
-    else if(dy>75){setVoiceGestureDeleting(true);setVoiceGestureLocked(false);}
-    else if(!voiceGestureLocked&&!voiceGestureDeleting){setVoiceGestureDeleting(false);}
+    if(dx>75){voiceGestureLockedRef.current=true;voiceGestureDeletingRef.current=false;setVoiceGestureLocked(true);setVoiceGestureDeleting(false);}
+    else if(dy>75){voiceGestureDeletingRef.current=true;voiceGestureLockedRef.current=false;setVoiceGestureDeleting(true);setVoiceGestureLocked(false);}
+    else if(!voiceGestureLockedRef.current&&!voiceGestureDeletingRef.current)setVoiceGestureDeleting(false);
   };
   const handleVoiceTouchEnd=()=>{
-    voiceGestureOriginRef.current=null;
-    if(!recordingRef.current)return;
-    if(voiceGestureDeleting){void finishVoiceRecording('discard');return;}
-    if(!voiceGestureLocked)void finishVoiceRecording('send');
+    voiceGestureOriginRef.current=null;voiceGestureActiveRef.current=false;
+    if(!recordingRef.current){voiceGestureReleasePendingRef.current=true;return;}
+    if(voiceGestureDeletingRef.current){void finishVoiceRecording('discard');return;}
+    if(!voiceGestureLockedRef.current)void finishVoiceRecording('send');
   };
   const handleVoiceTouchCancel=()=>{
-    voiceGestureOriginRef.current=null;
-    if(recordingRef.current&&!voiceGestureLocked)void finishVoiceRecording('discard');
+    voiceGestureOriginRef.current=null;voiceGestureActiveRef.current=false;
+    if(recordingRef.current&&!voiceGestureLockedRef.current)void finishVoiceRecording('discard');
+    else if(!recordingRef.current)voiceGestureReleasePendingRef.current=true;
   };
   const discardVoiceDraft=()=>{
-    setVoiceDraftUri(null);setVoiceGestureLocked(false);setVoiceGestureDeleting(false);
+    setVoiceDraftUri(null);setVoiceGestureLocked(false);setVoiceGestureDeleting(false);voiceGestureLockedRef.current=false;voiceGestureDeletingRef.current=false;
   };
   const sendVoiceDraft=async()=>{
     if(!voiceDraftUri||recordingBusy)return;setRecordingBusy(true);
@@ -6505,7 +6513,7 @@ function GuftinApp() {
               :<>
             {active.kind!=='announcement'?<Btn disabled={mediaPreparing} onPress={()=>setAttachmentTrayOpen(v=>!v)} style={{width:44,height:44,borderRadius:23,backgroundColor:'#08a66a',alignItems:'center',justifyContent:'center',elevation:3}}><Text style={{fontSize:27,color:'#fff'}}>＋</Text></Btn>:null}
             <View style={{flex:1,minHeight:48,maxHeight:116,backgroundColor:'#fff',borderRadius:26,borderWidth:1,borderColor:'#e9eee9',flexDirection:'row',alignItems:'center',paddingHorizontal:10,gap:8}}>
-              {voiceDraftUri?<><Text style={{flex:1,color:C.green,fontSize:12,fontWeight:'800'}}>♫ Voice recording ready to send</Text><Btn disabled={recordingBusy} onPress={discardVoiceDraft} style={{width:38,height:38,borderRadius:19,backgroundColor:'#fff0f0',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:C.red}}>▤</Text></Btn><Btn disabled={recordingBusy} onPress={()=>void sendVoiceDraft()} style={{width:42,height:42,borderRadius:21,backgroundColor:'#08a96b',alignItems:'center',justifyContent:'center'}}>{recordingBusy?<GuftinLoader color="#fff"/>:<Text style={{fontSize:19,color:'#fff'}}>➤</Text>}</Btn></>
+              {voiceDraftUri?<><Text style={{flex:1,color:C.green,fontSize:12,fontWeight:'800'}}>♫ Voice recording ready to send</Text><Btn disabled={recordingBusy} onPress={discardVoiceDraft} style={{width:38,height:38,borderRadius:19,backgroundColor:'#fff0f0',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:C.red}}>🗑</Text></Btn><Btn disabled={recordingBusy} onPress={()=>void sendVoiceDraft()} style={{width:42,height:42,borderRadius:21,backgroundColor:'#08a96b',alignItems:'center',justifyContent:'center'}}>{recordingBusy?<GuftinLoader color="#fff"/>:<Text style={{fontSize:19,color:'#fff'}}>➤</Text>}</Btn></>
               :recording?<><Text style={{flex:1,color:voiceGestureDeleting?C.red:voiceGestureLocked?C.green:C.ink,fontSize:12,fontWeight:'800'}}>{voiceGestureDeleting?'↓ Release to delete recording':voiceGestureLocked?'🔒 Recording locked · tap Stop or Send':'● Recording… slide right to lock · down to delete'}</Text>{voiceGestureLocked?<><Btn disabled={recordingBusy} onPress={()=>void finishVoiceRecording('keep')} style={{width:40,height:40,borderRadius:20,backgroundColor:C.paper,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:17,color:C.red}}>■</Text></Btn><Btn disabled={recordingBusy} onPress={()=>void finishVoiceRecording('send')} style={{width:42,height:42,borderRadius:21,backgroundColor:'#08a96b',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:19,color:'#fff'}}>➤</Text></Btn></>:<Text style={{fontSize:12,color:C.muted}}>Release to send</Text>}</>
               :<><TextInput editable={true} value={draft} onChangeText={setDraft} onFocus={()=>{requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:true}));}}} placeholder={!isOnline?'Offline · message will send when connected':active.kind==='channel'?'Write a channel update…':active.kind==='announcement'?'Write a community announcement…':'Message'} multiline maxLength={4000} style={{flex:1,minHeight:44,maxHeight:94,paddingHorizontal:7,paddingVertical:10,color:C.ink,textAlignVertical:'center',fontSize:16}}/>
               {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()?<View onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderGrant={handleVoiceTouchStart} onResponderMove={handleVoiceTouchMove} onResponderRelease={handleVoiceTouchEnd} onResponderTerminate={handleVoiceTouchCancel} style={{width:44,height:44,borderRadius:22,backgroundColor:'#08a96b',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:21,color:'#fff'}}>🎙</Text></View>:null}
