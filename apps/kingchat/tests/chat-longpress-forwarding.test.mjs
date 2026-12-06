@@ -8,7 +8,7 @@ const app = readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8');
 describe('chat long-press menu and in-app forwarding', () => {
   it('opens the contextual menu from a chat long press without using the header menu mode', () => {
     assert.match(app, /const openChatActions=\(item:Chat\)=>\{\s*setChatOptionsMode\('longPress'\);\s*setChatOptionsTarget\(item\);\s*setChatOptionsOpen\(true\);/);
-    assert.match(app, /onLongPress=\{\(\)=>openChatActions\(item\)\} delayLongPress=\{420\}/);
+    assert.match(app, /onLongPress=\{\(\)=>openChatActions\(item\)\} delayLongPress=\{item\.isOfficialDirect&&session\.user\.id===officialOwnerId\?1000:canManageOfficialBadges&&item\.kind==='direct'\?1000:420\}/);
     assert.match(app, /label:'Open Chat'/);
     assert.match(app, /label:'Delete Chat'/);
   });
