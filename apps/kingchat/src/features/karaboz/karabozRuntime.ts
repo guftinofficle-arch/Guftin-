@@ -4,7 +4,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 
 type ModelTier = 'compact'|'balanced'|'advanced';
 type RuntimeStatus = 'downloading'|'loading'|'ready';
-type KarabozMessage = { role:'user'|'assistant'; content:string };
+type KarabozMessage = { role:string; content:string };
 
 const MODELS:Record<ModelTier,{name:string;url:string;file:string;size:number;context:number}> = {
   compact:{
