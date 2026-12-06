@@ -11,6 +11,7 @@ on:
       - feature/guftin-chat-memories-2026-11-28
       - feature/guftin-official-permissions-store-hub-2026-12-05
       - feature/guftin-press-hold-voice-composer-2026-12-06
+      - feature/guftin-message-reactions-channel-discovery-2026-12-06
       - restore/guftin-full-features-2026-12-06
     paths:
       - "apps/kingchat/**"
