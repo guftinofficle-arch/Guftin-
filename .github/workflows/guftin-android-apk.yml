@@ -10,6 +10,7 @@ on:
       - feature/guftin-20-feature-upgrade
       - feature/guftin-chat-memories-2026-11-28
       - feature/guftin-official-permissions-store-hub-2026-12-05
+      - feature/guftin-official-community-branding-chat-entry-fix-2026-12-06
     paths:
       - "apps/kingchat/**"
       - ".github/workflows/guftin-android-apk.yml"
