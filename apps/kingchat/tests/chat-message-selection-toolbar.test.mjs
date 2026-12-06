@@ -18,6 +18,15 @@ describe('chat call and message selection controls', () => {
     assert.match(app, /setLiveverseOpen\(true\)/);
   });
 
+  it('keeps the call menu available in Official direct chats as well as regular chats and groups', () => {
+    assert.match(app, /\\['direct','group'\\]\\.includes\\(active\\.kind\\)&&!active\\.isSelfChat\\?\\(outgoingCall\\?/);
+    assert.doesNotMatch(app, /!active\\.isSelfChat&&!active\\.isOfficialDirect\\?\\(outgoingCall/);
+    assert.match(app, /Choose call type/);
+    assert.match(app, /Voice call/);
+    assert.match(app, /Video call/);
+    assert.match(app, /LIVEVERSE/);
+  });
+
   it('shows Forward, Share and Delete actions after holding a message', () => {
     assert.match(app, /onLongPress=\{\(\)=>\{Keyboard\.dismiss\(\);setSelectedMessage\(item\);\}\}/);
     assert.match(app, />Forward<\/Text>/);
