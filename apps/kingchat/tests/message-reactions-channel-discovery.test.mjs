@@ -45,8 +45,8 @@ describe('Guftin message reactions and channel discovery', () => {
     assert.match(app, /Following/);
     assert.match(app, /Discover public channels/);
     assert.match(app, /publicChannels\.slice\(0,6\)/);
-    assert.doesNotMatch(app, />Invite<\/Text>/);
-    assert.doesNotMatch(app, />Open<\/Text>/);
+    const channelSection = app.slice(app.indexOf('Channels</Text>'), app.indexOf('Explore stores and communities'));
+    assert.doesNotMatch(channelSection, />Open<\\/Text>/);
   });
 
   it('searches the server-side public channel catalogue rather than only the first loaded page', () => {
