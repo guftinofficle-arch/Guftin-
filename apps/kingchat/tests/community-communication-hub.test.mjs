@@ -59,17 +59,20 @@ describe('Guftin community communication hub', () => {
     assert.doesNotMatch(app, /session\.user\.id\+'\/groups\/'\+active\.id/);
   });
 
-  it('places private community creation above full-width communities and clearly separates the one Official marketplace', () => {
+  it('places a compact Create action beside the community heading and keeps the Official marketplace separate', () => {
     const hubStart = app.indexOf("{tab==='Hub'?<ScrollView");
-    const createHeading = app.indexOf(">Create Community</Text>", hubStart);
     const communityHeading = app.indexOf(">Guftin Official & Your Communities</Text>", hubStart);
+    const createAction = app.indexOf(">Create</Text>", communityHeading);
+    const communityItems = app.indexOf("{hubLoading?", communityHeading);
     const shoppingHeading = app.indexOf(">SHOPPING STORE</Text>", hubStart);
-    assert.ok(hubStart >= 0 && createHeading > hubStart && communityHeading > createHeading && shoppingHeading > communityHeading);
-    assert.match(app, /Private space · only people you add can join/);
+    assert.ok(hubStart >= 0 && communityHeading > hubStart && createAction > communityHeading && communityItems > createAction && shoppingHeading > communityItems);
+    assert.match(app, /Private communities · only invited members can join/);
+    assert.match(app, /owner_id===officialOwnerId\?'Guftin Official Community'/);
     assert.match(app, /Available to every Guftin account/);
     assert.match(app, /Guftin Official Shopping Store/);
     assert.match(app, /Your seller profile/);
     assert.match(app, /One shared marketplace for all sellers and products/);
+    assert.doesNotMatch(app, />Create Community</);
     assert.doesNotMatch(app, /shoppingStoreDirectoryOpen|shoppingStoreSearch/);
   });
 
