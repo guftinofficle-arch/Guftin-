@@ -28,7 +28,7 @@ describe('chat options dismissal and management', () => {
   });
 
   it('opens the same full chat options menu from the header and long-pressing a chat row', () => {
-    assert.match(app, /const openChatActions=\(item:Chat\)=>\{\s*setChatOptionsTarget\(item\);\s*setChatOptionsOpen\(true\);/);
+    assert.match(app, /const openChatActions=\(item:Chat\)=>\{\s*setChatOptionsMode\('longPress'\);\s*setChatOptionsTarget\(item\);\s*setChatOptionsOpen\(true\);/);
     assert.match(app, /onLongPress=\{\(\)=>openChatActions\(item\)\}/);
     assert.match(app, /setChatOptionsTarget\(active\);setChatOptionsOpen\(true\)/);
   });
