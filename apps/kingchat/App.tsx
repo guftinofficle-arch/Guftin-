@@ -33,7 +33,6 @@ import { Audio } from 'expo-av';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
-import * as IntentLauncher from 'expo-intent-launcher';
 import RNCallKeep from 'react-native-callkeep';
 import mobileAds, { BannerAd, BannerAdSize, MaxAdContentRating, TestIds } from 'react-native-google-mobile-ads';
 import { File, Paths } from 'expo-file-system';
@@ -49,8 +48,37 @@ registerGlobals();
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldPlaySound:true,shouldSetBadge:true,shouldShowBanner:true,shouldShowList:true})});
 
 const CALL_BACKGROUND_TASK = 'guftin-incoming-call-v1';
-const CALL_NOTIFICATION_CHANNEL_ID = 'guftin_call_ringtone_v2';
+const CALL_NOTIFICATION_CHANNEL_ID = 'guftin_call_ringtone_v3';
 const CALL_RINGTONE_SOUND = 'guftin_call_ringtone.wav';
+
+let activeIncomingCallRingtone: Audio.Sound | null = null;
+let incomingCallRingtoneGeneration = 0;
+const stopIncomingCallRingtone = async () => {
+  incomingCallRingtoneGeneration += 1;
+  const current = activeIncomingCallRingtone;
+  activeIncomingCallRingtone = null;
+  if (!current) return;
+  try { await current.stopAsync(); } catch {}
+  try { await current.unloadAsync(); } catch {}
+};
+const startIncomingCallRingtone = async () => {
+  if (activeIncomingCallRingtone || AppState.currentState !== 'active') return;
+  const generation = ++incomingCallRingtoneGeneration;
+  try {
+    const { sound } = await Audio.Sound.createAsync(
+      require('./assets/guftin_call_ringtone.wav'),
+      { shouldPlay: true, isLooping: true, volume: 1.0 }
+    );
+    if (generation !== incomingCallRingtoneGeneration || AppState.currentState !== 'active') {
+      try { await sound.stopAsync(); } catch {}
+      try { await sound.unloadAsync(); } catch {}
+      return;
+    }
+    activeIncomingCallRingtone = sound;
+  } catch (error: any) {
+    console.warn('Guftin foreground call ringtone could not start:', error?.message || error);
+  }
+};
 const PRIVACY_POLICY_URL = 'https://github.com/uu786uu786uu-source/King-fighter/blob/release/guftin-v1.5.4-otp-channel-admin/apps/kingchat/PRIVACY_POLICY.md';
 
 // LiveKit owns Android's process-wide communication audio mode during calls.
@@ -165,20 +193,10 @@ const presentNativeIncomingCall = async (payload:any) => {
   const callType = payload?.call_type === 'video' ? 'video' : 'voice';
   const isGroupCall = payload?.call_scope === 'group';
 
-  // Register with Telecom. In self-managed mode CallKeep signals
-  // showIncomingCallUi and Guftin displays its own full-screen call surface.
-  try {
-    await ensureCallKeepReady();
-    await RNCallKeep.displayIncomingCall(
-      callId,
-      String(payload?.caller_id || callerName),
-      isGroupCall ? 'Group · '+callerName : callerName,
-      'generic',
-      callType === 'video'
-    );
-  } catch (error:any) {
-    console.warn('Guftin Android self-managed call registration failed:', error?.message || error);
-  }
+  // Keep incoming calls as a standard heads-up notification with Accept/Decline
+  // actions. Do not invoke CallKeep's self-managed full-screen call UI.
+  try { await ensureCallKeepReady(); }
+  catch (error:any) { console.warn('Guftin Android call controls setup:', error?.message || error); }
 
   // Android 8+ takes sound and vibration from this dedicated channel.
   // The bundled sound is a ring cycle, routed through the ringtone audio usage.
@@ -193,7 +211,7 @@ const presentNativeIncomingCall = async (payload:any) => {
           ? (callType === 'video' ? 'Incoming group video call' : 'Incoming group voice call')
           : (callType === 'video' ? 'Incoming video call' : 'Incoming voice call'),
         body: callerName + (isGroupCall ? ' started a group call. Tap Accept to join.' : ' is calling you.'),
-        sound: CALL_RINGTONE_SOUND,
+        sound: AppState.currentState === 'active' ? false : CALL_RINGTONE_SOUND,
         priority: Notifications.AndroidNotificationPriority.MAX,
         sticky: true,
         autoDismiss: false,
@@ -206,7 +224,6 @@ const presentNativeIncomingCall = async (payload:any) => {
           caller_name: callerName,
           call_type: callType,
           call_scope: isGroupCall ? 'group' : 'direct',
-          __guftin_full_screen_intent: true
         }
       } as any,
       trigger: { channelId: CALL_NOTIFICATION_CHANNEL_ID }
@@ -347,12 +364,7 @@ const getDocumentMimeType=(name:string)=>{
   return map[ext]||'application/octet-stream';
 };
 const PERMISSION_SETUP_STEPS = [
-  {key:'notifications',icon:'🔔',title:'Notifications',description:'Allow message alerts, status likes and views, and incoming voice/video call alerts while Guftin is in the background.'},
-  {key:'fullScreenCalls',icon:'📞',title:'Full-screen incoming calls',description:'On Android 14 and newer, allow Guftin to show an incoming call over the lock screen. In the Android page, turn on Allow full-screen notifications, then return here and continue. If your Android version does not offer this setting, calls can still appear as a normal notification.'},
-  {key:'microphone',icon:'🎙️',title:'Microphone',description:'Allow the microphone for voice messages and voice/video calls.'},
-  {key:'camera',icon:'📷',title:'Camera',description:'Allow the camera so you can join video calls and share camera video.'},
-  {key:'photos',icon:'🖼️',title:'Photos and videos',description:'Allow photo and video access when you choose a profile picture, share media, or post a status.'},
-  {key:'autoSave',icon:'💾',title:'Save received media to Gallery',description:'Choose whether new photos and videos you receive should be saved automatically to your phone gallery.'}
+  {key:'notifications',icon:'🔔',title:'Notifications',description:'Allow Guftin to show message alerts and incoming call notifications. Microphone and camera access will be requested only when you use those features.'}
 ] as const;
 const getExpoProjectId=()=>(
   (Constants as any).easConfig?.projectId||
@@ -675,24 +687,39 @@ function CallRoomScreen({callId,callType,onHangUp,callScope,sessionUserId}:any) 
   const stopAndSaveRecording=useCallback(async()=>{
     const current=recordingRef.current;
     if(!current)return;
-    if(['awaiting_consent','switching_to_recording','starting','recording'].includes(current.status)){
-      const stopped=await invokeRecording('stop',{recording_id:current.id});
-      setCallRecording(stopped);
-    }
-    if(e2eeDisabledForRecording.current){
-      try{await setRecordingEncryption(true);}
-      catch(error:any){console.warn('Could not restore E2EE before call exit:',error?.message||error);}
-    }
-    for(let attempt=0;attempt<18;attempt++){
-      const data=await invokeRecording('status',{recording_id:current.id});
-      const latest=data?.recording;
-      if(latest){
-        recordingRef.current=latest;setRecording(latest);
-        if(latest.status==='complete'){await saveRecordingToPhone(latest);break;}
-        if(['failed','cancelled','declined'].includes(latest.status))break;
+    // Stop the server recording promptly, then finalize/download it in the
+    // background. Never keep the call UI or LiveKit room alive while Egress
+    // finishes writing its MP4 file.
+    const finalize=async()=>{
+      try{
+        if(['awaiting_consent','switching_to_recording','starting','recording'].includes(current.status)){
+          const stopped=await invokeRecording('stop',{recording_id:current.id});
+          const latest=stopped?.recording||null;
+          if(latest)recordingRef.current=latest;
+          setCallRecording(stopped);
+        }
+        if(e2eeDisabledForRecording.current){
+          try{await setRecordingEncryption(true);}
+          catch(error:any){console.warn('Could not restore E2EE before call exit:',error?.message||error);}
+        }
+        for(let attempt=0;attempt<120;attempt++){
+          const data=await invokeRecording('status',{recording_id:current.id});
+          const latest=data?.recording;
+          if(latest){
+            recordingRef.current=latest;
+            if(latest.status==='complete'){await saveRecordingToPhone(latest);break;}
+            if(['failed','cancelled','declined'].includes(latest.status))break;
+          }
+          await new Promise<void>(resolve=>setTimeout(resolve,1000));
+        }
+      }catch(error:any){
+        console.warn('Guftin recording finalization will be retried from call history:',error?.message||error);
       }
-      await new Promise<void>(resolve=>setTimeout(resolve,1000));
-    }
+    };
+    await Promise.race([
+      finalize(),
+      new Promise<void>(resolve=>setTimeout(resolve,1600))
+    ]);
   },[invokeRecording,setRecordingEncryption,saveRecordingToPhone]);
 
   useEffect(()=>{
@@ -1641,7 +1668,8 @@ function GuftinApp() {
     return ()=>{mounted=false;subscription.unsubscribe();linkSub.remove();};
   },[completeAuthUrl]);
 
-  // Show the walkthrough once for each signed-in account on this phone.
+  // Ask only for the Android notification permission after account setup.
+  // Camera/microphone permissions remain contextual and are requested on first use.
   useEffect(()=>{
     let active=true;
     if(!session?.user?.id){
@@ -1650,23 +1678,48 @@ function GuftinApp() {
     }
     if(!profileReady || profile?.id!==session.user.id || !profile?.username || !settingsLoaded || !pushPermissionReady)return;
     const key='guftin-permission-setup-v1:'+session.user.id;
-    void AsyncStorage.getItem(key).then(done=>{
-      if(!active)return;
-      if(done!=='completed'){
-        setPermissionSetupStep(0);
-        setPermissionSetupAutoSave(true);
-        setPermissionSetupFullScreenOpened(false);
-        setPermissionSetupNotice('');
-        setPermissionSetupVisible(true);
-      }else{
-        setPermissionSetupVisible(false);
+    void (async()=>{
+      try{
+        const done=await AsyncStorage.getItem(key);
+        if(done==='completed'||!active)return;
+        await configureGuftinNotificationChannels();
+        let permission=await Notifications.getPermissionsAsync();
+        if(!permission.granted&&permission.canAskAgain!==false){
+          permission=await Notifications.requestPermissionsAsync();
+        }
+        if(permission.granted){
+          try{
+            await registerExpoPushToken(session.user.id);
+            if(active)setPushEnabled(true);
+          }catch(error:any){
+            if(active)setPushEnabled(false);
+            console.warn('Initial Guftin push registration:',error?.message||error);
+          }
+        }else if(active){
+          setPushEnabled(false);
+        }
+        await AsyncStorage.setItem(key,'completed');
+        if(active)setPermissionSetupVisible(false);
+      }catch(error:any){
+        console.warn('Initial notification permission:',error?.message||error);
+        if(active)setPermissionSetupVisible(false);
       }
-    }).catch(error=>{
-      console.warn('Permission setup status:',error?.message||error);
-      if(active){setPermissionSetupStep(0);setPermissionSetupVisible(true);}
-    });
+    })();
     return ()=>{active=false;};
   },[session?.user?.id,profile?.id,profile?.username,profileReady,settingsLoaded,pushPermissionReady]);
+
+  useEffect(()=>{
+    const syncIncomingRingtone=()=>{
+      if(incomingCall?.id&&AppState.currentState==='active')void startIncomingCallRingtone();
+      else void stopIncomingCallRingtone();
+    };
+    syncIncomingRingtone();
+    const subscription=AppState.addEventListener('change',syncIncomingRingtone);
+    return ()=>{
+      subscription.remove();
+      void stopIncomingCallRingtone();
+    };
+  },[incomingCall?.id]);
 
   useEffect(()=>{
     chatInitialScrollPendingRef.current=active?.id||null;
@@ -2154,80 +2207,25 @@ function GuftinApp() {
     setPermissionSetupNotice('');
   };
 
-  const advancePermissionSetup=async()=>{
-    if(permissionSetupStep>=PERMISSION_SETUP_STEPS.length-1)await finishPermissionSetup();
-    else{setPermissionSetupStep(current=>current+1);setPermissionSetupNotice('');setPermissionSetupFullScreenOpened(false);}
-  };
+  const advancePermissionSetup=async()=>finishPermissionSetup();
 
-  const skipPermissionSetupStep=async()=>{
-    if(PERMISSION_SETUP_STEPS[permissionSetupStep]?.key==='autoSave')setMediaAutoDownload(false);
-    await advancePermissionSetup();
-  };
+  const skipPermissionSetupStep=async()=>finishPermissionSetup();
 
   const requestPermissionSetupStep=async()=>{
     if(!session||permissionSetupBusy)return;
-    const step=PERMISSION_SETUP_STEPS[permissionSetupStep];
-    if(!step)return;
     setPermissionSetupBusy(true);
     setPermissionSetupNotice('');
     try{
-      let granted=false;
-      let canAskAgain=true;
-      if(step.key==='notifications'){
-        await configureGuftinNotificationChannels();
-        let permission=await Notifications.getPermissionsAsync();
-        if(!permission.granted&&permission.canAskAgain!==false)permission=await Notifications.requestPermissionsAsync();
-        granted=permission.granted;
-        canAskAgain=permission.canAskAgain;
-        if(granted){
-          try{
-            await registerExpoPushToken(session.user.id);
-            setPushEnabled(true);
-            setPermissionSetupNotice('This phone is registered for push notifications. You can send a test notification from Settings.');
-          }catch(error:any){
-            setPushEnabled(false);
-            setPermissionSetupNotice(error?.message||'Android permission is allowed, but Expo/Firebase push registration still needs configuration.');
-          }
-        }
-      }else if(step.key==='fullScreenCalls'){
-        if(Platform.OS!=='android'||Number(Platform.Version)<34){
-          granted=true;
-        }else if(!permissionSetupFullScreenOpened){
-          await IntentLauncher.startActivityAsync(
-            'android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT',
-            {data:'package:com.guftin.app'}
-          );
-          setPermissionSetupFullScreenOpened(true);
-          setPermissionSetupNotice('When Android settings opens, enable Allow full-screen notifications for Guftin. Return to this screen and tap Continue.');
-          return;
-        }else{
-          granted=true;
-        }
-      }else if(step.key==='microphone'){
-        const permission=await Audio.requestPermissionsAsync();
-        granted=permission.granted;canAskAgain=permission.canAskAgain;
-      }else if(step.key==='camera'){
-        const permission=await ImagePicker.requestCameraPermissionsAsync();
-        granted=permission.granted;canAskAgain=permission.canAskAgain;
-      }else if(step.key==='photos'){
-        const permission=await ImagePicker.requestMediaLibraryPermissionsAsync(false);
-        granted=permission.granted;canAskAgain=permission.canAskAgain;
-      }else if(step.key==='autoSave'){
-        if(!permissionSetupAutoSave){
-          setMediaAutoDownload(false);
-          granted=true;
-        }else{
-          const permission=await MediaLibrary.requestPermissionsAsync(true,['photo','video']);
-          granted=permission.granted;canAskAgain=permission.canAskAgain;
-          setMediaAutoDownload(permission.granted);
-        }
-      }
-      if(!granted&&canAskAgain===false){
-        Alert.alert('Permission is turned off','Android will not show this permission prompt again. You can enable it later in Settings → Apps → Guftin → Permissions.');
-      }
-      await advancePermissionSetup();
+      await configureGuftinNotificationChannels();
+      let permission=await Notifications.getPermissionsAsync();
+      if(!permission.granted&&permission.canAskAgain!==false)permission=await Notifications.requestPermissionsAsync();
+      if(!permission.granted)throw new Error('Notification permission was not granted. You can enable it later in Android Settings.');
+      await registerExpoPushToken(session.user.id);
+      setPushEnabled(true);
+      setPermissionSetupNotice('Notifications are enabled for this phone.');
     }catch(error:any){
-      Alert.alert('Permission request failed',error?.message||'You can skip this permission and change it later in Android settings.');
+      setPushEnabled(false);
+      setPermissionSetupNotice(error?.message||'Could not enable notifications.');
     }finally{setPermissionSetupBusy(false);}
   };
 
@@ -5753,12 +5751,12 @@ function GuftinApp() {
     if(liveCall?.id===callId){
       const recordingController=activeGuftinCallRecordingController;
       if(recordingController?.callId===callId){
-        try{await recordingController.stopAndSave();}
+        try{await Promise.race([recordingController.stopAndSave(),new Promise<void>(resolve=>setTimeout(resolve,1800))]);}
         catch(error:any){console.warn('Guftin recording stop before call end:',error?.message||error);}
       }
       const roomController=activeGuftinCallRoom;
       if(roomController?.callId===callId&&!roomController.disconnected){
-        try{await roomController.disconnect();}
+        try{await Promise.race([roomController.disconnect(),new Promise<void>(resolve=>setTimeout(resolve,2500))]);}
         catch(error:any){console.warn('Guftin forced call disconnect:',error?.message||error);}
       }
       await stopGuftinCallAudioSession();
@@ -6794,7 +6792,7 @@ function GuftinApp() {
           <Text style={{color:C.muted,fontSize:12,marginTop:7,textAlign:'center'}}>Set your device permissions</Text>
         </View>
         <Text style={{fontSize:23,fontWeight:'900',color:C.ink,marginBottom:8}}>Allow the features you want</Text>
-        <Text style={{color:C.muted,fontSize:13,lineHeight:20,marginBottom:18}}>Guftin will ask one permission at a time. For Android call permissions, Allow opens the exact system settings page; after you enable the switch and return, Guftin verifies it automatically.</Text>
+        <Text style={{color:C.muted,fontSize:13,lineHeight:20,marginBottom:18}}>Allow notifications for message and incoming-call alerts. Microphone and camera access are requested only when you use voice messages or calls.</Text>
         <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
           <Text style={{fontSize:11,color:C.green,fontWeight:'900'}}>STEP {permissionSetupStep+1} OF {PERMISSION_SETUP_STEPS.length}</Text>
           <Text style={{fontSize:11,color:C.muted}}>{Math.round(((permissionSetupStep+1)/PERMISSION_SETUP_STEPS.length)*100)}%</Text>
@@ -6826,7 +6824,7 @@ function GuftinApp() {
         <Btn disabled={permissionSetupBusy} onPress={()=>void finishPermissionSetup()} style={{paddingVertical:14,paddingHorizontal:12,alignItems:'center',marginTop:7}}>
           <Text style={{color:C.green,fontWeight:'900'}}>Skip setup for now</Text>
         </Btn>
-        <Text style={{fontSize:10,color:C.muted,textAlign:'center',lineHeight:16,marginTop:8}}>You can allow each permission later when you use the feature. Contacts and location access are not needed for username-based Guftin chats. Android only grants access when you choose Allow.</Text>
+        <Text style={{fontSize:10,color:C.muted,textAlign:'center',lineHeight:16,marginTop:8}}>Android controls permission grants. Guftin asks for microphone or camera access only when you start a feature that needs it.</Text>
       </ScrollView>
     </SafeAreaView>;
   }
@@ -7797,19 +7795,6 @@ function GuftinApp() {
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12}}><View style={{flex:1,paddingRight:12}}><Text style={{color:C.ink,fontWeight:'800'}}>Fingerprint / Face Unlock</Text><Text style={{color:C.muted,fontSize:11}}>{biometricAvailable?'Use phone biometrics with PIN fallback':'Requires enrolled biometrics and an App PIN'}</Text></View><Switch value={biometricLockEnabled} disabled={!appLockEnabled} onValueChange={value=>void setBiometricLock(value)} trackColor={{true:C.green}}/></View>
         <Btn onPress={()=>{setSettingsOpen(false);setPermissionSetupStep(0);setPermissionSetupAutoSave(mediaAutoDownload);setPermissionSetupFullScreenOpened(false);setPermissionSetupNotice('');setPermissionSetupVisible(true);}} style={{backgroundColor:C.mint,padding:12,borderRadius:13,marginBottom:7}}>
           <Text style={{color:C.green,fontWeight:'900',textAlign:'center'}}>Review app permissions</Text>
-        </Btn>
-        <Btn onPress={()=>void (async()=>{
-          if(Platform.OS!=='android'||Number(Platform.Version)<34){
-            Alert.alert('Full-screen call alerts','This Android setting is available on Android 14 and newer. Calls still use the normal high-priority incoming notification on earlier Android versions.');
-            return;
-          }
-          try{
-            await IntentLauncher.startActivityAsync('android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT',{data:'package:com.guftin.app'});
-          }catch(error:any){
-            Alert.alert('Could not open call alert settings',error?.message||'Open Android Settings → Apps → Special app access → Full-screen notifications → Guftin.');
-          }
-        })()} style={{backgroundColor:C.mint,padding:12,borderRadius:13,marginBottom:7}}>
-          <Text style={{color:C.green,fontWeight:'900',textAlign:'center'}}>Allow full-screen incoming calls</Text>
         </Btn>
         <Text style={{color:C.green,fontWeight:'900',marginTop:8,marginBottom:2}}>Privacy controls</Text>
         <Btn onPress={()=>choosePrivacyVisibility('last_seen_visibility','Last seen',lastSeenVisibility,setLastSeenVisibility)} style={{paddingVertical:11,borderBottomWidth:1,borderColor:C.line}}>
