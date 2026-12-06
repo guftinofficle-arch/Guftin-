@@ -54,12 +54,12 @@ jobs:
           const fs = require('node:fs');
           const pkg = require('./package.json');
           const config = fs.readFileSync('app.config.js', 'utf8');
-          if (pkg.version !== '1.6.2' ||
-              !config.includes('versionCode: 48') ||
+          if (pkg.version !== '1.6.4' ||
+              !config.includes('versionCode: 50') ||
               !config.includes('package: "com.guftin.app"')) {
             throw new Error('Guftin Android release metadata mismatch.');
           }
-          console.log('Guftin 1.6.2 / versionCode 48 / com.guftin.app');
+          console.log('Guftin 1.6.4 / versionCode 48 / com.guftin.app');
           NODE
 
       - name: Install JavaScript dependencies
@@ -103,15 +103,15 @@ jobs:
             echo "::error::EAS local build did not produce an AAB artifact."
             exit 1
           fi
-          cp "$AAB_PATH" ./dist/guftin-1.6.2-play-store.aab
-          test -s ./dist/guftin-1.6.2-play-store.aab
-          file ./dist/guftin-1.6.2-play-store.aab
-          ls -lh ./dist/guftin-1.6.2-play-store.aab
+          cp "$AAB_PATH" ./dist/guftin-1.6.4-play-store.aab
+          test -s ./dist/guftin-1.6.4-play-store.aab
+          file ./dist/guftin-1.6.4-play-store.aab
+          ls -lh ./dist/guftin-1.6.4-play-store.aab
 
       - name: Upload Google Play Store AAB
         uses: actions/upload-artifact@v4
         with:
           name: Guftin-Google-Play-AAB-${{ github.run_number }}
-          path: apps/kingchat/dist/guftin-1.6.2-play-store.aab
+          path: apps/kingchat/dist/guftin-1.6.4-play-store.aab
           if-no-files-found: error
           retention-days: 14
