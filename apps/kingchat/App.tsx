@@ -6693,7 +6693,7 @@ function GuftinApp() {
       const current=existing.find((item:any)=>item.id===chatId);
       const savedChat={
         id:chatId,
-        title:current?.title||(raw.replace(/\\s+/g,' ').slice(0,72)||'New Karaboz chat'),
+        title:current?.title||(raw.replace(/\s+/g,' ').slice(0,72)||'New Karaboz chat'),
         updatedAt:Date.now(),
         messages:completed.slice(-80)
       };
