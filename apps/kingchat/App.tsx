@@ -1064,6 +1064,12 @@ function GuftinApp() {
   const [profileUploading,setProfileUploading]=useState(false);
   const [recording,setRecording]=useState<Audio.Recording|null>(null);
   const [recordingBusy,setRecordingBusy]=useState(false);
+  const recordingRef=useRef<Audio.Recording|null>(null);
+  const [voiceGestureLocked,setVoiceGestureLocked]=useState(false);
+  const [voiceGestureDeleting,setVoiceGestureDeleting]=useState(false);
+  const [voiceDraftUri,setVoiceDraftUri]=useState<string|null>(null);
+  const voiceGestureOriginRef=useRef<{x:number;y:number}|null>(null);
+  const voiceGestureMovedRef=useRef(false);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [officialUsersOpen,setOfficialUsersOpen]=useState(false);
   const [officialMetrics,setOfficialMetrics]=useState<any>(null);
@@ -4954,38 +4960,73 @@ function GuftinApp() {
   };
 
   const startVoiceRecording=async()=>{
-    if(recording||recordingBusy)return;
+    if(recordingRef.current||recordingBusy||voiceDraftUri)return;
     try{
       const permission=await Audio.requestPermissionsAsync();if(!permission.granted)throw new Error('Microphone permission is required.');
       await Audio.setAudioModeAsync({allowsRecordingIOS:true,playsInSilentModeIOS:true,shouldDuckAndroid:true,playThroughEarpieceAndroid:false});
-      const next=new Audio.Recording();await next.prepareToRecordAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);await next.startAsync();setRecording(next);
+      const next=new Audio.Recording();await next.prepareToRecordAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);await next.startAsync();
+      recordingRef.current=next;setRecording(next);
     }catch(e:any){Alert.alert('Recording unavailable',e?.message||'Check microphone permission.');}
   };
 
-  const stopVoiceRecording=async()=>{
-    if(!recording||recordingBusy)return;setRecordingBusy(true);
+  const finishVoiceRecording=async(action:'send'|'keep'|'discard')=>{
+    const current=recordingRef.current;
+    if(!current||recordingBusy)return;setRecordingBusy(true);
     try{
-      await recording.stopAndUnloadAsync();
-      const uri=recording.getURI();
-      setRecording(null);
-      if(uri)await uploadVoiceMessage(uri);
+      await current.stopAndUnloadAsync();
+      const uri=current.getURI();
+      recordingRef.current=null;setRecording(null);setVoiceGestureLocked(false);setVoiceGestureDeleting(false);
+      if(action==='send'&&uri)await uploadVoiceMessage(uri);
+      else if(action==='keep'&&uri)setVoiceDraftUri(uri);
+      else setVoiceDraftUri(null);
     }catch(e:any){
-      Alert.alert('Voice message not sent',e?.message||'Please try again.');
+      Alert.alert(action==='send'?'Voice message not sent':'Recording could not be saved',e?.message||'Please try again.');
     }finally{
-      setRecording(null);
-      // Reset Android as well as iOS audio flags even when the upload fails.
+      recordingRef.current=null;setRecording(null);
       try{
-        await Audio.setAudioModeAsync({
-          allowsRecordingIOS:false,
-          playsInSilentModeIOS:true,
-          shouldDuckAndroid:false,
-          playThroughEarpieceAndroid:false
-        });
+        await Audio.setAudioModeAsync({allowsRecordingIOS:false,playsInSilentModeIOS:true,shouldDuckAndroid:false,playThroughEarpieceAndroid:false});
       }catch(audioModeError:any){
         console.warn('Guftin could not restore media mode after voice recording:',audioModeError?.message||audioModeError);
       }
       setRecordingBusy(false);
     }
+  };
+
+  const stopVoiceRecording=async()=>finishVoiceRecording('send');
+  const handleVoiceTouchStart=(event:any)=>{
+    if(draft.trim()||recordingBusy||voiceDraftUri)return;
+    const {pageX,pageY}=event.nativeEvent;
+    voiceGestureOriginRef.current={x:pageX,y:pageY};voiceGestureMovedRef.current=false;
+    setVoiceGestureLocked(false);setVoiceGestureDeleting(false);
+    void startVoiceRecording();
+  };
+  const handleVoiceTouchMove=(event:any)=>{
+    if(!voiceGestureOriginRef.current||!recordingRef.current)return;
+    const {pageX,pageY}=event.nativeEvent,origin=voiceGestureOriginRef.current;
+    const dx=pageX-origin.x,dy=pageY-origin.y;
+    if(Math.abs(dx)>8||Math.abs(dy)>8)voiceGestureMovedRef.current=true;
+    if(dx>75){setVoiceGestureLocked(true);setVoiceGestureDeleting(false);}
+    else if(dy>75){setVoiceGestureDeleting(true);setVoiceGestureLocked(false);}
+    else if(!voiceGestureLocked&&!voiceGestureDeleting){setVoiceGestureDeleting(false);}
+  };
+  const handleVoiceTouchEnd=()=>{
+    voiceGestureOriginRef.current=null;
+    if(!recordingRef.current)return;
+    if(voiceGestureDeleting){void finishVoiceRecording('discard');return;}
+    if(!voiceGestureLocked)void finishVoiceRecording('send');
+  };
+  const handleVoiceTouchCancel=()=>{
+    voiceGestureOriginRef.current=null;
+    if(recordingRef.current&&!voiceGestureLocked)void finishVoiceRecording('discard');
+  };
+  const discardVoiceDraft=()=>{
+    setVoiceDraftUri(null);setVoiceGestureLocked(false);setVoiceGestureDeleting(false);
+  };
+  const sendVoiceDraft=async()=>{
+    if(!voiceDraftUri||recordingBusy)return;setRecordingBusy(true);
+    try{await uploadVoiceMessage(voiceDraftUri);setVoiceDraftUri(null);}
+    catch(e:any){Alert.alert('Voice message not sent',e?.message||'Please try again.');}
+    finally{setRecordingBusy(false);}
   };
 
   const sendPhotosVideos=async(selectedAsset?:ImagePicker.ImagePickerAsset)=>{
@@ -6463,12 +6504,16 @@ function GuftinApp() {
               ?<Text style={{flex:1,textAlign:'center',fontSize:12,color:C.muted,fontWeight:'800',paddingVertical:12}}>{active.kind==='announcement'?'Only the community owner can post announcements.':'Only the channel owner can publish updates.'}</Text>
               :<>
             {active.kind!=='announcement'?<Btn disabled={mediaPreparing} onPress={()=>setAttachmentTrayOpen(v=>!v)} style={{width:44,height:44,borderRadius:23,backgroundColor:'#08a66a',alignItems:'center',justifyContent:'center',elevation:3}}><Text style={{fontSize:27,color:'#fff'}}>＋</Text></Btn>:null}
-            {active.kind!=='channel'&&active.kind!=='announcement'?<Btn disabled={sending||recordingBusy} onPress={recording?stopVoiceRecording:startVoiceRecording} style={{width:42,height:42,borderRadius:15,backgroundColor:recording?'#fde8e8':C.paper,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:recording?C.red:C.green}}>{recording?'■':'🎙'}</Text></Btn>:null}
-            <TextInput editable={true} value={draft} onChangeText={setDraft} onFocus={()=>{requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:true}));}} placeholder={!isOnline?'Offline · message will send when connected':active.kind==='channel'?'Write a channel update…':active.kind==='announcement'?'Write a community announcement…':recording?'Recording… tap ■ to send':'Write a message...'} multiline maxLength={4000} style={{flex:1,minHeight:48,maxHeight:110,backgroundColor:'#f6f6f6',borderRadius:25,paddingHorizontal:15,paddingVertical:12,color:C.ink,textAlignVertical:'center',borderWidth:1,borderColor:'#f0eee9'}}/>
-            {active.kind!=='channel'&&active.kind!=='announcement'?<Btn disabled={scheduleBusy||sending} onPress={openScheduleComposer} style={{width:42,height:42,borderRadius:15,backgroundColor:'#f1f8f4',borderWidth:1,borderColor:'#d9eee2',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:C.green}}>◷</Text></Btn>:null}
-            <Btn disabled={!draft.trim()||sending} onPress={()=>{void sendMessage();}} style={{backgroundColor:'#08a96b',width:54,height:54,borderRadius:28,alignItems:'center',justifyContent:'center',elevation:3}}>
-              {sending&&(active.kind==='channel'||active.kind==='announcement')?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontSize:20}}>➤</Text>}
-            </Btn>
+            <View style={{flex:1,minHeight:48,maxHeight:116,backgroundColor:'#fff',borderRadius:26,borderWidth:1,borderColor:'#e9eee9',flexDirection:'row',alignItems:'center',paddingHorizontal:10,gap:8}}>
+              {voiceDraftUri?<><Text style={{flex:1,color:C.green,fontSize:12,fontWeight:'800'}}>♫ Voice recording ready to send</Text><Btn disabled={recordingBusy} onPress={discardVoiceDraft} style={{width:38,height:38,borderRadius:19,backgroundColor:'#fff0f0',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:C.red}}>▤</Text></Btn><Btn disabled={recordingBusy} onPress={()=>void sendVoiceDraft()} style={{width:42,height:42,borderRadius:21,backgroundColor:'#08a96b',alignItems:'center',justifyContent:'center'}}>{recordingBusy?<GuftinLoader color="#fff"/>:<Text style={{fontSize:19,color:'#fff'}}>➤</Text>}</Btn></>
+              :recording?<><Text style={{flex:1,color:voiceGestureDeleting?C.red:voiceGestureLocked?C.green:C.ink,fontSize:12,fontWeight:'800'}}>{voiceGestureDeleting?'↓ Release to delete recording':voiceGestureLocked?'🔒 Recording locked · tap Stop or Send':'● Recording… slide right to lock · down to delete'}</Text>{voiceGestureLocked?<><Btn disabled={recordingBusy} onPress={()=>void finishVoiceRecording('keep')} style={{width:40,height:40,borderRadius:20,backgroundColor:C.paper,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:17,color:C.red}}>■</Text></Btn><Btn disabled={recordingBusy} onPress={()=>void finishVoiceRecording('send')} style={{width:42,height:42,borderRadius:21,backgroundColor:'#08a96b',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:19,color:'#fff'}}>➤</Text></Btn></>:<Text style={{fontSize:12,color:C.muted}}>Release to send</Text>}</>
+              :<><TextInput editable={true} value={draft} onChangeText={setDraft} onFocus={()=>{requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:true));}}} placeholder={!isOnline?'Offline · message will send when connected':active.kind==='channel'?'Write a channel update…':active.kind==='announcement'?'Write a community announcement…':'Message'} multiline maxLength={4000} style={{flex:1,minHeight:44,maxHeight:94,paddingHorizontal:7,paddingVertical:10,color:C.ink,textAlignVertical:'center',fontSize:16}}/>
+              {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()?<View onStartShouldSetResponder={()=>true} onMoveShouldSetResponder={()=>true} onResponderGrant={handleVoiceTouchStart} onResponderMove={handleVoiceTouchMove} onResponderRelease={handleVoiceTouchEnd} onResponderTerminate={handleVoiceTouchCancel} style={{width:44,height:44,borderRadius:22,backgroundColor:'#08a96b',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:21,color:'#fff'}}>🎙</Text></View>:null}
+              {active.kind!=='channel'&&active.kind!=='announcement'&&draft.trim()?<Btn disabled={sending||recordingBusy} onPress={()=>void sendMessage()} style={{width:44,height:44,borderRadius:22,backgroundColor:'#08a96b',alignItems:'center',justifyContent:'center'}}>{sending?<GuftinLoader color="#fff"/>:<Text style={{fontSize:20,color:'#fff'}}>➤</Text>}</Btn>:null}
+              {(active.kind==='channel'||active.kind==='announcement')?<Btn disabled={!draft.trim()||sending} onPress={()=>void sendMessage()} style={{width:44,height:44,borderRadius:22,backgroundColor:'#08a96b',alignItems:'center',justifyContent:'center'}}>{sending?<GuftinLoader color="#fff"/>:<Text style={{fontSize:20,color:'#fff'}}>➤</Text>}</Btn>:null}
+            </>}
+            </View>
+            {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()&&!recording&&!voiceDraftUri?<Btn disabled={scheduleBusy||sending} onPress={openScheduleComposer} style={{width:42,height:42,borderRadius:21,backgroundColor:'#f1f8f4',borderWidth:1,borderColor:'#d9eee2',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:C.green}}>◷</Text></Btn>:null}
           </>}
       </View>
       {attachmentTrayOpen&&active.kind!=='channel'&&active.kind!=='announcement'&&!officialReadOnly&&!officialApiNeedsEnable?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:13,paddingHorizontal:9}} style={{backgroundColor:'#fff',borderTopWidth:1,borderColor:'#f0eee9',borderBottomLeftRadius:24,borderBottomRightRadius:24}}>{[{label:'Gallery',icon:'▧',color:'#7650d8',action:()=>void sendPhotosVideos()},{label:'Camera',icon:'◉',color:'#1878d8',action:()=>void (async()=>{const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted){Alert.alert('Permission needed','Allow camera access to take a photo.');return;}const r=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.85});if(!r.canceled&&r.assets?.[0])await sendPhotosVideos(r.assets[0]);})()},{label:'Video',icon:'▶',color:'#dc4773',action:()=>void (async()=>{const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted){Alert.alert('Permission needed','Allow camera access to record video.');return;}const r=await ImagePicker.launchCameraAsync({mediaTypes:['videos'],videoMaxDuration:60});if(!r.canceled&&r.assets?.[0])await sendPhotosVideos(r.assets[0]);})()},{label:'Voice',icon:'♩',color:'#12936b',action:()=>{setAttachmentTrayOpen(false);void (recording?stopVoiceRecording():startVoiceRecording());}},{label:'Stickers',icon:'☻',color:'#e88b16',action:()=>Alert.alert('Stickers','Choose an emoji sticker to send.',[{text:'😊',onPress:()=>{setDraft(v=>v+'😊');setAttachmentTrayOpen(false);}},{text:'❤️',onPress:()=>{setDraft(v=>v+'❤️');setAttachmentTrayOpen(false);}},{text:'😂',onPress:()=>{setDraft(v=>v+'😂');setAttachmentTrayOpen(false);}},{text:'Cancel',style:'cancel'}])},{label:'Magic Moments',icon:'✦',color:'#087e55',action:()=>setTab('Magic')}].map(item=><Btn key={item.label} onPress={()=>{setAttachmentTrayOpen(false);item.action();}} style={{alignItems:'center',minWidth:item.label==='Magic Moments'?66:55}}><View style={{width:48,height:48,borderRadius:17,backgroundColor:item.color+'18',alignItems:'center',justifyContent:'center',marginBottom:5}}><Text style={{fontSize:23,color:item.color}}>{item.icon}</Text></View><Text numberOfLines={2} style={{fontSize:item.label==='Magic Moments'?9:11,color:C.ink,fontWeight:'700',textAlign:'center',maxWidth:67}}>{item.label}</Text></Btn>)}</ScrollView>:null}
