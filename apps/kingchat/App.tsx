@@ -4226,7 +4226,7 @@ function GuftinApp() {
 
   const moveVoiceGesture=(event:any)=>{
     const origin=voiceGestureOriginRef.current;
-    if(!origin||!voiceRecordingRef.current)return;
+    if(!origin)return;
     const dx=event.nativeEvent.pageX-origin.x;
     const dy=event.nativeEvent.pageY-origin.y;
     if(!voiceGestureLockedRef.current&&!voiceGestureCancelRef.current&&dx>82&&dx>Math.abs(dy)){
@@ -5683,7 +5683,7 @@ function GuftinApp() {
                 onResponderRelease={()=>void finishVoiceGesture()}
                 onResponderTerminate={()=>{voiceGestureCancelRef.current=true;setVoiceCanceling(true);void finishVoiceCapture('cancel');}}
                 style={{width:56,height:56,borderRadius:29,backgroundColor:recordingBusy?'#8ed8b7':voiceCanceling?'#db4553':recording?'#168b5c':'#16a765',alignItems:'center',justifyContent:'center',elevation:4,shadowColor:'#087548',shadowOpacity:.2,shadowRadius:5,shadowOffset:{width:0,height:2}}}
-              ><Text style={{fontSize:25,color:'#fff'}}>{recordingBusy?'…':voiceCanceling?'▣':voiceRecordingLocked?'🔒':recording?'●':'🎙'}</Text></View>
+              ><Text style={{fontSize:25,color:'#fff'}}>{recordingBusy?'…':voiceCanceling?'🗑':voiceRecordingLocked?'🔒':recording?'●':'🎙'}</Text></View>
             :null}
             {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()&&(voiceDraftUri||voiceRecordingLocked)?
               <View style={{alignItems:'center',justifyContent:'center',gap:4}}>
