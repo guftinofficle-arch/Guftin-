@@ -1286,7 +1286,6 @@ function GuftinApp() {
   const [permissionSetupFullScreenOpened,setPermissionSetupFullScreenOpened]=useState(false);
   const [permissionSetupNotice,setPermissionSetupNotice]=useState('');
   const [themeName,setThemeName]=useState('emerald');
-  const [combinedCallButtonEnabled,setCombinedCallButtonEnabled]=useState(true);
   const [deliveredByMessage,setDeliveredByMessage]=useState<Record<string,string>>({});
   const hiddenMessageIds=useRef(new Set<string>());
   const clearingConversationIds=useRef(new Set<string>());
@@ -1486,7 +1485,6 @@ function GuftinApp() {
           if([15,30,60].includes(saved.syncIntervalSeconds))setSyncIntervalSeconds(saved.syncIntervalSeconds);
           if(typeof saved.mediaAutoDownload==='boolean')setMediaAutoDownload(saved.mediaAutoDownload);
           if(typeof saved.backgroundCallsEnabled==='boolean')setBackgroundCallsEnabled(saved.backgroundCallsEnabled);
-          if(typeof saved.combinedCallButtonEnabled==='boolean')setCombinedCallButtonEnabled(saved.combinedCallButtonEnabled);
           if(['emerald','ocean','violet','sunset','night'].includes(saved.themeName))setThemeName(saved.themeName);
         }catch{ /* Ignore an outdated or malformed local preferences record. */ }
       }
@@ -1497,8 +1495,8 @@ function GuftinApp() {
 
   useEffect(()=>{
     if(!settingsLoaded)return;
-    void AsyncStorage.setItem('guftin-preferences',JSON.stringify({showReadReceipts,onlineVisibility,autoSync,syncIntervalSeconds,mediaAutoDownload,backgroundCallsEnabled,combinedCallButtonEnabled,themeName}));
-  },[settingsLoaded,showReadReceipts,onlineVisibility,autoSync,syncIntervalSeconds,mediaAutoDownload,backgroundCallsEnabled,combinedCallButtonEnabled,themeName]);
+    void AsyncStorage.setItem('guftin-preferences',JSON.stringify({showReadReceipts,onlineVisibility,autoSync,syncIntervalSeconds,mediaAutoDownload,backgroundCallsEnabled,themeName}));
+  },[settingsLoaded,showReadReceipts,onlineVisibility,autoSync,syncIntervalSeconds,mediaAutoDownload,backgroundCallsEnabled,themeName]);
 
   // Create Android notification channels at startup; request OS permissions only
   // after sign-in and profile completion in the permission walkthrough below.
@@ -1754,7 +1752,7 @@ function GuftinApp() {
     void AsyncStorage.setItem(profileCacheKey,JSON.stringify(data)).catch(()=>{});
     const {data:ownActiveBadge}=await supabase.from('kc_official_badges')
       .select('user_id').eq('user_id',session.user.id).maybeSingle();
-    const ownBadgeActive=!!ownActiveBadge||session.user.id===officialOwnerId;
+    const ownBadgeActive=!!ownActiveBadge||session.user.id===officialOwnerId||canManageOfficialBadges;
     setProfileIsOfficialBadge(ownBadgeActive);
     void AsyncStorage.setItem('guftin-cache-official-badge:'+session.user.id,ownBadgeActive?'1':'0').catch(()=>{});
     setProfileName(data?.display_name||session.user.user_metadata?.display_name||'');
