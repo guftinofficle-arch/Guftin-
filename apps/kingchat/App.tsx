@@ -1170,6 +1170,7 @@ function GuftinApp() {
   const [profileIsOfficialBadge,setProfileIsOfficialBadge]=useState(false);
   const [myOfficialBadgeApplication,setMyOfficialBadgeApplication]=useState<any|null>(null);
   const [chatOptionsOpen,setChatOptionsOpen]=useState(false);
+  const [chatOptionsTarget,setChatOptionsTarget]=useState<Chat|null>(null);
 
   useEffect(()=>{
     let live=true;
@@ -3777,29 +3778,8 @@ function GuftinApp() {
   };
 
   const openChatActions=(item:Chat)=>{
-    const options:any[]=[];
-    if(session?.user?.id===officialOwnerId&&item.isOfficialDirect&&item.peerId){
-      options.push({text:'API Communication · '+(item.officialApiEnabled?'ON':'OFF'),onPress:()=>void toggleOfficialApiCommunication(item)});
-    }
-    options.push({
-      text:'Chat info',
-      onPress:()=>item.kind==='community_hub'?void openChat(item):(setActive(item),void openChatDetails(item))
-    });
-    if(item.kind!=='community_hub'){
-      options.push({text:'Chat Lock',onPress:()=>openChatPinSettings(item)});
-      if(item.kind==='direct'&&!item.isOfficialDirect&&item.peerId){
-        options.push({text:'Block contact',onPress:()=>Alert.alert('Block this contact?','They will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(item)}])});
-      }
-      options.push({text:'Clear Chat',style:'destructive',onPress:()=>Alert.alert('Clear this chat?','This removes the messages from your Guftin account on this phone. The other participant keeps their chat history.',[{text:'Cancel',style:'cancel'},{text:'Clear Chat',style:'destructive',onPress:()=>void clearChatForMe(item)}])});
-      if(!item.isOfficial)options.push({text:'Delete Chat',style:'destructive',onPress:()=>Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(item)}])});
-    }
-    options.push({text:'Add to folder',onPress:()=>chooseChatFolder(item)});
-    if(canManageOfficialBadges&&item.kind==='direct'&&!item.isSelfChat&&!item.isOfficialDirect&&item.peerId){
-      const mode=item.isOfficialBadge?'revoke':'grant';
-      options.push({text:item.isOfficialBadge?'Remove Official Tick':'Give Official Tick',onPress:()=>openOfficialBadgePage(item,mode)});
-    }
-    options.push({text:'Cancel',style:'cancel'});
-    Alert.alert('Chat options',item.name,options);
+    setChatOptionsTarget(item);
+    setChatOptionsOpen(true);
   };
 
   const openChat=async(chat:Chat)=>{
@@ -6589,6 +6569,7 @@ function GuftinApp() {
     const folder=chatFolders.find((item:any)=>item.id===activeFolderId);
     return shouldShowChatInFolder(c,folder);
   }),[chats,chatSearchQuery,activeFolderId,chatFolders]);
+  const chatOptionsChat=(chatOptionsTarget||active) as Chat|null;
   const invokeGuftinAI=async(body:any)=>{
     const {data,error}=await supabase.functions.invoke('ai-chat',{body});
     if(error)throw new Error(error.message||'Karaboz AI could not be reached.');
@@ -6839,7 +6820,7 @@ function GuftinApp() {
         {active.kind!=='channel'&&active.kind!=='announcement'&&!active.isSelfChat&&!active.isOfficialDirect?<Btn onPress={()=>{setHoloSourceChat({id:active.id,kind:active.kind,name:active.name});setHoloName(active.name+' Space');setHoloView('create');setTab('HoloSpace');}} style={{backgroundColor:'#073e3b',borderRadius:13,width:37,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#65e9c0',marginRight:2}}><Text style={{fontSize:18,color:'#a4ffe0'}}>◎</Text><Text style={{fontSize:8,fontWeight:'900',color:'#a4ffe0'}}>HOLO</Text></Btn>:null}
 
         {active.kind!=='channel'&&active.kind!=='announcement'&&!active.isSelfChat&&!active.isOfficialDirect?(outgoingCall?<Btn onPress={()=>void endCall(outgoingCall.id)} style={{backgroundColor:'#fde8e8',borderRadius:13,width:40,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#f3c6c6'}}><Text style={{fontSize:10,fontWeight:'900',color:C.red}}>End</Text></Btn>:<Btn accessibilityRole="button" accessibilityLabel="Call options" disabled={callBusy} onPress={()=>setCallMenuOpen(true)} style={{backgroundColor:'#c91738',borderRadius:22,width:44,height:44,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1.5,borderColor:'#ffd27c',marginLeft:2,elevation:4,shadowColor:'#7f1028',shadowOpacity:.22,shadowRadius:5,shadowOffset:{width:0,height:2}}}><PremiumCallIcon type="voice" size={30}/></Btn>):null}
-        <Btn onPress={()=>active.kind==='channel'?showChannelOptions():setChatOptionsOpen(true)} style={{width:35,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:'#ffffff20',marginLeft:3}}><Text style={{fontSize:23,fontWeight:'800',color:'#fff'}}>⋮</Text></Btn>
+        <Btn onPress={()=>{if(active.kind==='channel')showChannelOptions();else{setChatOptionsTarget(active);setChatOptionsOpen(true);}}} style={{width:35,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:'#ffffff20',marginLeft:3}}><Text style={{fontSize:23,fontWeight:'800',color:'#fff'}}>⋮</Text></Btn>
         </>}
       </View>
       <DismissibleModal visible={callMenuOpen} transparent animationType="fade" onRequestClose={()=>setCallMenuOpen(false)}>
@@ -7023,20 +7004,22 @@ function GuftinApp() {
       </SafeAreaView>
     </View>:null}
 
-      <ChatOptionsPopover visible={chatOptionsOpen} onClose={()=>setChatOptionsOpen(false)} topInset={insets.top}>
+      <ChatOptionsPopover visible={chatOptionsOpen} onClose={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);}} topInset={insets.top}>
 
         <View style={{width:270,maxWidth:'88%',maxHeight:'78%',backgroundColor:'#fffdf8',borderRadius:21,padding:9,borderWidth:1,borderColor:'#e6f2e9',elevation:22,shadowColor:'#064b32',shadowOpacity:.25,shadowRadius:20,shadowOffset:{width:0,height:9}}}>
           <ScrollView showsVerticalScrollIndicator={false}>
             {[
-              {label:'Chat info',icon:'ⓘ',run:()=>void openChatDetails()},
-              ...((active as Chat|null)?.kind!=='channel'&&!(active as Chat|null)?.isOfficialDirect || ((active as Chat|null)?.isOfficialDirect&&session?.user?.id===officialOwnerId&&(active as Chat|null)?.officialApiEnabled)?[{label:'Schedule message',icon:'◷',run:()=>{setScheduleDraft(draft);const d=new Date(Date.now()+60*60*1000);const pad=(v:number)=>String(v).padStart(2,'0');setScheduleAtInput(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`);setScheduleComposerOpen(true);}}]:[]),
-              ...((active as Chat|null)?.isOfficialDirect&&(session?.user?.id!==officialOwnerId||!(active as Chat|null)?.officialApiEnabled)?[]:[{label:'Chat tools',icon:'▦',run:()=>setChatToolsOpen(true)}]),
-              ...((active as Chat|null)?.kind==='group'?[{label:'Create group poll',icon:'☷',run:()=>{setPollQuestion('');setPollOptionsText('');setPollCreateVisible(true);}},{label:'Create group event',icon:'▦',run:()=>{setEventTitle('');setEventDetails('');setEventStartsAt('');setEventCreateVisible(true);}}]:[]),
-              ...((active as Chat|null)?.kind==='direct'&&!(active as Chat|null)?.isOfficialDirect?[{label:'Block contact',icon:'⊘',run:()=>Alert.alert('Block this contact?','They will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(active! as Chat)}])}]:[]),
-              {label:'Chat Lock',icon:'▣',run:()=>openChatPinSettings(active! as Chat)},
-              {label:'Clear Chat',icon:'⌫',run:()=>Alert.alert('Clear this chat?','This removes the messages from your Guftin account on this phone. The other participant keeps their chat history.',[{text:'Cancel',style:'cancel'},{text:'Clear Chat',style:'destructive',onPress:()=>void clearChatForMe(active! as Chat)}])},
-              {label:'Delete Chat',icon:'▤',run:()=>Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(active! as Chat)}])}
-            ].map((item:any,index:number)=><Btn key={item.label} onPress={()=>{setChatOptionsOpen(false);item.run();}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,borderBottomWidth:index===0?1:0,borderColor:'#f0eee9'}}>
+              {label:'Chat info',icon:'ⓘ',run:()=>void openChatDetails(chatOptionsChat||undefined)},
+              ...(chatOptionsChat?.kind!=='channel'&&!chatOptionsChat?.isOfficialDirect || (chatOptionsChat?.isOfficialDirect&&session?.user?.id===officialOwnerId&&chatOptionsChat?.officialApiEnabled)?[{label:'Schedule message',icon:'◷',run:()=>{setScheduleDraft(draft);const d=new Date(Date.now()+60*60*1000);const pad=(v:number)=>String(v).padStart(2,'0');setScheduleAtInput(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`);setScheduleComposerOpen(true);}}]:[]),
+              ...(chatOptionsChat?.isOfficialDirect&&(session?.user?.id!==officialOwnerId||!chatOptionsChat?.officialApiEnabled)?[]:[{label:'Chat tools',icon:'▦',run:()=>setChatToolsOpen(true)}]),
+              ...(chatOptionsChat?.kind==='group'?[{label:'Create group poll',icon:'☷',run:()=>{setPollQuestion('');setPollOptionsText('');setPollCreateVisible(true);}},{label:'Create group event',icon:'▦',run:()=>{setEventTitle('');setEventDetails('');setEventStartsAt('');setEventCreateVisible(true);}}]:[]),
+              ...(chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isOfficialDirect?[{label:'Block contact',icon:'⊘',run:()=>Alert.alert('Block this contact?','They will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(chatOptionsChat as Chat)}])}]:[]),
+              {label:'Chat Lock',icon:'▣',run:()=>openChatPinSettings(chatOptionsChat as Chat)},
+              {label:'Clear Chat',icon:'⌫',run:()=>Alert.alert('Clear this chat?','This removes the messages from your Guftin account on this phone. The other participant keeps their chat history.',[{text:'Cancel',style:'cancel'},{text:'Clear Chat',style:'destructive',onPress:()=>void clearChatForMe(chatOptionsChat as Chat)}])},
+              {label:'Delete Chat',icon:'▤',run:()=>Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat as Chat)}])},
+              ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&!chatOptionsChat?.isOfficialDirect&&chatOptionsChat?.peerId?[{label:chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[]),
+              {label:'Add to folder',icon:'▣',run:()=>chatOptionsChat&&chooseChatFolder(chatOptionsChat)},
+            ].map((item:any,index:number)=><Btn key={item.label} onPress={()=>{setChatOptionsOpen(false);if(chatOptionsChat&&chatOptionsChat.kind!=='community_hub')setActive(chatOptionsChat);setChatOptionsTarget(null);item.run();}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,borderBottomWidth:index===0?1:0,borderColor:'#f0eee9'}}>
               <Text style={{fontSize:18,color:'#078c58',width:24,textAlign:'center'}}>{item.icon}</Text><Text style={{fontSize:13,color:'#203b32',fontWeight:'700'}}>{item.label}</Text>
             </Btn>)}
           </ScrollView>
