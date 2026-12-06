@@ -19,6 +19,9 @@ export function DismissibleModal({
   ...modalProps
 }: DismissibleModalProps) {
   const canDismissFromBackdrop = Boolean(transparent && dismissOnBackdrop && onRequestClose);
+  const modalContent = canDismissFromBackdrop && React.isValidElement(children)
+    ? React.cloneElement(children as React.ReactElement<any>, { pointerEvents: 'box-none' })
+    : children;
 
   return (
     <Modal
@@ -34,8 +37,8 @@ export function DismissibleModal({
             onPress={onRequestClose}
             style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
           />
-          <View style={{ flex: 1 }}>
-            {children}
+          <View style={{ flex: 1, pointerEvents: 'box-none' }}>
+            {modalContent}
           </View>
         </View>
       ) : children}
