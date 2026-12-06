@@ -48,7 +48,7 @@ registerGlobals();
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldPlaySound:true,shouldSetBadge:true,shouldShowBanner:true,shouldShowList:true})});
 
 const CALL_BACKGROUND_TASK = 'guftin-incoming-call-v1';
-const CALL_NOTIFICATION_CHANNEL_ID = 'guftin_call_ringtone_v5';
+const CALL_NOTIFICATION_CHANNEL_ID = 'guftin_call_ringtone_v5'; // New ID refreshes Android's immutable channel sound settings.
 const CALL_RINGTONE_SOUND = 'guftin_call_ringtone.wav';
 
 let activeIncomingCallRingtone: Audio.Sound | null = null;
