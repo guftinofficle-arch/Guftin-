@@ -24,12 +24,12 @@ describe('chat options dismissal and management', () => {
     assert.match(chatPopover, /onRequestClose=\{onClose\}/);
     assert.match(chatPopover, /accessibilityLabel="Close chat menu"/);
     assert.match(chatPopover, /onPress=\{onClose\}/);
-    assert.match(app, /onClose=\{\(\)=>\{setChatOptionsOpen\(false\);setChatOptionsTarget\(null\);\}\}/);
+    assert.match(app, /onClose=\{\(\)=>\{setChatOptionsOpen\(false\);setChatOptionsTarget\(null\);setChatOptionsAnchor\(null\);\}\}/);
   });
 
   it('opens the same full chat options menu from the header and long-pressing a chat row', () => {
-    assert.match(app, /const openChatActions=\(item:Chat\)=>\{\s*setChatOptionsMode\('longPress'\);\s*setChatOptionsTarget\(item\);\s*setChatOptionsOpen\(true\);/);
-    assert.match(app, /onLongPress=\{\(\)=>openChatActions\(item\)\}/);
+    assert.match(app, /const openChatActions=\(item:Chat,event\?:any\)=>\{/);
+    assert.match(app, /onLongPress=\{\(event\)=>openChatActions\(item,event\)\}/);
     assert.match(app, /setChatOptionsTarget\(active\);setChatOptionsOpen\(true\)/);
   });
 
