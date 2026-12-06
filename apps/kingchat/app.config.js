@@ -184,7 +184,6 @@ module.exports = ({ config }) => ({
       }
     ],
     [
-      [
       "expo-speech-recognition",
       {
         microphonePermission: "Allow Guftin to use the microphone for Karaboz voice questions.",
@@ -196,7 +195,8 @@ module.exports = ({ config }) => ({
       "llama.rn",
       { enableEntitlements: true, entitlementsProfile: "production", forceCxx20: true, enableOpenCL: true }
     ],
-    "expo-notifications",
+    [
+      "expo-notifications",
       {
         color: "#087e6c",
         defaultChannel: "messages",
