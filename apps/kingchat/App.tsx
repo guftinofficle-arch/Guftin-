@@ -4426,7 +4426,7 @@ function GuftinApp() {
     void joinChannelByInvite(inviteCode,false);
   },[session?.user?.id,pendingChannelInvite,channelBusy,joinChannelByInvite]);
 
-  const followPublicChannel=async(channel:any)=>{
+  // Refresh the authoritative channel roster after following; avoids constructing a partial Chat object.\n  const followPublicChannel=async(channel:any)=>{
     if(!channel?.conversation_id||channelBusy)return;
     setChannelBusy(true);
     try{
