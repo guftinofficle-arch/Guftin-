@@ -47,6 +47,6 @@ describe('chat call and message selection controls', () => {
     assert.match(app, /canManageOfficialBadges&&chatOptionsChat\?\.kind==='direct'/);
     assert.match(app, /Give Official Tick/);
     assert.match(app, /Remove Official Tick/);
-    assert.match(app, /onLongPress=\{\(event\)=>openChatActions\(item,event\)\}/);
+    assert.match(app, /onLongPress=\\{\\(event:any\\)=>openChatActions\\(item,event\\)\\}/);
   });
 });
