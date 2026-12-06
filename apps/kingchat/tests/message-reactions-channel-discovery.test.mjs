@@ -32,7 +32,7 @@ describe('Guftin message reactions and channel discovery', () => {
 
   it('shows message reactions below the bubble and moves actions into the selected-message header', () => {
     assert.match(app, /onLongPress=\{\(\)=>setSelectedMessage\(item\)\}/);
-    assert.match(app, /selectedMessage\?\.<View[^\n]*MESSAGE_REACTION_CHOICES/);
+    assert.match(app, /selectedMessage\\?\\.id===item\\.id&&!item\\.pending&&!item\\.deleted_at\\?<View[^\\n]*MESSAGE_REACTION_CHOICES/);
     assert.match(app, /selectedMessage\?<><Btn/);
     assert.match(app, /onPress=\{\(\)=>setForwardPickerOpen\(true\)\}/);
     assert.match(app, /onPress=\{\(\)=>void shareSelectedMessage\(\)\}/);
