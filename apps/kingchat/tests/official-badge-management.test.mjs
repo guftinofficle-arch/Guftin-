@@ -18,8 +18,8 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(app, /action:'status'/);
     assert.match(app, /setCanManageOfficialBadges\(isOwner\)/);
     assert.ok(app.includes("canManageOfficialBadges&&item.kind==='direct'?1000:420"));
-    assert.match(app, /Give Official badge/);
-    assert.match(app, /Remove Official badge/);
+    assert.match(app, /Give Official Tick/);
+    assert.match(app, /Remove Official Tick/);
     assert.match(edge, /const isOwner = actor\.id === ownerId/);
     assert.match(edge, /if \(!isOwner\) return json/);
     assert.match(edge, /eq\("handle", "guftin-official"\)/);
