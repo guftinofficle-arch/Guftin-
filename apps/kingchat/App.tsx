@@ -2817,7 +2817,8 @@ function GuftinApp() {
     const source=forwardingMessage;
     if(!source||!session?.user?.id)return;
     try{
-      if(!['direct','group'].includes(target.kind)||target.isOfficialDirect)throw new Error('Choose a direct chat or group to forward this message.');
+      if(!['direct','group'].includes(target.kind))throw new Error('Choose a direct chat or group to forward this message.');
+      if(target.isOfficialDirect&&session.user.id!==officialOwnerId&&!target.officialApiEnabled)throw new Error('Replies are OFF for this Guftin Official chat.');
       const destination=target.kind==='direct'?await ensureActiveDirectConversation(target):target;
       if(!isGuftinUuid(destination.id))throw new Error('This chat is not ready to receive messages yet.');
       if(destination.kind==='direct')await assertDirectConversationAllowed(destination.id);
@@ -7090,12 +7091,12 @@ function GuftinApp() {
             </View>
             <TextInput value={forwardSearch} onChangeText={setForwardSearch} placeholder="Search chats..." placeholderTextColor={C.muted} style={{backgroundColor:C.paper,borderRadius:13,paddingHorizontal:13,paddingVertical:11,color:C.ink,marginBottom:10}}/>
             <ScrollView keyboardShouldPersistTaps="handled">
-              {chats.filter(chat=>['direct','group'].includes(chat.kind)&&!chat.isOfficialDirect&&(!forwardSearch.trim()||chat.name.toLowerCase().includes(forwardSearch.trim().toLowerCase()))).map(chat=><Btn key={chat.id} onPress={()=>void forwardMessageToChat(chat)} style={{flexDirection:'row',alignItems:'center',gap:11,paddingVertical:11,borderBottomWidth:1,borderBottomColor:C.line}}>
+              {chats.filter(chat=>['direct','group'].includes(chat.kind)&&(!forwardSearch.trim()||chat.name.toLowerCase().includes(forwardSearch.trim().toLowerCase()))).map(chat=><Btn key={chat.id} onPress={()=>void forwardMessageToChat(chat)} style={{flexDirection:'row',alignItems:'center',gap:11,paddingVertical:11,borderBottomWidth:1,borderBottomColor:C.line}}>
                 <Avatar label={chat.avatar} color={chat.color} size={42} uri={chat.avatarUrl}/>
                 <View style={{flex:1}}><Text style={{fontSize:13,fontWeight:'800',color:C.ink}}>{chat.name}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{chat.kind==='group'?'Group':'Direct chat'}</Text></View>
                 <Text style={{fontSize:20,color:C.green}}>›</Text>
               </Btn>)}
-              {chats.filter(chat=>['direct','group'].includes(chat.kind)&&!chat.isOfficialDirect&&(!forwardSearch.trim()||chat.name.toLowerCase().includes(forwardSearch.trim().toLowerCase()))).length===0?<Text style={{padding:18,textAlign:'center',color:C.muted}}>No matching chats found.</Text>:null}
+              {chats.filter(chat=>['direct','group'].includes(chat.kind)&&(!forwardSearch.trim()||chat.name.toLowerCase().includes(forwardSearch.trim().toLowerCase()))).length===0?<Text style={{padding:18,textAlign:'center',color:C.muted}}>No matching chats found.</Text>:null}
             </ScrollView>
           </View>
         </View>
