@@ -27,6 +27,7 @@ describe('Guftin Official direct messaging and global broadcast', () => {
   it('removes the separate Broadcast inbox entry and keeps Official publishing in Community Announcements', () => {
     assert.doesNotMatch(app, /Guftin Official Broadcast/);
     assert.doesNotMatch(app, /openOfficialBroadcastChat/);
+    assert.doesNotMatch(app, /official_broadcast/);
     assert.match(app, /const openCommunityAnnouncement=async/);
     assert.match(app, /kind:'announcement'/);
     assert.match(app, /isOfficialBadge:officialCommunity/);
