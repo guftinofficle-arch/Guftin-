@@ -14,7 +14,7 @@ describe('Official community ownership and first account landing', () => {
   });
 
   it('shows the Guftin brand logo on the Official community tile and community header', () => {
-    assert.match(app, /x\.owner_id===officialOwnerId\?<BrandLogo size=\{32\}\/>/);
+    assert.match(app, /x\.owner_id===officialOwnerId\?<BrandLogo size=\{42\}\/>/);
     assert.match(app, /selectedCommunity\?\.owner_id===officialOwnerId\?<BrandLogo size=\{48\}\/>/);
     assert.match(app, /selectedCommunity\?\.owner_id===officialOwnerId\?<OfficialTickBadge\/>/);
   });
