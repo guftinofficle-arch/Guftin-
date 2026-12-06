@@ -7045,7 +7045,7 @@ function GuftinApp() {
 
         <View style={{width:270,maxWidth:'88%',maxHeight:'78%',backgroundColor:'#fffdf8',borderRadius:21,padding:9,borderWidth:1,borderColor:'#e6f2e9',elevation:22,shadowColor:'#064b32',shadowOpacity:.25,shadowRadius:20,shadowOffset:{width:0,height:9}}}>
           <ScrollView showsVerticalScrollIndicator={false}>
-            {chatOptionsMode==='longPress'?[
+            {(chatOptionsMode==='longPress'?[
               {label:'Open Chat',icon:'↗',run:()=>chatOptionsChat&&void openChat(chatOptionsChat)},
               ...(!chatOptionsChat?.isOfficial&&!chatOptionsChat?.isOfficialDirect?[{label:'Delete Chat',icon:'▤',run:()=>chatOptionsChat&&Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat)}])}]:[]),
               ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&!chatOptionsChat?.isOfficialDirect&&chatOptionsChat?.peerId?[{label:chatOptionsChat.isOfficialBadge?'Remove Official Badge':'Give Official Badge',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[]),
@@ -7064,7 +7064,7 @@ function GuftinApp() {
               ]:[]),
               ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&!chatOptionsChat?.isOfficialDirect&&chatOptionsChat?.peerId?[{label:chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[]),
               {label:'Add to folder',icon:'▣',run:()=>chatOptionsChat&&chooseChatFolder(chatOptionsChat)},
-            ].map((item:any,index:number)=><Btn key={item.label} onPress={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);if(chatOptionsMode==='longPress')setChatOptionsMode('full');else if(chatOptionsChat&&chatOptionsChat.kind!=='community_hub')setActive(chatOptionsChat);item.run();}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,borderBottomWidth:index===0?1:0,borderColor:'#f0eee9'}}>
+            ]).map((item:any,index:number)=><Btn key={item.label} onPress={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);if(chatOptionsMode==='longPress')setChatOptionsMode('full');else if(chatOptionsChat&&chatOptionsChat.kind!=='community_hub')setActive(chatOptionsChat);item.run();}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,borderBottomWidth:index===0?1:0,borderColor:'#f0eee9'}}>
               <Text style={{fontSize:18,color:'#078c58',width:24,textAlign:'center'}}>{item.icon}</Text><Text style={{fontSize:13,color:'#203b32',fontWeight:'700'}}>{item.label}</Text>
             </Btn>)}
           </ScrollView>
