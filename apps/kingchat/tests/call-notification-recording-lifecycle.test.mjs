@@ -27,7 +27,7 @@ describe('incoming call notification and recording lifecycle', () => {
   it('loops the original Guftin ringtone while the app is foregrounded and stops it with call state', () => {
     assert.match(app, /Audio\.Sound\.createAsync\([\s\S]*isLooping: true, volume: 1\.0/);
     assert.match(app, /if\(incomingCall\?\.id&&nextState==='active'\)\s*\{\s*void startIncomingCallRingtone\(\);/);
-    assert.match(app, /else void stopIncomingCallRingtone\(\)/);
+    assert.match(app, /else\s*\{\s*void stopIncomingCallRingtone\(\);/);
     assert.match(app, /if\(incomingCall\?\.id&&nextState!=='active'\)void presentNativeIncomingCall\(\{/);
     execFileSync(process.execPath, [ringtoneGenerator], { cwd: root });
     const wav = readFileSync(path.join(root, 'assets', 'guftin_call_ringtone.wav'));
