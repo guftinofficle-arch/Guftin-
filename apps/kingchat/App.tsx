@@ -426,7 +426,16 @@ const isConnectivityFailure=(error:any)=>{
   return error?.name==='TypeError'||/network request failed|failed to fetch|network is unreachable|connection refused|connection reset|timed out|timeout|offline|internet disconnected/.test(message);
 };
 function Btn({children,onPress,onLongPress,style,disabled,delayLongPress=420}:any) {
-  return <TouchableOpacity disabled={disabled} onPress={onPress} onLongPress={onLongPress} delayLongPress={delayLongPress} activeOpacity={.75} style={[style,disabled?{opacity:.55}:null]}>{children}</TouchableOpacity>;
+  const longPressTriggered=useRef(false);
+  return <TouchableOpacity
+    disabled={disabled}
+    onPressIn={()=>{longPressTriggered.current=false;}}
+    onPress={(event)=>{if(longPressTriggered.current){longPressTriggered.current=false;return;}onPress?.(event);}}
+    onLongPress={(event)=>{longPressTriggered.current=true;onLongPress?.(event);}}
+    delayLongPress={delayLongPress}
+    activeOpacity={.75}
+    style={[style,disabled?{opacity:.55}:null]}
+  >{children}</TouchableOpacity>;
 }
 function PremiumCallIcon({type,size=34}:any) {
   const isVoice=type==='voice';
