@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
 import NetInfo from '@react-native-community/netinfo';
 import {
-  Alert, Animated, AppState, BackHandler, FlatList, Image, Keyboard, KeyboardAvoidingView, Modal, PanResponder,
+  Alert, Animated, AppState, BackHandler, FlatList, Image, Keyboard, KeyboardAvoidingView, PanResponder,
   Platform, RefreshControl, ScrollView, Share, StatusBar, Switch, Text, TextInput, ToastAndroid,
   TouchableOpacity, View, useWindowDimensions
 } from 'react-native';
@@ -15,6 +15,7 @@ import { CallControlButton } from './src/features/calls/CallControlButton';
 import { isStatusActive } from './src/features/status/statusUtils';
 import { saveMediaToGallery } from './src/features/media/saveMediaToGallery';
 import { ChatOptionsPopover } from './src/features/chat-menu/ChatOptionsPopover';
+import { DismissibleModal } from './src/features/modal/DismissibleModal';
 import { ChatExperiencePanel } from './src/features/chat/ChatExperiencePanel';
 import { shouldShowChatInFolder } from './src/features/chat/chatFolderFilters.mjs';
 import { LiveverseScreen } from './src/features/liveverse/LiveverseScreen';
@@ -833,7 +834,7 @@ function CallRoomScreen({callId,callType,onHangUp,callScope,sessionUserId}:any) 
         <Text style={{fontSize:18,color:'#fff',fontWeight:'900',letterSpacing:0.4}}>End call</Text>
       </Btn>
     </SafeAreaView>
-    <Modal visible={!!consentPrompt} transparent animationType="fade" onRequestClose={()=>{}}>
+    <DismissibleModal visible={!!consentPrompt} transparent animationType="fade" onRequestClose={()=>{}}>
       <View style={{flex:1,backgroundColor:'#000b',justifyContent:'center',padding:22}}>
         <View style={{backgroundColor:'#f6fbf8',borderRadius:24,padding:22,borderWidth:1,borderColor:'#82cfb3'}}>
           <Text style={{fontSize:22,fontWeight:'900',color:'#143c31'}}>Call recording request</Text>
@@ -849,7 +850,7 @@ function CallRoomScreen({callId,callType,onHangUp,callScope,sessionUserId}:any) 
           </View>
         </View>
       </View>
-    </Modal>
+    </DismissibleModal>
   </View>;
 }
 
@@ -3759,23 +3760,43 @@ function GuftinApp() {
     }
   };
 
+  const openChatPinSettings=(chat:Chat)=>{
+    void (async()=>{
+      const key=pinStorageKey('chat',chat.id);
+      const stored=await SecureStore.getItemAsync(key);
+      const disabled=await AsyncStorage.getItem('guftin-chat-lock-disabled:'+chat.id);
+      Alert.alert('Chat Lock',chat.name,stored&&disabled!=='1'?[
+        {text:'Unlock Chat',onPress:()=>startPinFlow('unlock-chat',chat)},
+        {text:'Permanently Unlock',style:'destructive',onPress:()=>startPinFlow('remove-chat-lock',chat)},
+        {text:'Cancel',style:'cancel'}
+      ]:[
+        {text:'Lock Chat',onPress:()=>void (async()=>{await AsyncStorage.removeItem('guftin-chat-lock-disabled:'+chat.id);startPinFlow('set-chat',chat);})()},
+        {text:'Cancel',style:'cancel'}
+      ]);
+    })();
+  };
+
   const openChatActions=(item:Chat)=>{
     const options:any[]=[];
-    // Keep the existing chat actions first; Official Tick is a separate final action.
     if(session?.user?.id===officialOwnerId&&item.isOfficialDirect&&item.peerId){
-      options.push({
-        text:'API Communication · '+(item.officialApiEnabled?'ON':'OFF'),
-        onPress:()=>void toggleOfficialApiCommunication(item)
-      });
+      options.push({text:'API Communication · '+(item.officialApiEnabled?'ON':'OFF'),onPress:()=>void toggleOfficialApiCommunication(item)});
+    }
+    options.push({
+      text:'Chat info',
+      onPress:()=>item.kind==='community_hub'?void openChat(item):(setActive(item),void openChatDetails(item))
+    });
+    if(item.kind!=='community_hub'){
+      options.push({text:'Chat Lock',onPress:()=>openChatPinSettings(item)});
+      if(item.kind==='direct'&&!item.isOfficialDirect&&item.peerId){
+        options.push({text:'Block contact',onPress:()=>Alert.alert('Block this contact?','They will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(item)}])});
+      }
+      options.push({text:'Clear Chat',style:'destructive',onPress:()=>Alert.alert('Clear this chat?','This removes the messages from your Guftin account on this phone. The other participant keeps their chat history.',[{text:'Cancel',style:'cancel'},{text:'Clear Chat',style:'destructive',onPress:()=>void clearChatForMe(item)}])});
+      if(!item.isOfficial)options.push({text:'Delete Chat',style:'destructive',onPress:()=>Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(item)}])});
     }
     options.push({text:'Add to folder',onPress:()=>chooseChatFolder(item)});
-    options.push({text:'Delete chat for me',style:'destructive',onPress:()=>void hideChat(item)});
     if(canManageOfficialBadges&&item.kind==='direct'&&!item.isSelfChat&&!item.isOfficialDirect&&item.peerId){
       const mode=item.isOfficialBadge?'revoke':'grant';
-      options.push({
-        text:item.isOfficialBadge?'Remove Official Tick':'Give Official Tick',
-        onPress:()=>openOfficialBadgePage(item,mode)
-      });
+      options.push({text:item.isOfficialBadge?'Remove Official Tick':'Give Official Tick',onPress:()=>openOfficialBadgePage(item,mode)});
     }
     options.push({text:'Cancel',style:'cancel'});
     Alert.alert('Chat options',item.name,options);
@@ -6342,16 +6363,17 @@ function GuftinApp() {
     }finally{setGroupCreating(false);}
   };
 
-  const openChatDetails=async()=>{
-    if(!active||!session||chatDetailsLoading)return;
+  const openChatDetails=async(chatOverride?:Chat)=>{
+    const target=chatOverride||active;
+    if(!target||!session||chatDetailsLoading)return;
     setChatDetailsLoading(true);
     try{
       let canViewGroupRoster=true;
       let canManageGroup=false;
-      if(active.kind==='group'){
+      if(target.kind==='group'){
         const [{data:communityLink,error:communityLinkError},{data:myGroupMembership,error:myGroupMembershipError}]=await Promise.all([
-          supabase.from('kc_community_groups').select('community_id').eq('conversation_id',active.id).maybeSingle(),
-          supabase.from('kc_conversation_members').select('role').eq('conversation_id',active.id).eq('user_id',session.user.id).maybeSingle()
+          supabase.from('kc_community_groups').select('community_id').eq('conversation_id',target.id).maybeSingle(),
+          supabase.from('kc_conversation_members').select('role').eq('conversation_id',target.id).eq('user_id',session.user.id).maybeSingle()
         ]);
         if(communityLinkError)throw communityLinkError;
         if(myGroupMembershipError)throw myGroupMembershipError;
@@ -6363,8 +6385,8 @@ function GuftinApp() {
         }
       }
       const [{data:conversation,error:conversationError},{data:members,error:membersError}]=await Promise.all([
-        supabase.from('kc_conversations').select('id,kind,title,photo_url,created_at,created_by').eq('id',active.id).single(),
-        canViewGroupRoster?supabase.from('kc_conversation_members').select('user_id,role,joined_at').eq('conversation_id',active.id):Promise.resolve({data:[],error:null})
+        supabase.from('kc_conversations').select('id,kind,title,photo_url,created_at,created_by').eq('id',target.id).single(),
+        canViewGroupRoster?supabase.from('kc_conversation_members').select('user_id,role,joined_at').eq('conversation_id',target.id):Promise.resolve({data:[],error:null})
       ]);
       if(conversationError)throw conversationError;
       if(membersError)throw membersError;
@@ -6820,7 +6842,7 @@ function GuftinApp() {
         <Btn onPress={()=>active.kind==='channel'?showChannelOptions():setChatOptionsOpen(true)} style={{width:35,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:'#ffffff20',marginLeft:3}}><Text style={{fontSize:23,fontWeight:'800',color:'#fff'}}>⋮</Text></Btn>
         </>}
       </View>
-      <Modal visible={callMenuOpen} transparent animationType="fade" onRequestClose={()=>setCallMenuOpen(false)}>
+      <DismissibleModal visible={callMenuOpen} transparent animationType="fade" onRequestClose={()=>setCallMenuOpen(false)}>
         <View style={{flex:1,backgroundColor:'#0003',alignItems:'flex-end',justifyContent:'flex-start',paddingTop:insets.top+112,paddingHorizontal:12}}>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close call options" activeOpacity={1} onPress={()=>setCallMenuOpen(false)} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>
           <View style={{width:238,maxWidth:'90%',backgroundColor:'#fffdf8',borderRadius:19,padding:12,borderWidth:1,borderColor:'#cdebd8',elevation:18,shadowColor:'#064b32',shadowOpacity:.25,shadowRadius:16,shadowOffset:{width:0,height:7}}}>
@@ -6839,7 +6861,7 @@ function GuftinApp() {
             </Btn>
           </View>
         </View>
-      </Modal>
+      </DismissibleModal>
       {!isOnline?<View style={{backgroundColor:'#fff1d6',paddingHorizontal:14,paddingVertical:8}}><Text style={{color:'#815500',fontSize:11,fontWeight:'800',textAlign:'center'}}>You are offline · Showing saved messages. Sending is unavailable.</Text></View>:null}
       <View pointerEvents="none" style={{position:'absolute',left:0,right:0,top:92,bottom:70,opacity:.12,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:34,lineHeight:76,color:'#c8bda9',letterSpacing:12,textAlign:'center'}}>♡　✉　☻　⌁
 　☆　◉　➤　♡
@@ -7011,8 +7033,9 @@ function GuftinApp() {
               ...((active as Chat|null)?.isOfficialDirect&&(session?.user?.id!==officialOwnerId||!(active as Chat|null)?.officialApiEnabled)?[]:[{label:'Chat tools',icon:'▦',run:()=>setChatToolsOpen(true)}]),
               ...((active as Chat|null)?.kind==='group'?[{label:'Create group poll',icon:'☷',run:()=>{setPollQuestion('');setPollOptionsText('');setPollCreateVisible(true);}},{label:'Create group event',icon:'▦',run:()=>{setEventTitle('');setEventDetails('');setEventStartsAt('');setEventCreateVisible(true);}}]:[]),
               ...((active as Chat|null)?.kind==='direct'&&!(active as Chat|null)?.isOfficialDirect?[{label:'Block contact',icon:'⊘',run:()=>Alert.alert('Block this contact?','They will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(active! as Chat)}])}]:[]),
-              {label:'Chat PIN settings',icon:'▣',run:()=>void (async()=>{const chat=active! as Chat;const key=pinStorageKey('chat',chat.id);const stored=await SecureStore.getItemAsync(key);const disabled=await AsyncStorage.getItem('guftin-chat-lock-disabled:'+chat.id);Alert.alert('Chat PIN',chat.name,stored&&disabled!=='1'?[{text:'Unlock Chat',onPress:()=>startPinFlow('unlock-chat',chat)},{text:'Permanently Unlock',style:'destructive',onPress:()=>startPinFlow('remove-chat-lock',chat)},{text:'Cancel',style:'cancel'}]:[{text:'Lock Chat',onPress:()=>void (async()=>{await AsyncStorage.removeItem('guftin-chat-lock-disabled:'+chat.id);startPinFlow('set-chat',chat);})()},{text:'Cancel',style:'cancel'}]);})()},
-              {label:'Clear Chat',icon:'⌫',run:()=>Alert.alert('Clear this chat?','This removes the messages from your Guftin account on this phone. The other participant keeps their chat history.',[{text:'Cancel',style:'cancel'},{text:'Clear Chat',style:'destructive',onPress:()=>void clearChatForMe(active! as Chat)}])}
+              {label:'Chat Lock',icon:'▣',run:()=>openChatPinSettings(active! as Chat)},
+              {label:'Clear Chat',icon:'⌫',run:()=>Alert.alert('Clear this chat?','This removes the messages from your Guftin account on this phone. The other participant keeps their chat history.',[{text:'Cancel',style:'cancel'},{text:'Clear Chat',style:'destructive',onPress:()=>void clearChatForMe(active! as Chat)}])},
+              {label:'Delete Chat',icon:'▤',run:()=>Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(active! as Chat)}])}
             ].map((item:any,index:number)=><Btn key={item.label} onPress={()=>{setChatOptionsOpen(false);item.run();}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,borderBottomWidth:index===0?1:0,borderColor:'#f0eee9'}}>
               <Text style={{fontSize:18,color:'#078c58',width:24,textAlign:'center'}}>{item.icon}</Text><Text style={{fontSize:13,color:'#203b32',fontWeight:'700'}}>{item.label}</Text>
             </Btn>)}
@@ -7295,14 +7318,14 @@ function GuftinApp() {
         {holoInvites.length===0?<Text style={{color:C.muted,textAlign:'center',padding:22}}>You have no pending room invitations.</Text>:holoInvites.map((invite:any)=><View key={invite.room_id} style={{backgroundColor:C.white,borderRadius:14,padding:13,marginBottom:8,borderWidth:1,borderColor:C.line}}><Text style={{fontWeight:'900',color:C.ink}}>{invite.holospace_rooms?.name||'HoloSpace invitation'}</Text><Text style={{fontSize:10,color:C.muted,marginTop:4}}>Invited to join a shared room</Text><Btn onPress={()=>void acceptHoloInvite(invite.room_id)} style={{backgroundColor:C.green,padding:10,borderRadius:10,alignItems:'center',marginTop:9}}><Text style={{color:'#fff',fontWeight:'900'}}>Accept invitation</Text></Btn></View>)}
       </View>:null}
     </ScrollView>:null}
-    <Modal visible={!!holoVoiceSession} animationType="slide" presentationStyle="fullScreen" onRequestClose={()=>setHoloVoiceSession(null)}>
+    <DismissibleModal visible={!!holoVoiceSession} animationType="slide" presentationStyle="fullScreen" onRequestClose={()=>setHoloVoiceSession(null)}>
       {holoVoiceSession?<LiveKitRoom serverUrl={holoVoiceSession.serverUrl} token={holoVoiceSession.token} connect={true} audio={true} video={false}
         onConnected={()=>console.info('HoloSpace voice connected')}
         onDisconnected={()=>{void stopGuftinCallAudioSession();setHoloVoiceSession(null);}}
         onError={(error:any)=>{Alert.alert('Voice connection failed',error?.message||'Could not connect to the room.');setHoloVoiceSession(null);}}>
         <HoloVoiceControls onLeave={()=>setHoloVoiceSession(null)}/>
       </LiveKitRoom>:null}
-    </Modal>
+    </DismissibleModal>
     {tab==='Magic'?<MagicMomentsScreen userId={session.user.id} chats={chats} getDeviceIdentity={ensureDeviceIdentity} initialMomentId={pendingMagicMomentId} onInitialMomentHandled={()=>setPendingMagicMomentId(null)} onSendInvitationMessage={sendMagicMomentInviteMessage} onBack={()=>setTab('Chats')} onOpenProfile={()=>setTab('You')} onOpenChat={(chat:any)=>openChat(chat)}/>:null}
     {tab==='AI'?<View style={{flex:1,paddingHorizontal:14,paddingTop:14,paddingBottom:10}}>
       <View style={{backgroundColor:C.mint,borderRadius:18,padding:15,marginBottom:10}}>
@@ -7437,7 +7460,7 @@ function GuftinApp() {
       </Btn>)}
     </View>:null}
 
-    <Modal visible={groupCreateOpen} transparent animationType="slide" onRequestClose={()=>{setGroupCreateOpen(false);setCommunityGroupTarget(null);}}>
+    <DismissibleModal visible={groupCreateOpen} transparent animationType="slide" onRequestClose={()=>{setGroupCreateOpen(false);setCommunityGroupTarget(null);}}>
       <View style={{flex:1,backgroundColor:'#0008',justifyContent:'flex-end'}}>
         <View style={{backgroundColor:C.white,borderTopLeftRadius:24,borderTopRightRadius:24,padding:20,maxHeight:'88%'}}>
           <Text style={{fontSize:21,fontWeight:'900',color:C.ink}}>Create a group</Text>
@@ -7462,12 +7485,12 @@ function GuftinApp() {
           </View>
         </View>
       </View>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={appLocked} transparent animationType="fade" onRequestClose={()=>{}}>
+    <DismissibleModal visible={appLocked} transparent animationType="fade" onRequestClose={()=>{}}>
       <View style={{flex:1,backgroundColor:C.white,justifyContent:'center',alignItems:'center',padding:24}}><Text style={{fontSize:25,fontWeight:'900',color:C.ink,marginBottom:12}}>Guftin is locked</Text>{biometricLockEnabled&&biometricAvailable?<Btn disabled={biometricBusy} onPress={()=>void runBiometricUnlock()} style={{backgroundColor:C.green,padding:15,borderRadius:13,width:'100%',marginBottom:10}}>{biometricBusy?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontWeight:'900',textAlign:'center'}}>Use fingerprint / face unlock</Text>}</Btn>:null}<Btn onPress={()=>startPinFlow('unlock-app')} style={{backgroundColor:C.mint,padding:15,borderRadius:13,width:'100%'}}><Text style={{color:C.green,fontWeight:'900',textAlign:'center'}}>Enter App PIN</Text></Btn></View>
-    </Modal>
-    <Modal visible={pinModalVisible} transparent animationType="fade" onRequestClose={()=>{if(pinMode==='unlock-app'||pinMode==='unlock-chat')return;setPinModalVisible(false);}}>
+    </DismissibleModal>
+    <DismissibleModal visible={pinModalVisible} transparent animationType="fade" onRequestClose={()=>{if(pinMode==='unlock-app'||pinMode==='unlock-chat')return;setPinModalVisible(false);}}>
       <View style={{flex:1,backgroundColor:'#0009',justifyContent:'center',padding:24}}><View style={{backgroundColor:C.white,borderRadius:22,padding:22,gap:12}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
           <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>{pinMode==='unlock-chat'?'Unlock Chat':pinMode==='remove-chat-lock'?'Permanently Unlock':pinMode==='unlock-app'?'Unlock Guftin':pinMode==='reset-chat'||pinMode==='reset-app'?'Reset PIN':'Create PIN'}</Text>
@@ -7480,9 +7503,9 @@ function GuftinApp() {
         {pinMode==='reset-chat'||pinMode==='reset-app'?<Btn onPress={()=>void resetPinByEmail()} style={{padding:8}}><Text style={{color:C.green,textAlign:'center',fontWeight:'800'}}>Resend code</Text></Btn>:null}
         {(pinMode!=='unlock-app'&&pinMode!=='unlock-chat')?<Btn onPress={()=>setPinModalVisible(false)} style={{padding:8}}><Text style={{color:C.muted,textAlign:'center'}}>Cancel</Text></Btn>:null}
       </View></View>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={deviceManagerOpen} animationType="slide" onRequestClose={()=>setDeviceManagerOpen(false)}>
+    <DismissibleModal visible={deviceManagerOpen} animationType="slide" onRequestClose={()=>setDeviceManagerOpen(false)}>
       <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
           <View><Text style={{fontSize:21,fontWeight:'900',color:C.ink}}>Linked encryption devices</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Devices that can receive new E2EE message keys</Text></View>
@@ -7498,9 +7521,9 @@ function GuftinApp() {
           {!devicesLoading&&!registeredDevices.length?<Text style={{color:C.muted,textAlign:'center',padding:30}}>No registered encryption devices.</Text>:null}
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={folderModalVisible} transparent animationType="fade" onRequestClose={()=>setFolderModalVisible(false)}>
+    <DismissibleModal visible={folderModalVisible} transparent animationType="fade" onRequestClose={()=>setFolderModalVisible(false)}>
       <View style={{flex:1,backgroundColor:'#0008',justifyContent:'center',padding:24}}>
         <View style={{backgroundColor:C.white,borderRadius:20,padding:20,gap:12}}>
           <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>{folderTargetChat?'Add chat to a new folder':'Create chat folder'}</Text>
@@ -7509,7 +7532,7 @@ function GuftinApp() {
           <Btn onPress={()=>{setFolderModalVisible(false);setFolderTargetChat(null);}} style={{padding:9,alignItems:'center'}}><Text style={{color:C.muted,fontWeight:'800'}}>Cancel</Text></Btn>
         </View>
       </View>
-    </Modal>
+    </DismissibleModal>
 
     {editModalVisible?<View style={{position:'absolute',left:0,right:0,top:0,bottom:0,zIndex:1201,elevation:30,backgroundColor:C.paper}}>
       <View style={{flex:1,backgroundColor:'#0009',justifyContent:'center',padding:22}}>
@@ -7584,7 +7607,7 @@ function GuftinApp() {
       </SafeAreaView>
     </View>:null}
 
-    <Modal visible={advancedCenterOpen} animationType="slide" onRequestClose={()=>setAdvancedCenterOpen(false)}>
+    <DismissibleModal visible={advancedCenterOpen} animationType="slide" onRequestClose={()=>setAdvancedCenterOpen(false)}>
       <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
           <View><Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>Advanced features</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Connected Guftin account data</Text></View>
@@ -7600,9 +7623,9 @@ function GuftinApp() {
           <Text style={{color:C.muted,fontSize:11,lineHeight:17,marginTop:8}}>This page checks stored feature data only. Features that need message encryption, delivery services, transcription/translation providers, or call screen-sharing still require their own complete workflows and tests.</Text>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={savedItemsOpen} animationType="slide" onRequestClose={()=>setSavedItemsOpen(false)}>
+    <DismissibleModal visible={savedItemsOpen} animationType="slide" onRequestClose={()=>setSavedItemsOpen(false)}>
       <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,borderBottomWidth:1,borderColor:C.line,backgroundColor:C.white}}>
           <View><Text style={{fontSize:21,fontWeight:'900',color:C.ink}}>Saved Items</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Your saved messages and attachments</Text></View>
@@ -7621,11 +7644,11 @@ function GuftinApp() {
           </View>)}
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </DismissibleModal>
 
     
 
-    <Modal visible={settingsOpen} transparent animationType="fade" onRequestClose={()=>setSettingsOpen(false)}>
+    <DismissibleModal visible={settingsOpen} transparent animationType="fade" onRequestClose={()=>setSettingsOpen(false)}>
       <View style={{flex:1,backgroundColor:'#0005',alignItems:'flex-end',justifyContent:'flex-start',paddingTop:insets.top+8,paddingHorizontal:10}}><TouchableOpacity activeOpacity={1} onPress={()=>setSettingsOpen(false)} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/><View style={{backgroundColor:'#fffdf8',borderRadius:22,padding:15,width:320,maxWidth:'92%',maxHeight:'78%',borderWidth:1,borderColor:'#e6f2e9',elevation:20,shadowColor:'#064b32',shadowOpacity:.24,shadowRadius:20,shadowOffset:{width:0,height:9}}}><View style={{height:4,width:42,borderRadius:3,backgroundColor:'#08a66a',alignSelf:'flex-end',marginBottom:10}}/><ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <Text style={{fontSize:21,fontWeight:'900',color:C.ink}}>Guftin settings</Text>
         <Btn onPress={()=>{setSettingsOpen(false);setTab('You');}} style={{backgroundColor:C.mint,borderRadius:14,padding:13,marginTop:12,marginBottom:14,flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderColor:'#cce9d9'}}>
@@ -7742,9 +7765,9 @@ function GuftinApp() {
         {(session?.user?.email||'').toLowerCase()==='guftinofficle@gmail.com'?<Btn onPress={()=>{setSettingsOpen(false);setOfficialUsersOpen(true);void loadOfficialUserMetrics();}} style={{backgroundColor:C.mint,padding:13,borderRadius:13,alignItems:'center',marginTop:10,borderWidth:1,borderColor:'#b9e4cd'}}><Text style={{color:C.green,fontWeight:'900'}}>My Users</Text></Btn>:null}
         <Btn onPress={()=>setSettingsOpen(false)} style={{backgroundColor:C.green,padding:13,borderRadius:14,alignItems:'center',marginTop:16}}><Text style={{color:'#fff',fontWeight:'900'}}>Done</Text></Btn>
       </ScrollView></View></View>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={officialBadgeRequestModalOpen} animationType="slide" onRequestClose={()=>{if(!officialBadgeRequestBusy)setOfficialBadgeRequestModalOpen(false);}}>
+    <DismissibleModal visible={officialBadgeRequestModalOpen} animationType="slide" onRequestClose={()=>{if(!officialBadgeRequestBusy)setOfficialBadgeRequestModalOpen(false);}}>
       <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
           <View style={{flex:1,paddingRight:12}}>
@@ -7794,9 +7817,9 @@ function GuftinApp() {
           <Text style={{fontSize:10,color:C.muted,textAlign:'center',lineHeight:15}}>Submission does not guarantee approval. Guftin Official reviews requests manually and performs a final secure confirmation.</Text>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={officialBadgeApplicationsOpen} animationType="slide" onRequestClose={()=>setOfficialBadgeApplicationsOpen(false)}>
+    <DismissibleModal visible={officialBadgeApplicationsOpen} animationType="slide" onRequestClose={()=>setOfficialBadgeApplicationsOpen(false)}>
       <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
           <View style={{flex:1,paddingRight:10}}>
@@ -7826,9 +7849,9 @@ function GuftinApp() {
           {!officialBadgeApplicationsLoading&&!officialBadgeApplications.length?<Text style={{color:C.muted,textAlign:'center',padding:35}}>There are no pending Official badge requests.</Text>:null}
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={officialBadgeApplicationDetailOpen} transparent animationType="fade" onRequestClose={()=>setOfficialBadgeApplicationDetailOpen(false)}>
+    <DismissibleModal visible={officialBadgeApplicationDetailOpen} transparent animationType="fade" onRequestClose={()=>setOfficialBadgeApplicationDetailOpen(false)}>
       <View style={{flex:1,backgroundColor:'#0008',justifyContent:'center',padding:16}}>
         <View style={{backgroundColor:C.paper,borderRadius:22,padding:16,maxHeight:'92%',borderWidth:1,borderColor:C.line,elevation:15}}>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
@@ -7881,9 +7904,9 @@ function GuftinApp() {
           </ScrollView>:null}
         </View>
       </View>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={officialUsersOpen} animationType="slide" onRequestClose={()=>setOfficialUsersOpen(false)}>
+    <DismissibleModal visible={officialUsersOpen} animationType="slide" onRequestClose={()=>setOfficialUsersOpen(false)}>
       <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
           <View><Text style={{fontSize:21,fontWeight:'900',color:C.ink}}>My Users</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin Official account overview</Text></View>
@@ -7905,9 +7928,9 @@ function GuftinApp() {
           <Btn onPress={()=>void loadOfficialUserMetrics()} style={{backgroundColor:C.green,padding:13,borderRadius:12,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'900'}}>Refresh</Text></Btn>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={officialBadgeModalOpen} animationType="slide" onRequestClose={()=>{if(!officialBadgeBusy){setOfficialBadgeModalOpen(false);setOfficialBadgeIsSelfVerification(false);}}}>
+    <DismissibleModal visible={officialBadgeModalOpen} animationType="slide" onRequestClose={()=>{if(!officialBadgeBusy){setOfficialBadgeModalOpen(false);setOfficialBadgeIsSelfVerification(false);}}}>
       <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:18,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
           <View style={{flex:1,paddingRight:12}}>
@@ -7963,10 +7986,10 @@ function GuftinApp() {
           <Text style={{fontSize:10,color:C.muted,lineHeight:16}}>The email code is used once. Both the code and the Official account password must be verified before the badge changes.</Text>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={!!communityInvitePreview||communityInvitePreviewLoading} transparent animationType="fade" onRequestClose={()=>{setCommunityInvitePreview(null);setPendingCommunityInvite(null);}}><View style={{flex:1,backgroundColor:'#0008',justifyContent:'center',padding:22}}><View style={{backgroundColor:C.white,borderRadius:20,padding:18}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>Community invitation</Text>{communityInvitePreviewLoading?<Text style={{color:C.muted,marginTop:10}}>Loading community…</Text>:<><Text style={{fontSize:16,fontWeight:'800',color:C.green,marginTop:12}}>{communityInvitePreview?.title||'Guftin community'}</Text><Text style={{fontSize:12,color:C.muted,marginTop:6}}>You have been invited to this community. Join to see its members and community groups.</Text><View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:18}}><Btn onPress={()=>{setCommunityInvitePreview(null);setPendingCommunityInvite(null);}} style={{padding:11}}><Text style={{color:C.muted}}>Not now</Text></Btn><Btn disabled={communityMemberBusy} onPress={()=>void joinCommunityFromInvite()} style={{backgroundColor:C.green,padding:12,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>{communityMemberBusy?'Joining…':'Join Community'}</Text></Btn></View></>}</View></View></Modal><Modal visible={communityCreateOpen} transparent animationType="fade" onRequestClose={()=>setCommunityCreateOpen(false)}><View style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:22}}><View style={{backgroundColor:C.white,borderRadius:20,padding:18}}><Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Create community</Text><TextInput value={communityDraftTitle} onChangeText={setCommunityDraftTitle} placeholder="Community name" maxLength={80} style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:13}}/><TextInput value={communityDraftMembers} onChangeText={setCommunityDraftMembers} placeholder="Guftin usernames to add (optional, separate with commas)" autoCapitalize="none" multiline maxLength={1200} style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:10,minHeight:70,textAlignVertical:'top'}}/><Text style={{fontSize:10,color:C.muted,marginTop:6}}>You can add up to 50 existing Guftin usernames now, or invite people later with a shareable link.</Text><View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:14}}><Btn onPress={()=>setCommunityCreateOpen(false)} style={{padding:12}}><Text style={{color:C.muted}}>Cancel</Text></Btn><Btn disabled={communityBusy||!communityDraftTitle.trim()} onPress={()=>void createHubCommunity()} style={{backgroundColor:C.green,padding:12,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>Create</Text></Btn></View></View></View></Modal>
-    <Modal visible={communityEditOpen} transparent animationType="fade" onRequestClose={()=>setCommunityEditOpen(false)}>
+    <DismissibleModal visible={!!communityInvitePreview||communityInvitePreviewLoading} transparent animationType="fade" onRequestClose={()=>{setCommunityInvitePreview(null);setPendingCommunityInvite(null);}}><View style={{flex:1,backgroundColor:'#0008',justifyContent:'center',padding:22}}><View style={{backgroundColor:C.white,borderRadius:20,padding:18}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>Community invitation</Text>{communityInvitePreviewLoading?<Text style={{color:C.muted,marginTop:10}}>Loading community…</Text>:<><Text style={{fontSize:16,fontWeight:'800',color:C.green,marginTop:12}}>{communityInvitePreview?.title||'Guftin community'}</Text><Text style={{fontSize:12,color:C.muted,marginTop:6}}>You have been invited to this community. Join to see its members and community groups.</Text><View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:18}}><Btn onPress={()=>{setCommunityInvitePreview(null);setPendingCommunityInvite(null);}} style={{padding:11}}><Text style={{color:C.muted}}>Not now</Text></Btn><Btn disabled={communityMemberBusy} onPress={()=>void joinCommunityFromInvite()} style={{backgroundColor:C.green,padding:12,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>{communityMemberBusy?'Joining…':'Join Community'}</Text></Btn></View></>}</View></View></DismissibleModal><DismissibleModal visible={communityCreateOpen} transparent animationType="fade" onRequestClose={()=>setCommunityCreateOpen(false)}><View style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:22}}><View style={{backgroundColor:C.white,borderRadius:20,padding:18}}><Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Create community</Text><TextInput value={communityDraftTitle} onChangeText={setCommunityDraftTitle} placeholder="Community name" maxLength={80} style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:13}}/><TextInput value={communityDraftMembers} onChangeText={setCommunityDraftMembers} placeholder="Guftin usernames to add (optional, separate with commas)" autoCapitalize="none" multiline maxLength={1200} style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:10,minHeight:70,textAlignVertical:'top'}}/><Text style={{fontSize:10,color:C.muted,marginTop:6}}>You can add up to 50 existing Guftin usernames now, or invite people later with a shareable link.</Text><View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:14}}><Btn onPress={()=>setCommunityCreateOpen(false)} style={{padding:12}}><Text style={{color:C.muted}}>Cancel</Text></Btn><Btn disabled={communityBusy||!communityDraftTitle.trim()} onPress={()=>void createHubCommunity()} style={{backgroundColor:C.green,padding:12,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>Create</Text></Btn></View></View></View></DismissibleModal>
+    <DismissibleModal visible={communityEditOpen} transparent animationType="fade" onRequestClose={()=>setCommunityEditOpen(false)}>
       <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,backgroundColor:'#0008',justifyContent:'center',padding:22}}>
         <View style={{backgroundColor:C.white,borderRadius:20,padding:18}}>
           <Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Edit community</Text>
@@ -7981,8 +8004,8 @@ function GuftinApp() {
           </View>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
-    <Modal visible={!!selectedCommunity} transparent animationType="slide" onRequestClose={()=>setSelectedCommunity(null)}>
+    </DismissibleModal>
+    <DismissibleModal visible={!!selectedCommunity} transparent animationType="slide" onRequestClose={()=>setSelectedCommunity(null)}>
       <View style={{flex:1,backgroundColor:C.white,justifyContent:'flex-start'}}><View style={{backgroundColor:C.white,padding:18,height:'100%'}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><View style={{flexDirection:'row',alignItems:'center',gap:10,flex:1}}>{selectedCommunity?.owner_id===officialOwnerId?<BrandLogo size={48}/>:<Avatar label={initials(selectedCommunity?.title||'G')} color={C.green} size={48} uri={selectedCommunity?.logo_signed_url}/>} <View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>{selectedCommunity?.title||'Community'}</Text>{selectedCommunity?.owner_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:3}}>{selectedCommunity?.role==='owner'?'Owner':selectedCommunity?.role==='admin'?'Admin':'Member'}{selectedCommunity?.role==='owner'?' · '+communityMembers.length+' members':''}</Text></View></View>{selectedCommunity?.role==='owner'?<Btn onPress={()=>{setCommunityEditTitle(selectedCommunity.title||'');setCommunityLogoAsset(null);setCommunityEditOpen(true);}} style={{padding:9,backgroundColor:C.mint,borderRadius:10,marginRight:4}}><Text style={{fontSize:11,color:C.green,fontWeight:'900'}}>Edit</Text></Btn>:null}{(selectedCommunity?.role==='owner'||selectedCommunity?.role==='admin')?<Btn onPress={()=>setCommunityMenuOpen(true)} style={{width:34,height:38,alignItems:'center',justifyContent:'center',borderRadius:10,backgroundColor:C.paper,marginRight:4}}><Text style={{fontSize:24,lineHeight:26,color:C.ink,fontWeight:'900'}}>⋮</Text></Btn>:null}<Btn onPress={()=>{setCommunityMenuOpen(false);setSelectedCommunity(null);}} style={{padding:9}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View>
         {selectedCommunity?.role==='owner'?<View style={{backgroundColor:C.white,borderRadius:14,padding:12,marginBottom:12,borderWidth:1,borderColor:C.line}}>
@@ -8000,8 +8023,8 @@ function GuftinApp() {
         <ScrollView style={{maxHeight:210}}>{communityGroups.length?communityGroups.map((group:any)=><View key={group.id} style={{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:C.paper,borderRadius:11,padding:10,marginBottom:7}}><Avatar label={initials(group.title||'G')} color={C.green} size={42} uri={group.photo_url}/><View style={{flex:1,minWidth:0}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text numberOfLines={1} style={{fontWeight:'800',color:C.ink,flexShrink:1}}>{group.title||'Community group'}</Text>{group.kc_conversations?.created_by===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:10,color:C.muted}}>Open this group chat</Text></View><Btn onPress={()=>void openCommunityGroup(group)} style={{backgroundColor:C.green,padding:9,borderRadius:9}}><Text style={{color:'#fff',fontWeight:'900'}}>Open</Text></Btn></View>):<Text style={{fontSize:11,color:C.muted}}>No group chats yet. Create one to start conversations.</Text>}</ScrollView>
 
       </View></View>
-    </Modal>
-    <Modal visible={communityMenuOpen} transparent animationType="fade" onRequestClose={()=>setCommunityMenuOpen(false)}>
+    </DismissibleModal>
+    <DismissibleModal visible={communityMenuOpen} transparent animationType="fade" onRequestClose={()=>setCommunityMenuOpen(false)}>
       <View style={{flex:1,backgroundColor:'#0004',alignItems:'flex-end',justifyContent:'flex-start',paddingTop:insets.top+76,paddingHorizontal:12}}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close community options" activeOpacity={1} onPress={()=>setCommunityMenuOpen(false)} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>
         <View style={{width:242,maxWidth:'92%',backgroundColor:C.white,borderRadius:17,padding:10,borderWidth:1,borderColor:C.line,elevation:18,shadowColor:'#163d2d',shadowOpacity:.2,shadowRadius:14,shadowOffset:{width:0,height:6}}}>
@@ -8012,15 +8035,15 @@ function GuftinApp() {
           </Btn>
         </View>
       </View>
-    </Modal>
-    <Modal visible={!!selectedBusinessStore} transparent animationType="slide" onRequestClose={()=>setSelectedBusinessStore(null)}>
+    </DismissibleModal>
+    <DismissibleModal visible={!!selectedBusinessStore} transparent animationType="slide" onRequestClose={()=>setSelectedBusinessStore(null)}>
       <View style={{flex:1,backgroundColor:C.white,justifyContent:'flex-start'}}><View style={{backgroundColor:C.white,padding:18,height:'100%'}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><View style={{flex:1,flexDirection:'row',alignItems:'center',gap:10}}><Avatar label={initials(selectedBusinessStore?.store_name||'S')} color={C.green} size={52} uri={selectedBusinessStore?.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>{selectedBusinessStore?.store_name||'Business store'}</Text>{selectedBusinessStore?.user_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin business storefront</Text></View></View><View style={{flexDirection:'row',alignItems:'center',gap:6}}><Btn onPress={()=>void shareBusinessStore()} style={{padding:9,backgroundColor:C.mint,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900',fontSize:11}}>Share</Text></Btn><Btn onPress={()=>setSelectedBusinessStore(null)} style={{padding:9}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View></View>
         {businessStoreLoading?<Text style={{color:C.muted,padding:10}}>Loading store…</Text>:null}
         <ScrollView><Text style={{fontSize:12,color:C.ink,lineHeight:19}}>{selectedBusinessStore?.description||'Welcome to this Guftin business store.'}</Text>{selectedBusinessStore?.contact_phone?<Text style={{fontSize:11,color:C.green,marginTop:7}}>Contact number: {selectedBusinessStore.contact_phone}</Text>:null}{selectedBusinessStore?.contact_username?<Text style={{fontSize:11,color:C.green,marginTop:7}}>Guftin username: @{selectedBusinessStore.contact_username}</Text>:null}{selectedBusinessStore?.contact_email?<Text style={{fontSize:11,color:C.green,marginTop:4}}>Email: {selectedBusinessStore.contact_email}</Text>:null}{selectedBusinessStore?.user_id===officialOwnerId?<View style={{marginTop:14,backgroundColor:C.mint,borderRadius:13,padding:12}}><Text style={{fontSize:12,fontWeight:'900',color:C.ink}}>Sell in Guftin Official Store</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>Every seller has an individual profile. Products remain in this one shared marketplace.</Text><Btn onPress={()=>{if(myBusinessProfile){openProductEditor();}else{setBusinessDraftName('');setBusinessDraftDescription('');setBusinessDraftEmail('');setBusinessDraftPhone('');setBusinessLogoAsset(null);setBusinessSetupOpen(true);}}} style={{backgroundColor:C.green,padding:11,borderRadius:10,alignSelf:'flex-start',marginTop:9}}><Text style={{color:'#fff',fontWeight:'900'}}>{myBusinessProfile?'＋ Add my product':'＋ Create seller profile'}</Text></Btn></View>:selectedBusinessStore?.user_id===session?.user?.id?<Btn onPress={()=>openProductEditor()} style={{backgroundColor:C.green,padding:12,borderRadius:11,alignSelf:'flex-start',marginTop:14}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Add new product</Text></Btn>:null}<Text style={{fontWeight:'900',color:C.ink,marginTop:16,marginBottom:8}}>Products in Guftin Official Store</Text>{businessStoreProducts.length?businessStoreProducts.map((product:any)=><View key={product.id} style={{backgroundColor:C.paper,borderRadius:12,padding:10,marginBottom:9}}><Btn onPress={()=>setSelectedBusinessProduct({...product,store_owner_id:product.owner_id||selectedBusinessStore?.user_id,seller_profile:product.seller_profile||null})} style={{alignItems:'stretch'}}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}>{product.image_signed_url?<Image source={{uri:product.image_signed_url}} style={{width:88,height:76,borderRadius:10}}/>:<View style={{width:88,height:76,borderRadius:10,backgroundColor:C.mint,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26}}>🛍️</Text></View>}<View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{product.title}</Text>{product.owner_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text numberOfLines={2} style={{fontSize:11,color:C.muted,marginTop:4}}>{product.description||'Business listing'}</Text><Text style={{fontSize:12,color:C.green,fontWeight:'900',marginTop:6}}>{String(product.currency_code||'PKR')+' '+String(product.price)}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{product.seller_profile?.store_name||'Guftin seller'} · {product.availability||'available'}{product.is_published===false?' · Draft':''}</Text></View></View></Btn>{product.owner_id===session?.user?.id?<View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:5}}><Btn onPress={()=>openProductEditor(product)} style={{padding:7}}><Text style={{color:C.green,fontWeight:'900'}}>Edit product</Text></Btn><Btn onPress={()=>deleteBusinessProduct(product)} style={{padding:7}}><Text style={{color:C.red,fontWeight:'900'}}>Delete</Text></Btn></View>:null}</View>):<Text style={{fontSize:11,color:C.muted}}>This store has no products yet.</Text>}</ScrollView>
       </View></View>
-    </Modal>
-    <Modal visible={productEditorOpen} transparent animationType="slide" onRequestClose={()=>setProductEditorOpen(false)}>
+    </DismissibleModal>
+    <DismissibleModal visible={productEditorOpen} transparent animationType="slide" onRequestClose={()=>setProductEditorOpen(false)}>
       <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,backgroundColor:'#0008',justifyContent:'flex-end'}}>
         <View style={{backgroundColor:C.white,borderTopLeftRadius:24,borderTopRightRadius:24,padding:20,maxHeight:'92%'}}>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>{productEditing?'Edit product':'Add new product'}</Text><Btn onPress={()=>setProductEditorOpen(false)}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View>
@@ -8041,8 +8064,8 @@ function GuftinApp() {
           <View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:12}}><Btn onPress={()=>setProductEditorOpen(false)} style={{padding:12}}><Text style={{color:C.muted}}>Cancel</Text></Btn><Btn disabled={productBusy||!productDraftTitle.trim()||!productDraftPrice.trim()} onPress={()=>void saveBusinessProduct()} style={{backgroundColor:C.green,padding:12,borderRadius:11}}>{productBusy?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontWeight:'900'}}>Save product</Text>}</Btn></View>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
-    <Modal visible={!!selectedBusinessProduct} transparent animationType="slide" onRequestClose={()=>setSelectedBusinessProduct(null)}>
+    </DismissibleModal>
+    <DismissibleModal visible={!!selectedBusinessProduct} transparent animationType="slide" onRequestClose={()=>setSelectedBusinessProduct(null)}>
       <View style={{flex:1,backgroundColor:C.white,justifyContent:'flex-start'}}><View style={{backgroundColor:C.white,padding:18,height:'100%'}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink,flex:1}}>Product details</Text><Btn onPress={()=>setSelectedBusinessProduct(null)}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View>
         <ScrollView>
@@ -8060,9 +8083,9 @@ function GuftinApp() {
           <Text style={{fontSize:10,color:C.muted,textAlign:'center',marginTop:7}}>This opens the seller's saved contact number, Guftin username or email. Payment is arranged directly with the seller.</Text>
         </ScrollView>
       </View></View>
-    </Modal>
-    <Modal visible={businessSetupOpen} transparent animationType="fade" onRequestClose={()=>setBusinessSetupOpen(false)}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:22}}><View style={{backgroundColor:C.white,borderRadius:20,padding:18}}><Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Business profile</Text><TextInput value={businessDraftName} onChangeText={setBusinessDraftName} placeholder="Store or business name" maxLength={80} style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:12}}/><TextInput value={businessDraftDescription} onChangeText={setBusinessDraftDescription} placeholder="Describe your business" maxLength={1200} multiline style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:9,minHeight:82}}/><Btn onPress={()=>void chooseBusinessLogo()} style={{alignSelf:'center',alignItems:'center',marginTop:14,marginBottom:6}}><Avatar label={initials(businessDraftName||'S')} color={C.green} size={76} uri={businessLogoAsset?.uri||myBusinessProfile?.logo_signed_url}/><Text style={{fontSize:11,fontWeight:'900',color:C.green,marginTop:7}}>{businessLogoAsset?'Change selected logo':'Choose store logo'}</Text></Btn><Text style={{fontSize:10,color:C.muted,marginTop:7}}>You can add your contact number or Guftin username here.</Text><TextInput value={businessDraftPhone} onChangeText={setBusinessDraftPhone} placeholder="Contact number or Guftin username (optional)" keyboardType="default" autoCapitalize="none" autoCorrect={false} style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:9}}/><TextInput value={businessDraftEmail} onChangeText={setBusinessDraftEmail} placeholder="Business contact email (optional)" keyboardType="email-address" autoCapitalize="none" style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:9}}/><View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:14}}><Btn onPress={()=>setBusinessSetupOpen(false)} style={{padding:12}}><Text style={{color:C.muted}}>Cancel</Text></Btn><Btn disabled={businessBusy||!businessDraftName.trim()} onPress={()=>void saveBusinessProfile()} style={{backgroundColor:C.green,padding:12,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>Save store</Text></Btn></View></View></KeyboardAvoidingView></Modal>
-    <Modal visible={!!selectedStatus} transparent animationType="fade" onRequestClose={()=>setSelectedStatus(null)}>
+    </DismissibleModal>
+    <DismissibleModal visible={businessSetupOpen} transparent animationType="fade" onRequestClose={()=>setBusinessSetupOpen(false)}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:22}}><View style={{backgroundColor:C.white,borderRadius:20,padding:18}}><Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Business profile</Text><TextInput value={businessDraftName} onChangeText={setBusinessDraftName} placeholder="Store or business name" maxLength={80} style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:12}}/><TextInput value={businessDraftDescription} onChangeText={setBusinessDraftDescription} placeholder="Describe your business" maxLength={1200} multiline style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:9,minHeight:82}}/><Btn onPress={()=>void chooseBusinessLogo()} style={{alignSelf:'center',alignItems:'center',marginTop:14,marginBottom:6}}><Avatar label={initials(businessDraftName||'S')} color={C.green} size={76} uri={businessLogoAsset?.uri||myBusinessProfile?.logo_signed_url}/><Text style={{fontSize:11,fontWeight:'900',color:C.green,marginTop:7}}>{businessLogoAsset?'Change selected logo':'Choose store logo'}</Text></Btn><Text style={{fontSize:10,color:C.muted,marginTop:7}}>You can add your contact number or Guftin username here.</Text><TextInput value={businessDraftPhone} onChangeText={setBusinessDraftPhone} placeholder="Contact number or Guftin username (optional)" keyboardType="default" autoCapitalize="none" autoCorrect={false} style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:9}}/><TextInput value={businessDraftEmail} onChangeText={setBusinessDraftEmail} placeholder="Business contact email (optional)" keyboardType="email-address" autoCapitalize="none" style={{backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink,marginTop:9}}/><View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:14}}><Btn onPress={()=>setBusinessSetupOpen(false)} style={{padding:12}}><Text style={{color:C.muted}}>Cancel</Text></Btn><Btn disabled={businessBusy||!businessDraftName.trim()} onPress={()=>void saveBusinessProfile()} style={{backgroundColor:C.green,padding:12,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>Save store</Text></Btn></View></View></KeyboardAvoidingView></DismissibleModal>
+    <DismissibleModal visible={!!selectedStatus} transparent animationType="fade" onRequestClose={()=>setSelectedStatus(null)}>
       <View style={{flex:1,backgroundColor:'#000e',justifyContent:'center',padding:18}}>
         <View style={{backgroundColor:C.white,borderRadius:22,padding:18,maxHeight:'88%'}}>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
@@ -8074,9 +8097,9 @@ function GuftinApp() {
           <Text style={{color:C.muted,fontSize:11,marginTop:10}}>{selectedStatus?.view_count||0} views · {selectedStatus?.like_count||0} likes</Text>
         </View>
       </View>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={statusComposer} transparent animationType="fade" onRequestClose={()=>setStatusComposer(false)}>
+    <DismissibleModal visible={statusComposer} transparent animationType="fade" onRequestClose={()=>setStatusComposer(false)}>
       <View style={{flex:1,backgroundColor:'#0008',justifyContent:'center',padding:22}}>
         <View style={{backgroundColor:C.white,borderRadius:22,padding:22}}>
           <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>Add a status</Text>
@@ -8091,10 +8114,10 @@ function GuftinApp() {
           </View>
         </View>
       </View>
-    </Modal>
+    </DismissibleModal>
 
 
-    <Modal visible={channelEditOpen} transparent animationType="slide" onRequestClose={()=>setChannelEditOpen(false)}>
+    <DismissibleModal visible={channelEditOpen} transparent animationType="slide" onRequestClose={()=>setChannelEditOpen(false)}>
       <View style={{flex:1,backgroundColor:'#0008',justifyContent:'flex-end'}}>
         <View style={{backgroundColor:C.white,borderTopLeftRadius:24,borderTopRightRadius:24,padding:21}}>
           <Text style={{fontSize:21,fontWeight:'900',color:C.ink}}>Edit channel branding</Text>
@@ -8113,9 +8136,9 @@ function GuftinApp() {
           </View>
         </View>
       </View>
-    </Modal>
+    </DismissibleModal>
 
-    <Modal visible={channelCreateOpen} transparent animationType="slide" onRequestClose={()=>setChannelCreateOpen(false)}>
+    <DismissibleModal visible={channelCreateOpen} transparent animationType="slide" onRequestClose={()=>setChannelCreateOpen(false)}>
       <View style={{flex:1,backgroundColor:'#0008',justifyContent:'flex-end'}}>
         <View style={{backgroundColor:C.white,borderTopLeftRadius:24,borderTopRightRadius:24,padding:21}}>
           <Text style={{fontSize:21,fontWeight:'900',color:C.ink}}>Create a channel</Text>
@@ -8132,8 +8155,8 @@ function GuftinApp() {
           </View>
         </View>
       </View>
-    </Modal>
-    <Modal visible={channelJoinOpen} transparent animationType="fade" onRequestClose={()=>setChannelJoinOpen(false)}>
+    </DismissibleModal>
+    <DismissibleModal visible={channelJoinOpen} transparent animationType="fade" onRequestClose={()=>setChannelJoinOpen(false)}>
       <View style={{flex:1,backgroundColor:'#0008',justifyContent:'center',padding:22}}>
         <View style={{backgroundColor:C.white,borderRadius:22,padding:22}}>
           <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>Join a channel</Text>
@@ -8145,8 +8168,8 @@ function GuftinApp() {
           </View>
         </View>
       </View>
-    </Modal>
-    <Modal visible={addOpen} animationType="slide" onRequestClose={()=>setAddOpen(false)}>
+    </DismissibleModal>
+    <DismissibleModal visible={addOpen} animationType="slide" onRequestClose={()=>setAddOpen(false)}>
       <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
         <View style={{backgroundColor:C.white,paddingHorizontal:18,paddingTop:12,paddingBottom:16,borderBottomWidth:1,borderColor:C.line}}>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
@@ -8172,7 +8195,7 @@ function GuftinApp() {
           <Btn onPress={()=>{setAddOpen(false);void openGroupCreator();}} style={{padding:14,alignItems:'center',marginTop:8}}><Text style={{color:C.green,fontWeight:'900'}}>＋ Create a group instead</Text></Btn>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </DismissibleModal>
   </SafeAreaView>;
 }
 
