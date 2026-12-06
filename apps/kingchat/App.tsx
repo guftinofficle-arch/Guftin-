@@ -6613,7 +6613,7 @@ function GuftinApp() {
                       if(!permission.granted){Alert.alert('Permission needed','Allow camera access to take a photo.');return;}
                       const result=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.9});
                       if(!result.canceled&&result.assets?.[0])await sendPhotosVideos(result.assets[0]);
-                    })()} style={{width:34,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:'#69736d'}}>▣</Text></Btn>:null}
+                    })()} style={{width:34,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:'#69736d'}}>📷</Text></Btn>:null}
                     {active.kind!=='channel'&&active.kind!=='announcement'?<Btn disabled={scheduleBusy||sending} onPress={openScheduleComposer} style={{width:32,height:40,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:21,color:C.green}}>◷</Text></Btn>:null}
                   </View>
                   {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()
