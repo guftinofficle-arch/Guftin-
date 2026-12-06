@@ -1677,9 +1677,21 @@ function GuftinApp() {
   },[session?.user?.id,profile?.id,profile?.username,profileReady,settingsLoaded,pushPermissionReady]);
 
   useEffect(()=>{
-    const syncIncomingRingtone=()=>{
-      if(incomingCall?.id&&AppState.currentState==='active')void startIncomingCallRingtone();
-      else void stopIncomingCallRingtone();
+    const syncIncomingRingtone=(nextState=AppState.currentState)=>{
+      if(incomingCall?.id&&nextState==='active'){
+        void startIncomingCallRingtone();
+      }else{
+        void stopIncomingCallRingtone();
+        // If the call arrived while Guftin was open and the user switches apps,
+        // replace the silent foreground notification with the audible call channel.
+        if(incomingCall?.id&&nextState!=='active')void presentNativeIncomingCall({
+          call_id:incomingCall.id,
+          caller_id:incomingCall.caller_id,
+          caller_name:incomingCall.caller_name||'Guftin contact',
+          call_type:incomingCall.call_type,
+          call_scope:incomingCall.call_scope||'direct'
+        });
+      }
     };
     syncIncomingRingtone();
     const subscription=AppState.addEventListener('change',syncIncomingRingtone);
