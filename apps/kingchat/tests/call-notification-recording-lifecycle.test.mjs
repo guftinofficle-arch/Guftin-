@@ -19,7 +19,7 @@ describe('incoming call notification and recording lifecycle', () => {
     assert.ok(app.includes('sticky: true'));
     assert.match(app, /sound: AppState\.currentState === 'active' \? false : CALL_RINGTONE_SOUND/);
     assert.doesNotMatch(app, /__guftin_full_screen_intent/);
-    assert.doesNotMatch(app, /RNCallKeep\.displayIncomingCall/);
+    assert.doesNotMatch(app, /RNCallKeep\.displayIncomingCall|RNCallKeep\.setup|ensureCallKeepReady|Enable Guftin call screen/);
     assert.doesNotMatch(appConfig, /android\.permission\.USE_FULL_SCREEN_INTENT/);
     assert.doesNotMatch(callKeepPlugin, /android\.permission\.USE_FULL_SCREEN_INTENT|showWhenLocked|turnScreenOn/);
   });
