@@ -6726,6 +6726,20 @@ function GuftinApp() {
         Alert.alert('Karaboz Voice','اس فون پر آف لائن آواز پہچاننے کی سہولت دستیاب نہیں۔ آپ لکھ کر سوال پوچھ سکتے ہیں۔');
         return;
       }
+      if(Platform.OS==='android'){
+        const locales=await ExpoSpeechRecognitionModule.getSupportedLocales({androidRecognitionServicePackage:'com.google.android.as'});
+        const urduLocale=locales.locales.find((locale:string)=>locale.toLowerCase().startsWith('ur'));
+        if(!urduLocale){
+          Alert.alert('Urdu voice pack','اس فون کے آف لائن Speech Engine میں اردو دستیاب نہیں۔ آپ لکھ کر سوال پوچھ سکتے ہیں۔');
+          return;
+        }
+        const installed=locales.installedLocales.some((locale:string)=>locale.toLowerCase()===urduLocale.toLowerCase());
+        if(!installed){
+          const download=await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({locale:urduLocale});
+          Alert.alert('Urdu offline voice pack',download.status==='opened_dialog'?'اردو کی آف لائن آواز کی فائل انسٹال کریں، پھر Karaboz کا مائیک دوبارہ دبائیں.':'اردو کی آف لائن آواز کی فائل تیار ہو گئی ہے۔ مائیک دوبارہ دبائیں۔');
+          return;
+        }
+      }
       const permission=await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if(!permission.granted){Alert.alert('Microphone permission','Karaboz needs microphone and speech-recognition permission to hear your question.');return;}
       stopKarabozSpeechListeners();
