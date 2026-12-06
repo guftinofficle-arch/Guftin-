@@ -15,7 +15,7 @@ describe('incoming call notification and recording lifecycle', () => {
     assert.match(app, /const CALL_NOTIFICATION_CHANNEL_ID = 'guftin_call_ringtone_v4'/);
     assert.match(app, /buttonTitle:'Accept'/);
     assert.match(app, /buttonTitle:'Decline'/);
-    assert.match(app, /priority:Notifications\.AndroidNotificationPriority\.MAX/);
+    assert.match(app, /priority:\s*Notifications\\.AndroidNotificationPriority\\.MAX/);
     assert.match(app, /sticky:true/);
     assert.match(app, /sound: AppState\.currentState === 'active' \? false : CALL_RINGTONE_SOUND/);
     assert.doesNotMatch(app, /__guftin_full_screen_intent/);
