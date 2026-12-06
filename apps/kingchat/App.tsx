@@ -7032,7 +7032,7 @@ function GuftinApp() {
   const ownChannels=searchableChannels.filter(channel=>channel.owner_id===session?.user?.id&&(!channelQuery||[channel.title,channel.handle,channel.description].some(value=>String(value||'').toLowerCase().includes(channelQuery))));
   const discoverChannels=searchableChannels.filter(channel=>channel.owner_id!==session?.user?.id&&(!channelQuery||[channel.title,channel.handle,channel.description].some(value=>String(value||'').toLowerCase().includes(channelQuery))));
 
-  return <SafeAreaView edges={['top','left','right']} style={{flex:1,backgroundColor:C.paper}}>
+  return <SafeAreaView edges={tab==='Magic'?['top','left','right','bottom']:['top','left','right']} style={{flex:1,backgroundColor:C.paper}}>
     <StatusBar barStyle={tab==='Chats'?'light-content':'dark-content'} backgroundColor={tab==='Chats'?'#087e55':C.paper}/>
     {tab!=='Magic'?<View style={{backgroundColor:tab==='Chats'?'#078653':C.white,borderBottomLeftRadius:28,borderBottomRightRadius:28,overflow:'hidden',paddingHorizontal:18,paddingTop:13,paddingBottom:17}}>
       {tab==='Chats'?<View pointerEvents="none" style={{position:'absolute',right:-28,top:-54,width:190,height:190,borderRadius:100,backgroundColor:'#16a765',opacity:.42}}/>:null}
