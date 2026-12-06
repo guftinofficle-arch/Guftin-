@@ -4016,6 +4016,8 @@ function GuftinApp() {
   };
   const openBusinessStore=async(ownerId:string)=>{
     if(!ownerId)return;
+    // Legacy individual-store links resolve to the single Guftin Official marketplace.
+    if(officialOwnerId)ownerId=officialOwnerId;
     const cacheKey='guftin-cache-business-store-v2:'+session?.user?.id+':'+ownerId;
     setSelectedBusinessStore({user_id:ownerId,store_name:ownerId===officialOwnerId?'Guftin Official Store':'Business store'});setBusinessStoreLoading(true);setBusinessStoreProducts([]);
     try{
@@ -4170,7 +4172,7 @@ function GuftinApp() {
   };
   const placeBusinessOrder=async(product:any)=>{
     if(!isOnline||!onlineRef.current){Alert.alert('Internet required','Saved products can be browsed offline, but orders can only be placed online.');return;}
-    if(!product?.id||product.store_owner_id===session?.user?.id||businessOrderBusy)return;
+    if(!product?.id||product.owner_id===session?.user?.id||businessOrderBusy)return;
     const quantity=Number(businessOrderQuantity);
     if(!Number.isInteger(quantity)||quantity<1||quantity>99){Alert.alert('Quantity not valid','Choose a quantity between 1 and 99.');return;}
     setBusinessOrderBusy(true);
