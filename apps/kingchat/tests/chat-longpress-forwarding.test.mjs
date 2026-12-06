@@ -22,8 +22,8 @@ describe('chat long-press menu and in-app forwarding', () => {
 
   it('shows Official Badge only to the authorized Guftin Official owner', () => {
     assert.match(app, /canManageOfficialBadges&&chatOptionsChat\?\.kind==='direct'/);
-    assert.match(app, /Give Official Badge/);
-    assert.match(app, /Remove Official Badge/);
+    assert.match(app, /Give Official Tick/);
+    assert.match(app, /Remove Official Tick/);
     assert.match(app, /openOfficialBadgePage\(chatOptionsChat/);
   });
 
