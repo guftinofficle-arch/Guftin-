@@ -38,6 +38,10 @@ import mobileAds, { BannerAd, BannerAdSize, MaxAdContentRating, TestIds } from '
 import { File, Paths } from 'expo-file-system';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ExpoCrypto from 'expo-crypto';
+import * as Speech from 'expo-speech';
+import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
+import { ensureKarabozModel, generateKarabozReply, getKarabozModelLabel } from './src/features/karaboz/karabozRuntime';
+import { loadKarabozHistory, saveKarabozHistory } from './src/features/karaboz/karabozHistory';
 import { DeviceIdentity, E2EE_MEDIA_PREFIX, E2EE_PREFIX, decryptCallKeyForDevice, decryptMediaForDevice, decryptMessageForDevice, encryptCallKeyForDevices, encryptMediaForDevices, encryptMessageForDevices, loadOrCreateDeviceIdentity } from './src/lib/e2ee';
 import { E2EE_MEDIA_V2_PREFIX, decryptMediaFileForDevice, encryptMediaFileForDevices, uploadResumableMediaFile } from './src/lib/mediaTransfer';
 import { AudioSession, AndroidAudioTypePresets, LiveKitRoom, VideoTrack, isTrackReference, registerGlobals, useLocalParticipant, useParticipants, useRoomContext, useRNE2EEManager, useTracks } from '@livekit/react-native';
@@ -1117,6 +1121,11 @@ function GuftinApp() {
   const [aiHistoryOpen,setAiHistoryOpen]=useState(false);
   const [aiChatRowDismissed,setAiChatRowDismissed]=useState(false);
   const [aiMode,setAiMode]=useState<'chat'|'write'|'translate'|'summarize'|'reply'>('chat');
+  const [aiVoiceEnabled,setAiVoiceEnabled]=useState(true);
+  const [aiListening,setAiListening]=useState(false);
+  const [aiRuntimeStatus,setAiRuntimeStatus]=useState<'idle'|'downloading'|'loading'|'ready'|'error'>('idle');
+  const [aiDownloadProgress,setAiDownloadProgress]=useState(0);
+  const aiSpeechListenersRef=useRef<any[]>([]);
   const [search,setSearch]=useState('');
   const [searching,setSearching]=useState(false);
   const [loading,setLoading]=useState(true);
@@ -6634,43 +6643,67 @@ function GuftinApp() {
     return shouldShowChatInFolder(c,folder);
   }),[chats,chatSearchQuery,activeFolderId,chatFolders]);
   const chatOptionsChat=(chatOptionsTarget||active) as Chat|null;
-  const invokeGuftinAI=async(body:any)=>{
-    const {data,error}=await supabase.functions.invoke('ai-chat',{body});
-    if(error)throw new Error(error.message||'Karaboz AI could not be reached.');
-    if(data?.error)throw new Error(String(data.error));
-    return data;
-  };
   const loadAIChats=async()=>{
     try{
-      const data=await invokeGuftinAI({action:'list_chats'});
-      setAiChats(Array.isArray(data.chats)?data.chats:[]);
+      const chats=await loadKarabozHistory(session.user.id);
+      setAiChats(chats);
       setAiHistoryOpen(true);
-    }catch(error:any){Alert.alert('Karaboz AI',error?.message||'Could not load AI history.');}
+    }catch(error:any){Alert.alert('Karaboz AI',error?.message||'Could not load local AI history.');}
   };
   const openAIChat=async(chatId:string)=>{
     try{
+      const chats=await loadKarabozHistory(session.user.id);
+      const chat=chats.find((item:any)=>item.id===chatId);
+      if(!chat)throw new Error('This local chat was not found.');
       setTab('AI');
-      const data=await invokeGuftinAI({action:'load_chat',chatId});
       setAiChatId(chatId);
-      setAiMessages(Array.isArray(data.messages)?data.messages:[]);
+      setAiMessages(chat.messages||[]);
       setAiHistoryOpen(false);
     }catch(error:any){Alert.alert('Karaboz AI',error?.message||'Could not open this AI chat.');}
   };
-  const sendAIMessage=async()=>{
-    const raw=aiDraft.trim();
+  const speakKarabozReply=async(text:string)=>{
+    try{
+      const voices=await Speech.getAvailableVoicesAsync();
+      const voice=voices.find((item:any)=>/^ur(-|_)/i.test(item.language||''))||
+        voices.find((item:any)=>/^hi(-|_)/i.test(item.language||''))||
+        voices.find((item:any)=>/^en(-|_)/i.test(item.language||''));
+      await Speech.stop();
+      Speech.speak(text,{language:voice?.language||'ur-PK',voice:voice?.identifier,rate:0.94,pitch:1.0});
+    }catch(error:any){console.warn('Karaboz voice output unavailable:',error?.message||error);}
+  };
+  const sendAIMessage=async(voiceTranscript?:string)=>{
+    const raw=(typeof voiceTranscript==='string'?voiceTranscript:aiDraft).trim();
     if(!raw||aiBusy)return;
-    const outgoing=raw;
     setAiDraft('');
-    setAiMessages(previous=>[...previous,{role:'user',content:raw}]);
+    const outgoingMessages=[...aiMessages,{role:'user',content:raw}];
+    setAiMessages(outgoingMessages);
     setAiBusy(true);
     try{
-      const data=await invokeGuftinAI({message:outgoing,chatId:aiChatId,mode:aiMode});
-      if(typeof data.chatId==='string')setAiChatId(data.chatId);
-      setAiMessages(previous=>[...previous,{role:'assistant',content:String(data.reply||'')}]);
-      const list=await invokeGuftinAI({action:'list_chats'});
-      setAiChats(Array.isArray(list.chats)?list.chats:[]);
+      const model=await ensureKarabozModel((status,progress)=>{
+        setAiRuntimeStatus(status as any);
+        setAiDownloadProgress(progress);
+      });
+      setAiRuntimeStatus('ready');
+      const reply=await generateKarabozReply(model,outgoingMessages,aiMode);
+      const completed=[...outgoingMessages,{role:'assistant',content:reply}];
+      setAiMessages(completed);
+      const chatId=aiChatId||String(Date.now());
+      setAiChatId(chatId);
+      const existing=await loadKarabozHistory(session.user.id);
+      const current=existing.find((item:any)=>item.id===chatId);
+      const savedChat={
+        id:chatId,
+        title:current?.title||(raw.replace(/\\s+/g,' ').slice(0,72)||'New Karaboz chat'),
+        updatedAt:Date.now(),
+        messages:completed.slice(-80)
+      };
+      const next=[savedChat,...existing.filter((item:any)=>item.id!==chatId)].slice(0,30);
+      await saveKarabozHistory(session.user.id,next);
+      setAiChats(next);
+      if(aiVoiceEnabled)void speakKarabozReply(reply);
     }catch(error:any){
-      setAiMessages(previous=>[...previous,{role:'assistant',content:'Karaboz AI: '+(error?.message||'Please try again.')}]);
+      setAiRuntimeStatus('error');
+      setAiMessages(previous=>[...previous,{role:'assistant',content:'Karaboz AI: '+(error?.message||'The local AI could not start. Please check available storage and try again.')}]);
     }finally{setAiBusy(false);}
   };
   const startNewAIChat=()=>{
@@ -6680,8 +6713,48 @@ function GuftinApp() {
     setAiMessages([]);
     setAiHistoryOpen(false);
     setAiMode('chat');
+    void Speech.stop();
   };
-  useEffect(()=>{if(!session?.user?.id)return;let alive=true;void (async()=>{try{const {data,error}=await supabase.functions.invoke('ai-chat',{body:{action:'list_chats'}});if(!error&&alive)setAiChats(Array.isArray(data?.chats)?data.chats:[]);}catch(e){console.warn('Karaboz AI chat list unavailable',e);}})();return()=>{alive=false;};},[session?.user?.id]);
+  const stopKarabozSpeechListeners=()=>{
+    aiSpeechListenersRef.current.forEach((listener:any)=>{try{listener.remove();}catch{}});
+    aiSpeechListenersRef.current=[];
+  };
+  const startKarabozVoiceInput=async()=>{
+    if(aiListening){try{ExpoSpeechRecognitionModule.stop();}catch{};setAiListening(false);return;}
+    try{
+      if(!ExpoSpeechRecognitionModule.isRecognitionAvailable()||!ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()){
+        Alert.alert('Karaboz Voice','اس فون پر آف لائن آواز پہچاننے کی سہولت دستیاب نہیں۔ آپ لکھ کر سوال پوچھ سکتے ہیں۔');
+        return;
+      }
+      const permission=await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if(!permission.granted){Alert.alert('Microphone permission','Karaboz needs microphone and speech-recognition permission to hear your question.');return;}
+      stopKarabozSpeechListeners();
+      aiSpeechListenersRef.current=[
+        ExpoSpeechRecognitionModule.addListener('start',()=>setAiListening(true)),
+        ExpoSpeechRecognitionModule.addListener('end',()=>setAiListening(false)),
+        ExpoSpeechRecognitionModule.addListener('result',(event:any)=>{
+          const transcript=event?.results?.[0]?.transcript;
+          if(event?.isFinal&&typeof transcript==='string'&&transcript.trim()){
+            stopKarabozSpeechListeners();
+            setAiListening(false);
+            void sendAIMessage(transcript.trim());
+          }
+        }),
+        ExpoSpeechRecognitionModule.addListener('error',(event:any)=>{
+          stopKarabozSpeechListeners();
+          setAiListening(false);
+          if(event?.error!=='aborted')Alert.alert('Karaboz Voice',event?.message||'Offline speech recognition is not available for this language on this phone.');
+        })
+      ];
+      ExpoSpeechRecognitionModule.start({lang:'ur-PK',interimResults:true,continuous:false,requiresOnDeviceRecognition:true});
+    }catch(error:any){stopKarabozSpeechListeners();setAiListening(false);Alert.alert('Karaboz Voice',error?.message||'Could not start the microphone.');}
+  };
+  useEffect(()=>{
+    if(!session?.user?.id)return;
+    let alive=true;
+    void loadKarabozHistory(session.user.id).then(chats=>{if(alive)setAiChats(chats);}).catch(error=>console.warn('Local Karaboz history unavailable',error));
+    return()=>{alive=false;stopKarabozSpeechListeners();void Speech.stop();};
+  },[session?.user?.id]);
   const openKarabozAI=()=>{setTab('AI');setAiChatRowDismissed(false);if(aiChats.length)void openAIChat(aiChats[0].id);else startNewAIChat();};
   const pageTitle=tab==='Chats'?'Guftin':tab==='Magic'?'Magic Moments':tab==='AI'?'Karaboz AI':tab==='Updates'?'Updates':tab==='Channels'?'Channels':tab==='Hub'?'Shopping Store':tab==='Calls'?'Calls':'My Profile';
   const totalUnread=chats.reduce((sum:any,item:any)=>sum+(Number(item.unread)||0),0);
@@ -7400,9 +7473,10 @@ function GuftinApp() {
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
           <View style={{flex:1}}>
             <Text style={{fontSize:18,fontWeight:'900',color:C.green}}>✦ Karaboz AI</Text>
-            <Text style={{fontSize:11,color:C.ink,marginTop:4}}>Your Guftin assistant · Urdu, Hindi and English</Text>
+            <Text style={{fontSize:11,color:C.ink,marginTop:4}}>Local AI · Urdu, Hindi and English · No cloud AI requests</Text>
           </View>
-          <Btn onPress={startNewAIChat} style={{backgroundColor:C.white,paddingHorizontal:12,paddingVertical:9,borderRadius:12}}><Text style={{color:C.green,fontWeight:'900'}}>＋ New</Text></Btn>
+          <Btn onPress={()=>setAiVoiceEnabled(value=>!value)} style={{backgroundColor:C.white,paddingHorizontal:10,paddingVertical:9,borderRadius:12}}><Text style={{color:C.green,fontWeight:'900'}}>{aiVoiceEnabled?'🔊 Voice on':'🔇 Voice off'}</Text></Btn>
+          <Btn onPress={startNewAIChat} style={{backgroundColor:C.white,paddingHorizontal:12,paddingVertical:9,borderRadius:12,marginLeft:6}}><Text style={{color:C.green,fontWeight:'900'}}>＋ New</Text></Btn>
           <Btn onPress={()=>void loadAIChats()} style={{backgroundColor:C.white,paddingHorizontal:12,paddingVertical:9,borderRadius:12,marginLeft:6}}><Text style={{color:C.green,fontWeight:'900'}}>History</Text></Btn>
         </View>
       </View>
@@ -7429,11 +7503,13 @@ function GuftinApp() {
         </View>)}
         {aiBusy?<View style={{alignSelf:'flex-start',backgroundColor:C.white,borderRadius:14,padding:12}}><Text style={{fontSize:12,color:C.muted}}>Karaboz AI is thinking…</Text></View>:null}
       </ScrollView>
+      {aiRuntimeStatus==='downloading'||aiRuntimeStatus==='loading'?<View style={{paddingHorizontal:4,paddingBottom:8}}><Text style={{fontSize:10,color:C.green,fontWeight:'800'}}>{aiRuntimeStatus==='downloading'?'Downloading the on-device AI model':'Preparing the local AI model'} · {Math.round(aiDownloadProgress)}%</Text><View style={{height:5,backgroundColor:C.line,borderRadius:4,overflow:'hidden',marginTop:5}}><View style={{height:5,width:Math.max(2,Math.min(100,aiDownloadProgress))+'%',backgroundColor:C.green}}/></View></View>:null}
       <View style={{backgroundColor:C.white,borderRadius:18,padding:9,borderWidth:1,borderColor:C.line,flexDirection:'row',alignItems:'flex-end',gap:8}}>
-        <TextInput value={aiDraft} onChangeText={setAiDraft} placeholder={aiMode==='translate'?'Text to translate…':aiMode==='write'?'What message should I write?':aiMode==='reply'?'Paste a message to get reply ideas…':'Message Karaboz AI…'} multiline maxLength={4000} style={{flex:1,minHeight:44,maxHeight:120,paddingHorizontal:9,paddingVertical:8,color:C.ink,textAlignVertical:'center'}}/>
+        <Btn onPress={()=>void startKarabozVoiceInput()} disabled={aiBusy} style={{width:43,height:43,borderRadius:14,backgroundColor:aiListening?'#b94e48':C.mint,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:aiListening?'#fff':C.green,fontWeight:'900'}}>{aiListening?'■':'🎙'}</Text></Btn>
+        <TextInput value={aiDraft} onChangeText={setAiDraft} placeholder={aiListening?'سن رہا ہوں…':aiMode==='translate'?'Text to translate…':aiMode==='write'?'What message should I write?':aiMode==='reply'?'Paste a message to get reply ideas…':'Message Karaboz AI…'} multiline maxLength={4000} style={{flex:1,minHeight:44,maxHeight:120,paddingHorizontal:9,paddingVertical:8,color:C.ink,textAlignVertical:'center'}}/>
         <Btn disabled={aiBusy||!aiDraft.trim()} onPress={()=>void sendAIMessage()} style={{width:43,height:43,borderRadius:14,backgroundColor:aiBusy||!aiDraft.trim()?C.line:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:'#fff',fontWeight:'900'}}>➤</Text></Btn>
       </View>
-      <Text style={{fontSize:9,color:C.muted,textAlign:'center',marginTop:6}}>AI can make mistakes. Review suggested messages before sending.</Text>
+      <Text style={{fontSize:9,color:C.muted,textAlign:'center',marginTop:6}}>Your questions are processed on this phone. Offline voice input requires a downloaded system language model. AI can make mistakes.</Text>
     </View>:null}
     {tab==='Calls'?<ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
       <View style={{backgroundColor:C.paper,borderRadius:18,padding:16,marginBottom:16}}>
