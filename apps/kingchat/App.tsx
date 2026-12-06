@@ -1182,6 +1182,7 @@ function GuftinApp() {
   const [chatOptionsOpen,setChatOptionsOpen]=useState(false);
   const [chatOptionsTarget,setChatOptionsTarget]=useState<Chat|null>(null);
   const [chatOptionsMode,setChatOptionsMode]=useState<'full'|'longPress'>('full');
+  const [chatOptionsAnchor,setChatOptionsAnchor]=useState<{x:number;y:number}|null>(null);
   const [forwardingMessage,setForwardingMessage]=useState<Message|null>(null);
   const [forwardPickerOpen,setForwardPickerOpen]=useState(false);
   const [forwardSearch,setForwardSearch]=useState('');
@@ -3824,7 +3825,27 @@ function GuftinApp() {
     })();
   };
 
-  const openChatActions=(item:Chat)=>{
+  const shareChatLink=async(chat:Chat)=>{
+    const base='https://guftin-official.pages.dev';
+    let message='';
+    if(chat.kind==='channel'&&chat.inviteCode){
+      message='Follow '+chat.name+' on Guftin:\n'+base+'/channel/'+encodeURIComponent(chat.inviteCode);
+    }else if(chat.kind==='community_hub'&&chat.inviteCode){
+      message='Join '+chat.name+' on Guftin:\n'+base+'/community/'+encodeURIComponent(chat.inviteCode);
+    }else{
+      const identity=chat.peerUsername?'@'+chat.peerUsername:chat.name;
+      message='Connect with '+identity+' on Guftin. Open Guftin and search this username or chat name.\n'+base;
+    }
+    try{await Share.share({message});}
+    catch(error:any){Alert.alert('Could not share chat link',error?.message||'Please try again.');}
+  };
+
+  const openChatActions=(item:Chat,event?:any)=>{
+    const native=event?.nativeEvent||{};
+    setChatOptionsAnchor({
+      x:Number.isFinite(native.pageX)?native.pageX:24,
+      y:Number.isFinite(native.pageY)?native.pageY:insets.top+100
+    });
     setChatOptionsMode('longPress');
     setChatOptionsTarget(item);
     setChatOptionsOpen(true);
@@ -7052,17 +7073,16 @@ function GuftinApp() {
       </SafeAreaView>
     </View>:null}
 
-      <ChatOptionsPopover visible={chatOptionsOpen} onClose={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);}} topInset={insets.top}>
-
+      <ChatOptionsPopover visible={chatOptionsOpen} onClose={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);}} topInset={insets.top} anchor={chatOptionsAnchor}>
         <View style={{width:270,maxWidth:'88%',maxHeight:'78%',backgroundColor:'#fffdf8',borderRadius:21,padding:9,borderWidth:1,borderColor:'#e6f2e9',elevation:22,shadowColor:'#064b32',shadowOpacity:.25,shadowRadius:20,shadowOffset:{width:0,height:9}}}>
           <ScrollView showsVerticalScrollIndicator={false}>
             {(chatOptionsMode==='longPress'?[
-              {label:'Open Chat',icon:'↗',run:()=>chatOptionsChat&&void openChat(chatOptionsChat)},
+              {label:'Chat Lock',icon:'▣',run:()=>chatOptionsChat&&openChatPinSettings(chatOptionsChat)},
+              {label:'Share Chat Link',icon:'↗',run:()=>chatOptionsChat&&void shareChatLink(chatOptionsChat)},
               ...(!chatOptionsChat?.isOfficial?[{label:'Delete Chat',icon:'▤',run:()=>chatOptionsChat&&Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat)}])}]:[]),
-              ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[]),
-              ...(session?.user?.id===officialOwnerId&&chatOptionsChat?.isOfficialDirect?[{label:'Official Chat Replies · '+(chatOptionsChat.officialApiEnabled?'ON':'OFF'),icon:'✉',run:()=>void toggleOfficialApiCommunication(chatOptionsChat)}]:[])
+              ...(chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isOfficialDirect&&!chatOptionsChat?.isSelfChat?[{label:'Block Contact',icon:'⊘',run:()=>chatOptionsChat&&Alert.alert('Block this contact?','They will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(chatOptionsChat)}])}]:[]),
+              ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[])
             ]:[
-
               {label:'Chat info',icon:'ⓘ',run:()=>chatOptionsChat?.kind==='community_hub'?void openChat(chatOptionsChat):void openChatDetails(chatOptionsChat||undefined)},
               ...(chatOptionsChat?.kind!=='channel'&&!chatOptionsChat?.isOfficialDirect || (chatOptionsChat?.isOfficialDirect&&session?.user?.id===officialOwnerId&&chatOptionsChat?.officialApiEnabled)?[{label:'Schedule message',icon:'◷',run:()=>{setScheduleDraft(draft);const d=new Date(Date.now()+60*60*1000);const pad=(v:number)=>String(v).padStart(2,'0');setScheduleAtInput(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`);setScheduleComposerOpen(true);}}]:[]),
               ...(chatOptionsChat?.isOfficialDirect&&(session?.user?.id!==officialOwnerId||!chatOptionsChat?.officialApiEnabled)?[]:[{label:'Chat tools',icon:'▦',run:()=>setChatToolsOpen(true)}]),
@@ -7074,14 +7094,13 @@ function GuftinApp() {
                 ...(!chatOptionsChat?.isOfficial?[{label:'Delete Chat',icon:'▤',run:()=>Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat as Chat)}])}]:[])
               ]:[]),
               ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[]),
-              {label:'Add to folder',icon:'▣',run:()=>chatOptionsChat&&chooseChatFolder(chatOptionsChat)},
-            ]).map((item:any,index:number)=><Btn key={item.label} onPress={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);if(chatOptionsMode==='longPress')setChatOptionsMode('full');else if(chatOptionsChat&&chatOptionsChat.kind!=='community_hub')setActive(chatOptionsChat);item.run();}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,borderBottomWidth:index===0?1:0,borderColor:'#f0eee9'}}>
+              {label:'Add to folder',icon:'▣',run:()=>chatOptionsChat&&chooseChatFolder(chatOptionsChat)}
+            ]).map((item:any,index:number)=><Btn key={item.label} onPress={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);if(chatOptionsMode==='longPress')setChatOptionsMode('full');else if(chatOptionsChat&&chatOptionsChat.kind!=='community_hub')setActive(chatOptionsChat);item.run();}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,borderBottomWidth:index===0?1:0,borderColor:'#f0eee9'}}>
               <Text style={{fontSize:18,color:'#078c58',width:24,textAlign:'center'}}>{item.icon}</Text><Text style={{fontSize:13,color:'#203b32',fontWeight:'700'}}>{item.label}</Text>
             </Btn>)}
           </ScrollView>
         </View>
-      
-    </ChatOptionsPopover>
+      </ChatOptionsPopover>
       <DismissibleModal visible={forwardPickerOpen} transparent animationType="fade" onRequestClose={()=>{setForwardPickerOpen(false);setForwardingMessage(null);}}>
         <View style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:18}}>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close forward picker" onPress={()=>{setForwardPickerOpen(false);setForwardingMessage(null);}} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>
@@ -7182,7 +7201,7 @@ function GuftinApp() {
             <Text style={{fontSize:18,color:'#28785b',fontWeight:'800',fontStyle:'italic'}}>Chat Freely · Connect Always</Text>
             <View style={{width:90,height:3,borderRadius:3,backgroundColor:'#8bd9ad',marginTop:10}}/>
           </View>:null}
-          renderItem={({item})=>item.__karaboz?<Btn onPress={()=>openKarabozAI()} onLongPress={()=>Alert.alert('Karaboz AI', 'Remove Karaboz AI from this chat list? The floating AI shortcut will remain available.',[{text:'Cancel',style:'cancel'},{text:'Remove from list',style:'destructive',onPress:()=>setAiChatRowDismissed(true)}])} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:C.mint,marginBottom:9,borderWidth:1,borderColor:'#c8efd5'}}><View style={{width:48,height:48,borderRadius:24,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff',fontWeight:'900'}}>✦</Text></View><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink,fontSize:14}}>Karaboz AI</Text><Text numberOfLines={1} style={{fontSize:12,color:C.muted,marginTop:5}}>{item.last}</Text></View><Text style={{fontSize:20,color:C.green,fontWeight:'900'}}>›</Text></Btn>:<Btn onPress={()=>openChat(item)} onLongPress={()=>openChatActions(item)} delayLongPress={item.isOfficialDirect&&session.user.id===officialOwnerId?1000:canManageOfficialBadges&&item.kind==='direct'?1000:420} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:item.unread>0?'#d9f8e3':C.white,marginBottom:9,borderWidth:1,borderColor:item.unread>0?'#c8efd5':C.line}}>
+          renderItem={({item})=>item.__karaboz?<Btn onPress={()=>openKarabozAI()} onLongPress={()=>Alert.alert('Karaboz AI', 'Remove Karaboz AI from this chat list? The floating AI shortcut will remain available.',[{text:'Cancel',style:'cancel'},{text:'Remove from list',style:'destructive',onPress:()=>setAiChatRowDismissed(true)}])} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:C.mint,marginBottom:9,borderWidth:1,borderColor:'#c8efd5'}}><View style={{width:48,height:48,borderRadius:24,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff',fontWeight:'900'}}>✦</Text></View><View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink,fontSize:14}}>Karaboz AI</Text><Text numberOfLines={1} style={{fontSize:12,color:C.muted,marginTop:5}}>{item.last}</Text></View><Text style={{fontSize:20,color:C.green,fontWeight:'900'}}>›</Text></Btn>:<Btn onPress={()=>openChat(item)} onLongPress={(event)=>openChatActions(item,event)} delayLongPress={item.isOfficialDirect&&session.user.id===officialOwnerId?1000:canManageOfficialBadges&&item.kind==='direct'?1000:420} style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,paddingVertical:13,gap:12,borderRadius:22,backgroundColor:item.unread>0?'#d9f8e3':C.white,marginBottom:9,borderWidth:1,borderColor:item.unread>0?'#c8efd5':C.line}}>
             <Avatar label={item.avatar} color={item.color} online={item.online} uri={item.avatarUrl}/>
             <View style={{flex:1,paddingBottom:2,paddingTop:2}}>
               <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><View style={{flexDirection:'row',alignItems:'center',gap:4,flex:1}}><Text numberOfLines={1} style={{fontWeight:'800',color:C.ink,fontSize:14}}>{item.name}</Text>{<>{item.isOfficial||item.isOfficialBadge?<OfficialTickBadge/>:item.isVerified?<VerifiedBadge label="Verified channel"/>:null}</>}</View><Text style={{fontSize:10,color:C.muted}}>{item.time}</Text></View>
