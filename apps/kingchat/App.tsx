@@ -6614,7 +6614,7 @@ function GuftinApp() {
                       <Text style={{fontSize:25,color:'#fff'}}>🎙</Text>
                     </View>
                     :<Btn disabled={!draft.trim()||sending} onPress={()=>{void sendMessage();}} style={{backgroundColor:draft.trim()?'#08a96b':'#d8e5dc',width:56,height:56,borderRadius:29,alignItems:'center',justifyContent:'center',elevation:3}}>
-                      {sending?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontSize:22}}>➤</Text>}
+                      {sending&&(active.kind==='channel'||active.kind==='announcement')?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontSize:22}}>➤</Text>}
                     </Btn>}
                 </View>}
       </View>
