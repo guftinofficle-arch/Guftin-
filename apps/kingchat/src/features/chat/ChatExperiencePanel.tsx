@@ -293,7 +293,8 @@ export function ChatExperiencePanel({
         content: { title: 'Guftin · Reply reminder', body: reminderNote.trim() || 'A message is waiting for your reply.', data: { conversation_id: conversationId, message_id: reminderMessage } },
         trigger: date as any
       });
-      setReminders(current => [...current, { ...row, local_notification_id: identifier }]);
+      const reminderRecord = row as Record<string, unknown>;
+      setReminders(current => [...current, { ...reminderRecord, local_notification_id: identifier }]);
       setReminderMessage('');
       setReminderNote('');
       setReminderAt('');
