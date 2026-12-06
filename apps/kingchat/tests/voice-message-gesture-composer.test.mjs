@@ -10,7 +10,7 @@ describe('Guftin press-and-hold voice-message composer', () => {
     assert.match(app, /backgroundColor:'#fff',borderRadius:29/);
     assert.match(app, />☻<\/Text>/);
     assert.match(app, />📎<\/Text>/);
-    assert.match(app, />▣<\/Text>/);
+    assert.match(app, />📷<\\/Text>/);
     assert.match(app, /placeholder=.*'Message'/);
   });
 
