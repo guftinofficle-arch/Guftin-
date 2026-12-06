@@ -28,6 +28,7 @@ describe('incoming call notification and recording lifecycle', () => {
     assert.match(app, /Audio\.Sound\.createAsync\([\s\S]*isLooping: true, volume: 1\.0/);
     assert.match(app, /if\(incomingCall\?\.id&&AppState\.currentState==='active'\)void startIncomingCallRingtone\(\)/);
     assert.match(app, /else void stopIncomingCallRingtone\(\)/);
+    assert.match(app, /if\(incomingCall\?\.id&&nextState!=='active'\)void presentNativeIncomingCall\(\{/);
     execFileSync(process.execPath, [ringtoneGenerator], { cwd: root });
     const wav = readFileSync(path.join(root, 'assets', 'guftin_call_ringtone.wav'));
     assert.equal(wav.subarray(0, 4).toString('ascii'), 'RIFF');
