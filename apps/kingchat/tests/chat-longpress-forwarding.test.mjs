@@ -33,11 +33,20 @@ describe('chat long-press menu and in-app forwarding', () => {
     assert.match(app, /toggleOfficialApiCommunication\(chatOptionsChat\)/);
   });
 
+  it('shows the four requested actions on Guftin Official owner direct chats', () => {
+    assert.match(app, /label:'Open Chat'/);
+    assert.match(app, /label:'Delete Chat'/);
+    assert.match(app, /canManageOfficialBadges&&chatOptionsChat\?\.kind==='direct'&&!chatOptionsChat\?\.isSelfChat&&chatOptionsChat\?\.peerId/);
+    assert.match(app, /session\?\.user\?\.id===officialOwnerId&&chatOptionsChat\?\.isOfficialDirect/);
+  });
+
   it('opens an in-app chat picker from Forward instead of the native share sheet', () => {
     assert.match(app, /const openForwardPicker=\(item:Message\)=>/);
     assert.match(app, /const forwardMessageToChat=async\(target:Chat\)=>/);
     assert.match(app, /<Text[^>]*>Forward to<\/Text>/);
     assert.match(app, /Choose a Guftin chat or group/);
+    assert.match(app, /chats\.filter\(chat=>\['direct','group'\]\.includes\(chat\.kind\)&&\(!forwardSearch\.trim\(\)/);
+    assert.match(app, /target\.isOfficialDirect&&session\.user\.id!==officialOwnerId&&!target\.officialApiEnabled/);
     assert.match(app, /placeholder="Search chats\.\.\."/);
     assert.match(app, /onPress=\{\(\)=>openForwardPicker\(selectedMessage\)\}/);
     assert.match(app, /queueOfflineTextMessage\(destination\.id,forwarded,destination\)/);
