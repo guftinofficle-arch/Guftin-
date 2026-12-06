@@ -22,7 +22,7 @@ describe('Official community ownership and first account landing', () => {
   it('marks only the actual Official-owned community announcement as Official', () => {
     assert.match(app, /isOfficialBadge:!!officialOwnerId&&selectedCommunity\.owner_id===officialOwnerId/);
     assert.match(app, /isOfficial:!!channel\.is_official&&channel\.owner_id===officialOwnerId/);
-    assert.match(app, /channel\.is_official&&channel\.owner_id===officialOwnerId\?<OfficialTickBadge\/>/);
+    assert.match(app, /active\.isOfficial\|\|active\.isOfficialBadge\?<OfficialTickBadge\/>/);
   });
 
   it('does not inherit an Official badge from the parent community onto member-created groups', () => {
