@@ -7148,7 +7148,7 @@ function GuftinApp() {
     </ScrollView>:null}
     {tab==='Hub'?<ScrollView contentContainerStyle={{padding:16,paddingBottom:30}}>
       <View style={{backgroundColor:C.paper,borderRadius:18,padding:16,marginBottom:13}}>
-        <Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Shopping Store</Text>
+        <Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Explore stores and communities</Text>
         <Text style={{fontSize:11,color:C.muted,marginTop:4}}>Browse stores, products and Guftin Communities in one place</Text>
       </View>
       
@@ -7437,7 +7437,7 @@ function GuftinApp() {
         onAdFailedToLoad={error=>console.warn('AdMob banner failed:',error?.message||error)}
       />
     </View>:null}
-    {tab!=='Magic'?    <View style={{marginHorizontal:7,marginBottom:Math.max(insets.bottom,5),height:66,paddingTop:5,paddingBottom:5,borderRadius:27,borderWidth:1,borderColor:C.line,flexDirection:'row',alignItems:'center',justifyContent:'space-around',backgroundColor:C.white,elevation:10,shadowColor:'#123d2d',shadowOpacity:.09,shadowRadius:12,shadowOffset:{width:0,height:4}}}>
+    {tab!=='Magic'?<View style={{marginHorizontal:7,marginBottom:Math.max(insets.bottom,5),height:66,paddingTop:5,paddingBottom:5,borderRadius:27,borderWidth:1,borderColor:C.line,flexDirection:'row',alignItems:'center',justifyContent:'space-around',backgroundColor:C.white,elevation:10,shadowColor:'#123d2d',shadowOpacity:.09,shadowRadius:12,shadowOffset:{width:0,height:4}}}>
       {([['Chats','▤'],['Updates','◉'],['Magic','✧'],['Hub','🛍'],['Calls','☎']] as string[][]).map(([t,icon])=><Btn key={t} onPress={()=>setTab(t)} style={{flex:1,minWidth:0,alignItems:'center',justifyContent:'center',paddingHorizontal:0,paddingVertical:4}}>
         {t==='Calls'?<PremiumCallIcon type="voice" size={24}/>:<Text style={{fontSize:20,color:tab===t?C.green:C.muted,fontWeight:'900'}}>{icon}</Text>}
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{fontSize:9,fontWeight:tab===t?'900':'600',color:tab===t?(t==='Calls'?'#c91738':C.green):C.muted,marginTop:3,textAlign:'center'}}>{t==='Chats'?'Chat':t==='Magic'?'Magic Movement':t==='Hub'?'Shopping Store':t==='Calls'?'Call History':'Updates'}</Text>
