@@ -40,7 +40,7 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ExpoCrypto from 'expo-crypto';
 import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
-import { ensureKarabozModel, generateKarabozReply, getKarabozModelLabel } from './src/features/karaboz/karabozRuntime';
+import { ensureKarabozModel, generateKarabozReply } from './src/features/karaboz/karabozRuntime';
 import { loadKarabozHistory, saveKarabozHistory } from './src/features/karaboz/karabozHistory';
 import { DeviceIdentity, E2EE_MEDIA_PREFIX, E2EE_PREFIX, decryptCallKeyForDevice, decryptMediaForDevice, decryptMessageForDevice, encryptCallKeyForDevices, encryptMediaForDevices, encryptMessageForDevices, loadOrCreateDeviceIdentity } from './src/lib/e2ee';
 import { E2EE_MEDIA_V2_PREFIX, decryptMediaFileForDevice, encryptMediaFileForDevices, uploadResumableMediaFile } from './src/lib/mediaTransfer';
