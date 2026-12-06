@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
 import NetInfo from '@react-native-community/netinfo';
 import {
-  Alert, Animated, AppState, BackHandler, FlatList, Image, Keyboard, KeyboardAvoidingView, Modal,
+  Alert, Animated, AppState, BackHandler, FlatList, Image, Keyboard, KeyboardAvoidingView, Modal, PanResponder,
   Platform, RefreshControl, ScrollView, Share, StatusBar, Switch, Text, TextInput, ToastAndroid,
   TouchableOpacity, View, useWindowDimensions
 } from 'react-native';
@@ -1064,6 +1064,14 @@ function GuftinApp() {
   const [profileUploading,setProfileUploading]=useState(false);
   const [recording,setRecording]=useState<Audio.Recording|null>(null);
   const [recordingBusy,setRecordingBusy]=useState(false);
+  const [voiceComposerMode,setVoiceComposerMode]=useState<'idle'|'recording'|'locked'|'ready'|'cancelling'>('idle');
+  const [voicePendingUri,setVoicePendingUri]=useState<string|null>(null);
+  const [voiceElapsedMs,setVoiceElapsedMs]=useState(0);
+  const [voiceDragOffset,setVoiceDragOffset]=useState({x:0,y:0});
+  const voiceRecorderRef=useRef<Audio.Recording|null>(null);
+  const voiceComposerModeRef=useRef<'idle'|'recording'|'locked'|'ready'|'cancelling'>('idle');
+  const voiceStartedAtRef=useRef(0);
+  const voiceComposerActionsRef=useRef({start:async()=>{},send:async()=>{},cancel:async()=>{}});
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [officialUsersOpen,setOfficialUsersOpen]=useState(false);
   const [officialMetrics,setOfficialMetrics]=useState<any>(null);
@@ -4953,27 +4961,83 @@ function GuftinApp() {
     }
   };
 
-  const startVoiceRecording=async()=>{
-    if(recording||recordingBusy)return;
-    try{
-      const permission=await Audio.requestPermissionsAsync();if(!permission.granted)throw new Error('Microphone permission is required.');
-      await Audio.setAudioModeAsync({allowsRecordingIOS:true,playsInSilentModeIOS:true,shouldDuckAndroid:true,playThroughEarpieceAndroid:false});
-      const next=new Audio.Recording();await next.prepareToRecordAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);await next.startAsync();setRecording(next);
-    }catch(e:any){Alert.alert('Recording unavailable',e?.message||'Check microphone permission.');}
+  const setVoiceComposerModeSafe=(mode:'idle'|'recording'|'locked'|'ready'|'cancelling')=>{
+    voiceComposerModeRef.current=mode;
+    setVoiceComposerMode(mode);
   };
 
-  const stopVoiceRecording=async()=>{
-    if(!recording||recordingBusy)return;setRecordingBusy(true);
+  const startVoiceRecording=async()=>{
+    if(voiceRecorderRef.current||recording||recordingBusy)return;
     try{
-      await recording.stopAndUnloadAsync();
-      const uri=recording.getURI();
-      setRecording(null);
-      if(uri)await uploadVoiceMessage(uri);
+      const permission=await Audio.requestPermissionsAsync();
+      if(!permission.granted)throw new Error('Microphone permission is required.');
+      await Audio.setAudioModeAsync({allowsRecordingIOS:true,playsInSilentModeIOS:true,shouldDuckAndroid:true,playThroughEarpieceAndroid:false});
+      const next=new Audio.Recording();
+      await next.prepareToRecordAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+      // The user may release or slide down while Android's permission prompt is open.
+      // Do not start a recording after the gesture has already been cancelled.
+      if(!['recording','locked'].includes(voiceComposerModeRef.current)){
+        try{await next.stopAndUnloadAsync();}catch{}
+        return;
+      }
+      await next.startAsync();
+      voiceRecorderRef.current=next;
+      setRecording(next);
+      voiceStartedAtRef.current=Date.now();
     }catch(e:any){
-      Alert.alert('Voice message not sent',e?.message||'Please try again.');
-    }finally{
+      voiceRecorderRef.current=null;
       setRecording(null);
-      // Reset Android as well as iOS audio flags even when the upload fails.
+      setVoicePendingUri(null);
+      setVoiceComposerModeSafe('idle');
+      Alert.alert('Recording unavailable',e?.message||'Check microphone permission.');
+      try{await Audio.setAudioModeAsync({allowsRecordingIOS:false,playsInSilentModeIOS:true,shouldDuckAndroid:false,playThroughEarpieceAndroid:false});}catch{}
+    }
+  };
+
+  const stopVoiceRecording=async(mode:'send'|'save'|'discard'='send')=>{
+    if(recordingBusy)return;
+    const activeRecording=voiceRecorderRef.current||recording;
+    let uri=voicePendingUri;
+    if(!activeRecording&&!uri){
+      setRecording(null);
+      voiceRecorderRef.current=null;
+      setVoicePendingUri(null);
+      setVoiceComposerModeSafe('idle');
+      setVoiceElapsedMs(0);
+      return;
+    }
+    setRecordingBusy(true);
+    try{
+      if(activeRecording){
+        await activeRecording.stopAndUnloadAsync();
+        uri=activeRecording.getURI()||uri;
+      }
+      voiceRecorderRef.current=null;
+      setRecording(null);
+      if(mode==='discard'){
+        if(uri){try{const file=new File(uri);if(file.exists)file.delete();}catch(error:any){console.warn('Voice draft cleanup:',error?.message||error);}}
+        setVoicePendingUri(null);
+        setVoiceElapsedMs(0);
+        setVoiceComposerModeSafe('idle');
+        return;
+      }
+      if(!uri)throw new Error('The recorded voice file could not be found.');
+      setVoicePendingUri(uri);
+      setVoiceComposerModeSafe('ready');
+      if(mode==='save')return;
+      await uploadVoiceMessage(uri);
+      try{const file=new File(uri);if(file.exists)file.delete();}catch{}
+      setVoicePendingUri(null);
+      setVoiceElapsedMs(0);
+      setVoiceComposerModeSafe('idle');
+    }catch(e:any){
+      if(uri)setVoicePendingUri(uri);
+      setVoiceComposerModeSafe(uri?'ready':'idle');
+      Alert.alert('Voice message not sent',e?.message||'Your recording is kept here. Tap Send to try again.');
+    }finally{
+      voiceRecorderRef.current=null;
+      setRecording(null);
+      // Restore normal media playback mode after send, stop or cancel.
       try{
         await Audio.setAudioModeAsync({
           allowsRecordingIOS:false,
@@ -4987,6 +5051,53 @@ function GuftinApp() {
       setRecordingBusy(false);
     }
   };
+
+  voiceComposerActionsRef.current={
+    start:startVoiceRecording,
+    send:()=>stopVoiceRecording('send'),
+    cancel:()=>stopVoiceRecording('discard')
+  };
+
+  const voiceMicResponder=useMemo(()=>PanResponder.create({
+    onStartShouldSetPanResponder:()=>true,
+    onMoveShouldSetPanResponder:()=>true,
+    onPanResponderTerminationRequest:()=>false,
+    onPanResponderGrant:()=>{
+      if(voiceComposerModeRef.current!=='idle'||recordingBusy||sending||draft.trim())return;
+      setVoiceComposerModeSafe('recording');
+      voiceStartedAtRef.current=Date.now();
+      setVoiceElapsedMs(0);
+      setVoiceDragOffset({x:0,y:0});
+      void voiceComposerActionsRef.current.start();
+    },
+    onPanResponderMove:(_event,gesture)=>{
+      setVoiceDragOffset({x:Math.max(-140,Math.min(140,gesture.dx)),y:Math.max(-140,Math.min(140,gesture.dy))});
+      if(voiceComposerModeRef.current==='recording'){
+        if(gesture.dy>82)setVoiceComposerModeSafe('cancelling');
+        else if(gesture.dx>92)setVoiceComposerModeSafe('locked');
+      }
+    },
+    onPanResponderRelease:()=>{
+      const mode=voiceComposerModeRef.current;
+      setVoiceDragOffset({x:0,y:0});
+      if(mode==='recording')void voiceComposerActionsRef.current.send();
+      else if(mode==='cancelling')void voiceComposerActionsRef.current.cancel();
+      // A right-slide locks the recorder. Release alone must never send it.
+    },
+    onPanResponderTerminate:()=>{
+      const mode=voiceComposerModeRef.current;
+      setVoiceDragOffset({x:0,y:0});
+      if(mode==='recording'||mode==='cancelling')void voiceComposerActionsRef.current.cancel();
+    }
+  }),[]);
+
+  useEffect(()=>{
+    if(voiceComposerMode!=='recording'&&voiceComposerMode!=='locked')return;
+    const tick=()=>setVoiceElapsedMs(Math.max(0,Date.now()-voiceStartedAtRef.current));
+    tick();
+    const timer=setInterval(tick,250);
+    return ()=>clearInterval(timer);
+  },[voiceComposerMode]);
 
   const sendPhotosVideos=async(selectedAsset?:ImagePicker.ImagePickerAsset)=>{
     if(!active||!session||mediaPreparing)return;
