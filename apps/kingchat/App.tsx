@@ -7140,13 +7140,17 @@ function GuftinApp() {
         <Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Explore stores and communities</Text>
         <Text style={{fontSize:11,color:C.muted,marginTop:4}}>Browse stores, products and Guftin Communities in one place</Text>
       </View>
-      
-      <Btn onPress={()=>setCommunityCreateOpen(true)} style={{backgroundColor:C.green,borderRadius:15,padding:14,marginBottom:11,flexDirection:'row',alignItems:'center',gap:11}}>
-        <View style={{width:38,height:38,borderRadius:12,backgroundColor:'#ffffff24',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:23,color:'#fff'}}>＋</Text></View>
-        <View style={{flex:1}}><Text style={{fontSize:14,fontWeight:'900',color:'#fff'}}>Create Community</Text><Text style={{fontSize:10,color:'#eafff1',marginTop:3}}>Private space · only people you add can join</Text></View>
-      </Btn>
       <View style={{backgroundColor:C.white,borderRadius:16,padding:12,borderWidth:1,borderColor:C.line}}>
-        <Text style={{fontSize:15,fontWeight:'900',color:C.ink,marginBottom:9}}>Guftin Official & Your Communities</Text>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:9}}>
+          <View style={{flex:1,paddingRight:8}}>
+            <Text style={{fontSize:15,fontWeight:'900',color:C.ink}}>Guftin Official & Your Communities</Text>
+            <Text style={{fontSize:10,color:C.muted,marginTop:3}}>Private communities · only invited members can join</Text>
+          </View>
+          <Btn onPress={()=>setCommunityCreateOpen(true)} style={{backgroundColor:C.green,borderRadius:11,paddingHorizontal:12,paddingVertical:10,flexDirection:'row',alignItems:'center',gap:5}}>
+            <Text style={{fontSize:15,color:'#fff',fontWeight:'900'}}>＋</Text>
+            <Text style={{fontSize:11,color:'#fff',fontWeight:'900'}}>Create</Text>
+          </Btn>
+        </View>
         {hubLoading?<Text style={{fontSize:10,color:C.muted,paddingVertical:8}}>Refreshing communities…</Text>:null}
         {hubCommunities.length?[...hubCommunities].sort((a:any,b:any)=>Number(b.owner_id===officialOwnerId)-Number(a.owner_id===officialOwnerId)).map(x=><Btn key={x.id} onPress={()=>void loadCommunityDetails(x)} style={{width:'100%',flexDirection:'row',alignItems:'center',gap:11,backgroundColor:x.owner_id===officialOwnerId?'#fffaf0':C.mint,padding:12,borderRadius:12,borderWidth:1,borderColor:x.owner_id===officialOwnerId?'#dfbd62':'#d5eee0',marginBottom:8}}>
           {x.owner_id===officialOwnerId?<BrandLogo size={42}/>:<Avatar label={initials(x.title||'G')} color={C.green} size={42} uri={x.logo_signed_url}/>}
