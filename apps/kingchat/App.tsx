@@ -6588,11 +6588,11 @@ function GuftinApp() {
                   {voiceComposerMode==='locked'?<>
                     <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('save')} style={{paddingHorizontal:10,paddingVertical:10,borderRadius:18,backgroundColor:'#e8f1eb'}}><Text style={{fontSize:11,color:C.ink,fontWeight:'900'}}>■ Stop</Text></Btn>
                     <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('send')} style={{width:42,height:42,borderRadius:22,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}>{recordingBusy?<GuftinLoader color="#fff"/>:<Text style={{fontSize:18,color:'#fff'}}>➤</Text>}</Btn>
-                    <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('discard')} style={{width:38,height:38,borderRadius:20,backgroundColor:'#ffeded',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:17,color:C.red}}>▤</Text></Btn>
+                    <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('discard')} style={{width:38,height:38,borderRadius:20,backgroundColor:'#ffeded',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:17,color:C.red}}>🗑</Text></Btn>
                   </>:null}
                   {voiceComposerMode==='ready'?<>
                     <Btn disabled={recordingBusy||!voicePendingUri} onPress={()=>void stopVoiceRecording('send')} style={{width:44,height:44,borderRadius:22,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}>{recordingBusy?<GuftinLoader color="#fff"/>:<Text style={{fontSize:18,color:'#fff'}}>➤</Text>}</Btn>
-                    <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('discard')} style={{width:40,height:40,borderRadius:21,backgroundColor:'#ffeded',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:C.red}}>▤</Text></Btn>
+                    <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('discard')} style={{width:40,height:40,borderRadius:21,backgroundColor:'#ffeded',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:C.red}}>🗑</Text></Btn>
                   </>:null}
                 </View>
                 :<View style={{flexDirection:'row',alignItems:'center',gap:8}}>
