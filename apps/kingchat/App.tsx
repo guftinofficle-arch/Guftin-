@@ -394,7 +394,7 @@ const configureGuftinNotificationChannels=async()=>{
     // sound settings from earlier Guftin builds.
     await Notifications.setNotificationChannelAsync(CALL_NOTIFICATION_CHANNEL_ID,{
       name:'Incoming calls',
-      description:'Guftin voice and video calls with a dedicated ringtone',
+      description:'Guftin calls with a dedicated ringtone and Accept or Decline notification actions',
       importance:Notifications.AndroidImportance.MAX,
       vibrationPattern:[0,500,250,500,250,700],
       sound:CALL_RINGTONE_SOUND,
