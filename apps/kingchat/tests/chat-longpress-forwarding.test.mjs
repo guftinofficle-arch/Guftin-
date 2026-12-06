@@ -34,7 +34,7 @@ describe('chat long-press menu and in-app forwarding', () => {
   });
 
   it('shows the four requested actions on Guftin Official owner direct chats', () => {
-    assert.match(app, /label:'Open Chat'/);
+    assert.match(app, /label:'Chat Lock'/);
     assert.match(app, /label:'Delete Chat'/);
     assert.match(app, /canManageOfficialBadges&&chatOptionsChat\?\.kind==='direct'&&!chatOptionsChat\?\.isSelfChat&&chatOptionsChat\?\.peerId/);
     assert.match(app, /session\?\.user\?\.id===officialOwnerId&&chatOptionsChat\?\.isOfficialDirect/);
