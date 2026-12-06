@@ -7063,16 +7063,8 @@ function GuftinApp() {
               <View style={{flex:1}}><Text style={{fontSize:14,fontWeight:'900',color:C.ink}}>You</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Your personal chat · @{profile?.username||'username'}</Text></View>
               <Text style={{fontSize:22,color:C.green,fontWeight:'700'}}>›</Text>
             </Btn>:null}
-            <Btn onPress={()=>setAddOpen(true)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderRadius:16,backgroundColor:C.mint}}>
-              <View style={{width:42,height:42,borderRadius:14,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff',fontWeight:'700'}}>＋</Text></View>
-              <View style={{flex:1}}>
-                <Text style={{fontSize:14,fontWeight:'900',color:C.green}}>Add a new contact</Text>
-                <Text style={{fontSize:11,color:C.muted,marginTop:3}}>Find people by username, email or mobile number</Text>
-              </View>
-              <Text style={{fontSize:22,color:C.green,fontWeight:'700'}}>›</Text>
-            </Btn>
           </View>}
-          ListEmptyComponent={<View style={{alignItems:'center',padding:35,marginTop:34}}><BrandLogo size={64}/><Text style={{fontSize:17,fontWeight:'900',color:C.ink,marginTop:15}}>No conversations yet</Text><Text style={{color:C.muted,textAlign:'center',marginTop:7,lineHeight:20}}>Add a contact above using their username, verified email address or verified mobile number. Your chat appears when you send the first message or start a call.</Text></View>}
+          ListEmptyComponent={<View style={{alignItems:'center',padding:35,marginTop:34}}><BrandLogo size={64}/><Text style={{fontSize:17,fontWeight:'900',color:C.ink,marginTop:15}}>No conversations yet</Text><Text style={{color:C.muted,textAlign:'center',marginTop:7,lineHeight:20}}>Tap the ＋ Add Contact button to find people by username, verified email address or verified mobile number. Your chat appears when you send the first message or start a call.</Text></View>}
           ListFooterComponent={chats.length>0?<View style={{alignItems:'center',paddingTop:30,paddingBottom:8}}>
             <View style={{width:116,height:76,alignItems:'center',justifyContent:'center',marginBottom:7}}>
               <Text style={{fontSize:45,color:'#b9efd0'}}>▰</Text><Text style={{fontSize:25,color:'#a7e8c2',position:'absolute',right:9,bottom:0}}>▰</Text>
@@ -7424,6 +7416,7 @@ function GuftinApp() {
       </View>
 <Btn onPress={()=>supabase.auth.signOut()} style={{padding:18}}><Text style={{color:C.red,fontWeight:'800'}}>Sign out</Text></Btn>
     </ScrollView>:null}
+    {tab==='Chats'?<Btn onPress={()=>setAddOpen(true)} accessibilityLabel="Add Contact" style={{position:'absolute',right:14,bottom:Math.max(insets.bottom,5)+224,minWidth:122,height:48,paddingHorizontal:13,borderRadius:24,backgroundColor:C.white,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,borderWidth:1.5,borderColor:'#bdebd0',elevation:10,shadowColor:'#064b31',shadowOpacity:.18,shadowRadius:8,shadowOffset:{width:0,height:3}}}><View style={{width:25,height:25,borderRadius:13,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,lineHeight:23,color:'#fff',fontWeight:'900'}}>＋</Text></View><Text style={{fontSize:12,color:C.green,fontWeight:'900'}}>Add Contact</Text></Btn>:null}
     {tab==='Chats'?<Btn onPress={openKarabozAI} style={{position:'absolute',right:18,bottom:Math.max(insets.bottom,5)+158,width:58,height:58,borderRadius:29,backgroundColor:C.green,alignItems:'center',justifyContent:'center',elevation:12,shadowColor:'#064b31',shadowOpacity:.28,shadowRadius:9,shadowOffset:{width:0,height:4},borderWidth:3,borderColor:'#d8f8e5'}}><Text style={{fontSize:29,color:'#fff',fontWeight:'900'}}>✦</Text></Btn>:null}
     {adsReady&&tab!=='You'&&tab!=='Magic'?<View style={{alignItems:'center',justifyContent:'center',backgroundColor:C.white,minHeight:50,paddingTop:4}}>
       <BannerAd
