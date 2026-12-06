@@ -26,8 +26,8 @@ describe('compact chat call menu', () => {
     assert.match(app, /PremiumCallIcon type="voice" size=\{38\}/);
     assert.match(app, /PremiumCallIcon type="video" size=\{38\}/);
     assert.match(app, /PremiumCallIcon type=\{call\.call_type==='video'\?'video':'voice'\}/);
-    assert.match(app, /backgroundColor:'#fff0f2'/);
-    assert.match(app, /backgroundColor:'#e9fbf4'/);
+    assert.match(app, /backgroundColor:'#fff1f3'/);
+    assert.match(app, /backgroundColor:'#e8f8f3'/);
   });
 
   it('keeps one always-visible red call control and removes the obsolete hide-call preference', () => {
