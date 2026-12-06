@@ -10,6 +10,7 @@ const latestCommunityMigration = readFileSync(path.join(root, 'supabase', 'migra
 const ownerOnlyRosterMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202122000_guftin_community_roster_owner_only_and_group_photo_path.sql'), 'utf8');
 const ownMembershipReadMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261202123000_guftin_community_members_self_membership_read.sql'), 'utf8');
 const storeAndOrdersMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261205150000_guftin_official_reply_permissions_and_business_orders.sql'), 'utf8');
+const sellerChatMigration = readFileSync(path.join(root, 'supabase', 'migrations', '20261206110000_guftin_store_seller_chat_by_user_id.sql'), 'utf8');
 
 describe('Guftin community communication hub', () => {
   it('shows one Guftin Communication entry and keeps announcement/group chats inside the hub', () => {
@@ -78,6 +79,15 @@ describe('Guftin community communication hub', () => {
     assert.match(app, /Paths\.document/);
     assert.match(app, /deleteBusinessProduct\(product\)/);
     assert.match(app, /upgrade20\.deleteBusinessProduct/);
+  });
+
+  it('routes each product enquiry to the exact seller in Guftin Chat and keeps the Official seal seller-specific', () => {
+    assert.match(app, /const sellerId=String\(product\?\.owner_id\|\|selectedBusinessProduct\?\.owner_id/);
+    assert.match(app, /kc_save_contact_by_user_id/);
+    assert.match(app, /product\.owner_id===officialOwnerId\?<OfficialTickBadge\/>/);
+    assert.match(sellerChatMigration, /auth\.uid\(\)/);
+    assert.match(sellerChatMigration, /revoke all on function public\.kc_save_contact_by_user_id\(uuid\) from public, anon/);
+    assert.match(sellerChatMigration, /grant execute on function public\.kc_save_contact_by_user_id\(uuid\) to authenticated/);
   });
 
   it('records orders server-side and prevents ordering while offline', () => {
