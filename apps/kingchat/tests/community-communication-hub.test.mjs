@@ -87,4 +87,23 @@ describe('Guftin community communication hub', () => {
     assert.match(storeAndOrdersMigration, /create or replace function public\.kc_place_business_order/i);
     assert.match(storeAndOrdersMigration, /grant execute on function public\.kc_place_business_order/i);
   });
+
+  it('shows the Guftin brand logo and Official seal only on the community owned by the verified Official account', () => {
+    assert.match(app, /x\.owner_id===officialOwnerId\?<BrandLogo size=\{34\}\s*\/>/);
+    assert.match(app, /selectedCommunity\?\.owner_id===officialOwnerId\?<BrandLogo size=\{48\}\s*\/>/);
+    assert.match(app, /item\.kind==='community_hub'&&item\.ownerId===officialOwnerId\?<BrandLogo size=\{48\}\s*\/>/);
+    assert.match(app, /isOfficialBadge:officialCommunity/);
+  });
+
+  it('does not automatically mark every group in the Official community as Official', () => {
+    assert.match(app, /group\.kc_conversations\?\.created_by===officialOwnerId\?<OfficialTickBadge\/>:null/);
+    assert.doesNotMatch(app, /selectedCommunity\?\.owner_id===officialOwnerId\|\|group\.kc_conversations\?\.created_by===officialOwnerId/);
+  });
+
+  it('repairs missing first-login profile rows from verified auth metadata and lands in Chats after profile completion', () => {
+    assert.match(app, /if\(!resolvedProfile\?\.username&&\/\^\[a-z0-9_\]\{3,24\}\$\/\.test\(metadataUsername\)/);
+    assert.match(app, /supabase\.rpc\('kc_finish_profile',\{p_username:metadataUsername,p_display_name:metadataName\}\)/);
+    assert.match(app, /setProfile\(savedProfile\);setProfileName\(cleanName\);setProfileUsername\(cleanUsername\);setProfileReady\(true\);setActive\(null\);setTab\('Chats'\)/);
+    assert.match(app, /guftin-cache-profile:/);
+  });
 });
