@@ -34,7 +34,7 @@ describe('chat call and message selection controls', () => {
   });
 
   it('keeps Official Tick grant/removal in the authorized long-press chat actions', () => {
-    assert.match(app, /const openChatActions=\(item:Chat\)=>\{\s*setChatOptionsTarget\(item\);\s*setChatOptionsOpen\(true\);/);
+    assert.match(app, /const openChatActions=\(item:Chat\)=>\{\s*setChatOptionsMode\('longPress'\);\s*setChatOptionsTarget\(item\);\s*setChatOptionsOpen\(true\);/);
     assert.match(app, /canManageOfficialBadges&&chatOptionsChat\?\.kind==='direct'/);
     assert.match(app, /Give Official Tick/);
     assert.match(app, /Remove Official Tick/);
