@@ -24,11 +24,13 @@ describe('Guftin Official direct messaging and global broadcast', () => {
     assert.ok(app.includes("if(c.isSelfChat)return false"));
   });
 
-  it('provides a dedicated Guftin Official broadcast entry that opens the existing official channel', () => {
-    assert.match(app, /Guftin Official Broadcast/);
-    assert.match(app, /const openOfficialBroadcastChat=async/);
-    assert.match(app, /eq\('handle','guftin-official'\)/);
-    assert.match(app, /active\.isOfficial\?'official_broadcast'/);
+  it('removes the separate Broadcast inbox entry and keeps Official publishing in Community Announcements', () => {
+    assert.doesNotMatch(app, /Guftin Official Broadcast/);
+    assert.doesNotMatch(app, /openOfficialBroadcastChat/);
+    assert.match(app, /const openCommunityAnnouncement=async/);
+    assert.match(app, /kind:'announcement'/);
+    assert.match(app, /isOfficialBadge:officialCommunity/);
+    assert.match(app, /Only the community owner can publish here/);
   });
 
   it('lets Official always send privately while a recipient can reply only when that member toggle is ON', () => {
