@@ -1653,15 +1653,19 @@ function GuftinApp() {
       const cached=await AsyncStorage.getItem(profileCacheKey);
       if(cached){
         const cachedProfile=JSON.parse(cached);
-        setProfile(cachedProfile);
+        const cachedMetadata=session.user.user_metadata||{};
+        const cachedUsername=String(cachedProfile?.username||cachedMetadata.username||'').trim().toLowerCase().replace(/^@/,'');
+        const cachedName=String(cachedProfile?.display_name||cachedMetadata.display_name||cachedMetadata.full_name||cachedMetadata.name||session.user.email?.split('@')[0]||'').trim();
+        const usableCachedProfile=cachedProfile?.username?cachedProfile:/^[a-z0-9_]{3,24}$/.test(cachedUsername)&&cachedName.length>=2?{...(cachedProfile||{}),id:session.user.id,username:cachedUsername,display_name:cachedName}:cachedProfile;
+        setProfile(usableCachedProfile);
         try{
           const badgeCache=await AsyncStorage.getItem('guftin-cache-official-badge:'+session.user.id);
           if(badgeCache!==null)setProfileIsOfficialBadge(badgeCache==='1');
         }catch{}
-        setProfileName(cachedProfile?.display_name||'');
-        setProfileUsername(cachedProfile?.username||'');
-        setAbout(cachedProfile?.about||'');
-        setProfileAvatarPath(cachedProfile?.avatar_url||'');
+        setProfileName(usableCachedProfile?.display_name||'');
+        setProfileUsername(usableCachedProfile?.username||'');
+        setAbout(usableCachedProfile?.about||'');
+        setProfileAvatarPath(usableCachedProfile?.avatar_url||'');
         setProfileReady(true);
       }
     }catch{ /* Keep the app usable if the local profile cache is unreadable. */ }
