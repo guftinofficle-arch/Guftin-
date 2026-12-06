@@ -4301,9 +4301,9 @@ function GuftinApp() {
   useEffect(()=>{if(session&&tab==='Updates')void loadChannels();},[session?.user?.id,tab,loadChannels]);
 
   useEffect(()=>{
-    const term=channelSearch.trim().replace(/[%,()]/g,' ').replace(/\\s+/g,' ').trim();
+    const term=channelSearch.trim().replace(/[%,()]/g,' ').replace(/\s+/g,' ').trim();
     if(!term){setChannelSearchResults(null);setChannelSearchLoading(false);return;}
-    if(!session?.user?.id||!onlineRef.current){setChannelSearchResults(null);return;}
+    if(!session?.user?.id||!onlineRef.current){setChannelSearchResults(null);setChannelSearchLoading(false);return;}
     let cancelled=false;
     setChannelSearchResults(null);setChannelSearchLoading(true);
     const timer=setTimeout(async()=>{
@@ -7089,7 +7089,7 @@ function GuftinApp() {
   const ownChannels=channels.filter(channel=>channel.owner_id===session?.user?.id&&matchesChannelQuery(channel));
   const followedChannels=channels.filter(channel=>channel.owner_id!==session?.user?.id&&channel.isFollowing&&matchesChannelQuery(channel));
   const publicChannels=channels.filter(channel=>channel.owner_id!==session?.user?.id&&channel.is_public===true&&!channel.isFollowing&&matchesChannelQuery(channel));
-  const discoverChannels=channelQuery?(channelSearchResults??publicChannels):publicChannels.slice(0,6);
+  const discoverChannels=channelQuery?(channelSearchResults??publicChannels).filter(channel=>channel.owner_id!==session?.user?.id&&!channel.isFollowing):publicChannels.slice(0,6);
 
   return <SafeAreaView edges={tab==='Magic'?['top','left','right','bottom']:['top','left','right']} style={{flex:1,backgroundColor:C.paper}}>
     <StatusBar barStyle={tab==='Chats'?'light-content':'dark-content'} backgroundColor={tab==='Chats'?'#087e55':C.paper}/>
