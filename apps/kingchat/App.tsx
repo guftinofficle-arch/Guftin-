@@ -4184,7 +4184,7 @@ function GuftinApp() {
   };
 
   const contactBusinessSeller=async(product?:any)=>{
-    const sellerProfile=selectedBusinessProduct?.seller_profile||selectedBusinessStore||{};
+    const sellerProfile=selectedBusinessProduct?.seller_profile||(selectedBusinessStore?.user_id===selectedBusinessProduct?.store_owner_id?selectedBusinessStore:{});
     const phone=String(sellerProfile.contact_phone||'').replace(/[^0-9]/g,'');
     const username=String(sellerProfile.contact_username||'').trim().replace(/^@/,'');
     const email=String(sellerProfile.contact_email||'').trim();
