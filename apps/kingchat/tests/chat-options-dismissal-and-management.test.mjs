@@ -29,7 +29,7 @@ describe('chat options dismissal and management', () => {
 
   it('opens the same full chat options menu from the header and long-pressing a chat row', () => {
     assert.match(app, /const openChatActions=\(item:Chat,event\?:any\)=>\{/);
-    assert.match(app, /onLongPress=\\{\\(event:any\\)=>openChatActions\\(item,event\\)\\}/);
+    assert.ok(app.includes('onLongPress={(event:any)=>openChatActions(item,event)}'));
     assert.match(app, /setChatOptionsTarget\(active\);setChatOptionsOpen\(true\)/);
   });
 
@@ -47,7 +47,7 @@ describe('chat options dismissal and management', () => {
 
   it('opens the long-press menu beside the pressed row and includes the four requested actions', () => {
     assert.match(app, /const openChatActions=\(item:Chat,event\?:any\)=>/);
-    assert.match(app, /onLongPress=\\{\\(event:any\\)=>openChatActions\\(item,event\\)\\}/);
+    assert.ok(app.includes('onLongPress={(event:any)=>openChatActions(item,event)}'));
     assert.match(app, /setChatOptionsAnchor\(\{/);
     assert.match(app, /label:'Chat Lock'/);
     assert.match(app, /label:'Share Chat Link'/);
