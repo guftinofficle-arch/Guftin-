@@ -17,7 +17,7 @@ describe('Guftin press-and-hold voice-message composer', () => {
   it('shows the microphone for an empty direct/group chat and a send button when text is entered', () => {
     assert.match(app, /active\.kind!=='channel'&&active\.kind!=='announcement'&&!draft\.trim\(\)/);
     assert.match(app, /voiceMicResponder\.panHandlers/);
-    assert.match(app, /disabled=!draft\.trim\(\)\|\|sending/);
+    assert.match(app, /disabled=\{!draft\.trim\(\)\|\|sending\}/);
     assert.match(app, /onPress=\{\(\)=>\{void sendMessage\(\);\}\}/);
   });
 
@@ -51,7 +51,7 @@ describe('Guftin press-and-hold voice-message composer', () => {
 
   it('keeps voice messages end-to-end encrypted and sends them as audio attachments', () => {
     assert.match(app, /const uploadVoiceMessage=async\(uri:string\)/);
-    assert.match(app, /encryptMediaForDevices\(plain,devices,deviceIdentity,'audio\/mp4','voice-message\.m4a'\)/);
+    assert.match(app, /encryptMediaForDevices\(plain,devices\|\|\[\],deviceIdentity,'audio\/mp4','voice-message\.m4a'\)/);
     assert.match(app, /message_type:'audio',attachment_url:objectPath/);
     assert.match(app, /supabase\.storage\.from\('chat-media'\)\.upload/);
   });
