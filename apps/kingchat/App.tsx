@@ -426,6 +426,7 @@ const isConnectivityFailure=(error:any)=>{
   return error?.name==='TypeError'||/network request failed|failed to fetch|network is unreachable|connection refused|connection reset|timed out|timeout|offline|internet disconnected/.test(message);
 };
 function Btn({children,onPress,onLongPress,style,disabled,delayLongPress=420}:any) {
+  // A long press opens a contextual menu; it must never also fire the tap navigation.
   const longPressTriggered=useRef(false);
   return <TouchableOpacity
     disabled={disabled}
