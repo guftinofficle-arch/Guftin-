@@ -7,7 +7,7 @@ const app = readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8');
 
 describe('compact chat call menu', () => {
   it('offers video, voice and LIVEVERSE from one call control', () => {
-    assert.match(app, /One Call button/);
+    assert.doesNotMatch(app, /One Call button/);
     assert.match(app, /Choose call type/);
     assert.match(app, /Video call/);
     assert.match(app, /Voice call/);
@@ -22,7 +22,7 @@ describe('compact chat call menu', () => {
     assert.match(app, /faceColor=isVoice\?'#c91738':'#087f67'/);
     assert.match(app, /edgeColor=isVoice\?'#ffd27c':'#a9f5d8'/);
     assert.ok(app.includes('<PremiumCallIcon type="voice" size={30}/>'));
-    assert.ok(app.includes('<PremiumCallIcon type="video" size={30}/>'));
+    assert.ok(app.includes('<PremiumCallIcon type="voice" size={30}/>'));
     assert.match(app, /PremiumCallIcon type="voice" size=\{38\}/);
     assert.match(app, /PremiumCallIcon type="video" size=\{38\}/);
     assert.match(app, /PremiumCallIcon type=\{call\.call_type==='video'\?'video':'voice'\}/);
@@ -30,10 +30,9 @@ describe('compact chat call menu', () => {
     assert.match(app, /backgroundColor:'#e9fbf4'/);
   });
 
-  it('persists the combined-call-button preference and keeps legacy controls available when disabled', () => {
-    assert.match(app, /saved\.combinedCallButtonEnabled/);
-    assert.match(app, /combinedCallButtonEnabled,themeName/);
-    assert.match(app, /combinedCallButtonEnabled\?\s*<Btn/);
+  it('keeps one always-visible red call control and removes the obsolete hide-call preference', () => {
+    assert.match(app, /onPress=\{\(\)=>setCallMenuOpen\(true\)\}/);
+    assert.doesNotMatch(app, /combinedCallButtonEnabled/);
   });
 
   it('uses a compact single-line chat title and smaller header controls', () => {
