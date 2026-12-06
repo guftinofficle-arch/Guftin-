@@ -19,8 +19,8 @@ describe('chat call and message selection controls', () => {
   });
 
   it('keeps the call menu available in Official direct chats as well as regular chats and groups', () => {
-    assert.match(app, /\\['direct','group'\\]\\.includes\\(active\\.kind\\)&&!active\\.isSelfChat\\?\\(outgoingCall\\?/);
-    assert.doesNotMatch(app, /!active\\.isSelfChat&&!active\\.isOfficialDirect\\?\\(outgoingCall/);
+    assert.ok(app.includes("['direct','group'].includes(active.kind)&&!active.isSelfChat?(outgoingCall?"));
+    assert.ok(!app.includes("!active.isSelfChat&&!active.isOfficialDirect?(outgoingCall"));
     assert.match(app, /Choose call type/);
     assert.match(app, /Voice call/);
     assert.match(app, /Video call/);
@@ -35,7 +35,7 @@ describe('chat call and message selection controls', () => {
   });
 
   it('places a soft-green emoji reaction strip above the selected message content', () => {
-    const selection = app.indexOf('backgroundColor:\'#c9f2d5\'');
+    const selection = app.indexOf("backgroundColor:'#c9f2d5'");
     const messageBody = app.indexOf('{item.deleted_at?<Text', selection);
     assert.ok(selection >= 0 && messageBody > selection, 'reaction strip must precede message content');
     assert.match(app, /toggleMessageReaction\(item,emoji\)/);
