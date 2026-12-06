@@ -4433,10 +4433,11 @@ function GuftinApp() {
     if(!active||active.kind!=='channel')return;
     const channel=channels.find(row=>row.conversation_id===active.id)||active;
     const options:any[]=[];
+    if(!active.isChannelOwner&&channel.is_public&&!channel.isFollowing)options.push({text:'Follow channel',onPress:()=>void followPublicChannel(channel)});
+    options.push({text:'Share channel',onPress:()=>void shareChannelInvite(channel)});
     if(active.isChannelOwner){
       options.push({text:'Channel analytics',onPress:()=>void showChannelAnalytics(channel)});
       options.push({text:'Edit channel name and logo',onPress:()=>openChannelEditor(channel)});
-      options.push({text:'Share invite link',onPress:()=>void shareChannelInvite(channel)});
       options.push({text:'Share invite code',onPress:()=>void Share.share({message:channel.invite_code||active.inviteCode||''})});
       if(!active.isOfficial){
         options.push({text:'Delete channel',style:'destructive',onPress:()=>Alert.alert('Delete channel?', 'This removes the channel, its followers and posts for everyone.',[
@@ -7161,7 +7162,7 @@ function GuftinApp() {
       {followedChannels.map(channel=><Btn key={channel.conversation_id} onPress={()=>openChannelChat(channel)} style={{width:'100%',flexDirection:'row',alignItems:'center',gap:10,backgroundColor:C.white,padding:11,borderRadius:14,marginBottom:7}}><Avatar label={initials(channel.title||'C')} color={C.green} size={42} uri={channel.logo_signed_url}/><View style={{flex:1,alignItems:'flex-start'}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'Guftin channel'}</Text><Text numberOfLines={1} style={{fontSize:10,color:C.muted}}>{channel.description||'Following channel'}</Text></View><Text style={{fontSize:11,color:C.green,fontWeight:'900'}}>Following</Text></Btn>)}
       {discoverChannels.length?<Text style={{fontSize:15,fontWeight:'900',color:C.ink,marginTop:12,marginBottom:8}}>Discover public channels</Text>:null}
       {discoverChannels.map(channel=><Btn key={channel.conversation_id} onPress={()=>openChannelChat(channel)} style={{width:'100%',flexDirection:'row',alignItems:'center',gap:10,backgroundColor:C.white,padding:11,borderRadius:14,marginBottom:7}}><Avatar label={initials(channel.title||'C')} color={C.green} size={42} uri={channel.logo_signed_url}/><View style={{flex:1,alignItems:'flex-start'}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'Guftin channel'}</Text><Text numberOfLines={2} style={{fontSize:10,color:C.muted}}>{channel.description||'Public channel'}</Text></View><Text style={{fontSize:21,color:C.green}}>›</Text></Btn>)}
-      {!channelsLoading&&!ownChannels.length&&!discoverChannels.length?<Text style={{color:C.muted,textAlign:'center',padding:24}}>No channels found yet. Create one or search for a public channel.</Text>:null}
+      {!channelsLoading&&!ownChannels.length&&!followedChannels.length&&!discoverChannels.length?<Text style={{color:C.muted,textAlign:'center',padding:24}}>No channels found yet. Create one or search for a public channel.</Text>:null}
       <Text style={{fontSize:10,color:C.muted,marginTop:6}}>Channel broadcasts are separate from private encrypted chats.</Text>
     </ScrollView>:null}
     {tab==='Hub'?<ScrollView contentContainerStyle={{padding:16,paddingBottom:30}}>
