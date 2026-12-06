@@ -48,7 +48,7 @@ registerGlobals();
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldPlaySound:true,shouldSetBadge:true,shouldShowBanner:true,shouldShowList:true})});
 
 const CALL_BACKGROUND_TASK = 'guftin-incoming-call-v1';
-const CALL_NOTIFICATION_CHANNEL_ID = 'guftin_call_ringtone_v3';
+const CALL_NOTIFICATION_CHANNEL_ID = 'guftin_call_ringtone_v4';
 const CALL_RINGTONE_SOUND = 'guftin_call_ringtone.wav';
 
 let activeIncomingCallRingtone: Audio.Sound | null = null;
@@ -65,9 +65,17 @@ const startIncomingCallRingtone = async () => {
   if (activeIncomingCallRingtone || AppState.currentState !== 'active') return;
   const generation = ++incomingCallRingtoneGeneration;
   try {
+    // Do not let Android duck the incoming-call ringtone behind app audio.
+    await Audio.setAudioModeAsync({
+      playsInSilentModeIOS: true,
+      interruptionModeAndroid: Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX,
+      shouldDuckAndroid: false,
+      playThroughEarpieceAndroid: false,
+      staysActiveInBackground: false
+    });
     const { sound } = await Audio.Sound.createAsync(
       require('./assets/guftin_call_ringtone.wav'),
-      { shouldPlay: true, isLooping: true, volume: 1.0 }
+      { shouldPlay: true, isLooping: true, volume: 1.0, rate: 1.0, shouldCorrectPitch: true }
     );
     if (generation !== incomingCallRingtoneGeneration || AppState.currentState !== 'active') {
       try { await sound.stopAsync(); } catch {}
@@ -687,9 +695,8 @@ function CallRoomScreen({callId,callType,onHangUp,callScope,sessionUserId}:any) 
   const stopAndSaveRecording=useCallback(async()=>{
     const current=recordingRef.current;
     if(!current)return;
-    // Stop the server recording promptly, then finalize/download it in the
-    // background. Never keep the call UI or LiveKit room alive while Egress
-    // finishes writing its MP4 file.
+    // Start server finalization immediately, but never make call teardown wait
+    // for LiveKit Egress or a large recording download.
     const finalize=async()=>{
       try{
         if(['awaiting_consent','switching_to_recording','starting','recording'].includes(current.status)){
@@ -713,13 +720,10 @@ function CallRoomScreen({callId,callType,onHangUp,callScope,sessionUserId}:any) 
           await new Promise<void>(resolve=>setTimeout(resolve,1000));
         }
       }catch(error:any){
-        console.warn('Guftin recording finalization will be retried from call history:',error?.message||error);
+        console.warn('Guftin recording finalization will continue from call history:',error?.message||error);
       }
     };
-    await Promise.race([
-      finalize(),
-      new Promise<void>(resolve=>setTimeout(resolve,1600))
-    ]);
+    void finalize();
   },[invokeRecording,setRecordingEncryption,saveRecordingToPhone]);
 
   useEffect(()=>{
@@ -5741,30 +5745,32 @@ function GuftinApp() {
     const endingGroup=(liveCall?.id===callId&&liveCall?.callScope==='group')||(outgoingCall?.id===callId&&outgoingCall?.call_scope==='group');
     const hasNativeIncomingCall=(liveCall?.id===callId&&liveCall?.nativeIncomingCall)||(incomingCall?.id===callId);
 
-    // Telecom can ask us to end an active call without going through the
-    // in-call button. Disconnect LiveKit before changing state or releasing
-    // Android's communication audio focus.
+    // Start recording finalization without waiting for LiveKit Egress. A slow
+    // upload must never keep the call active or block the Hang up control.
     if(liveCall?.id===callId){
       const recordingController=activeGuftinCallRecordingController;
       if(recordingController?.callId===callId){
-        try{await Promise.race([recordingController.stopAndSave(),new Promise<void>(resolve=>setTimeout(resolve,1800))]);}
+        try{void recordingController.stopAndSave();}
         catch(error:any){console.warn('Guftin recording stop before call end:',error?.message||error);}
       }
-      const roomController=activeGuftinCallRoom;
-      if(roomController?.callId===callId&&!roomController.disconnected){
-        try{await Promise.race([roomController.disconnect(),new Promise<void>(resolve=>setTimeout(resolve,2500))]);}
-        catch(error:any){console.warn('Guftin forced call disconnect:',error?.message||error);}
-      }
-      await stopGuftinCallAudioSession();
     }
 
-    // Clear the local call UI immediately; network updates must not hold audio
-    // resources or leave a stale call screen on the device.
+    // Tear down the visible call immediately. Disconnect and audio-focus
+    // release run independently with bounded waits, never waiting for storage.
     setLiveCall(null);
     setOutgoingCall(null);
     setIncomingCall(null);
     setPendingCallAccept((old:any)=>old?.id===callId?null:old);
     void dismissIncomingCallNotification(callId);
+    if(liveCall?.id===callId){
+      const roomController=activeGuftinCallRoom;
+      if(roomController?.callId===callId&&!roomController.disconnected){
+        try{await Promise.race([roomController.disconnect(),new Promise<void>(resolve=>setTimeout(resolve,1100))]);}
+        catch(error:any){console.warn('Guftin forced call disconnect:',error?.message||error);}
+      }
+      try{await Promise.race([stopGuftinCallAudioSession(),new Promise<void>(resolve=>setTimeout(resolve,900))]);}
+      catch(error:any){console.warn('Guftin call audio release:',error?.message||error);}
+    }
 
     if(hasNativeIncomingCall&&Platform.OS==='android'){
       try{RNCallKeep.endCall(callId);}catch(error:any){console.warn('Could not end Android Telecom call:',error?.message||error);}
@@ -7782,7 +7788,7 @@ function GuftinApp() {
         </View>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12}}><View style={{flex:1,paddingRight:12}}><Text style={{color:C.ink,fontWeight:'800'}}>App Lock</Text><Text style={{color:C.muted,fontSize:11}}>Require a PIN to open Guftin</Text></View><Switch value={appLockEnabled} onValueChange={async enabled=>{if(enabled){startPinFlow('set-app');}else{await AsyncStorage.removeItem('guftin-app-lock-enabled');setAppLockEnabled(false);}}} trackColor={{true:C.green}}/></View>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12}}><View style={{flex:1,paddingRight:12}}><Text style={{color:C.ink,fontWeight:'800'}}>Fingerprint / Face Unlock</Text><Text style={{color:C.muted,fontSize:11}}>{biometricAvailable?'Use phone biometrics with PIN fallback':'Requires enrolled biometrics and an App PIN'}</Text></View><Switch value={biometricLockEnabled} disabled={!appLockEnabled} onValueChange={value=>void setBiometricLock(value)} trackColor={{true:C.green}}/></View>
-        <Btn onPress={()=>{setSettingsOpen(false);setPermissionSetupStep(0);setPermissionSetupNotice('');setPermissionSetupVisible(true);}} style={{backgroundColor:C.mint,padding:12,borderRadius:13,marginBottom:7}}>
+        <Btn onPress={()=>{setSettingsOpen(false);void requestPermissionSetupStep();}} style={{backgroundColor:C.mint,padding:12,borderRadius:13,marginBottom:7}}>
           <Text style={{color:C.green,fontWeight:'900',textAlign:'center'}}>Review app permissions</Text>
         </Btn>
         <Text style={{color:C.green,fontWeight:'900',marginTop:8,marginBottom:2}}>Privacy controls</Text>
