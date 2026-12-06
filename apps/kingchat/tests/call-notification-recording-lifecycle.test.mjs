@@ -16,7 +16,7 @@ describe('incoming call notification and recording lifecycle', () => {
     assert.match(app, /buttonTitle:'Accept'/);
     assert.match(app, /buttonTitle:'Decline'/);
     assert.match(app, /priority:\s*Notifications\\.AndroidNotificationPriority\\.MAX/);
-    assert.match(app, /sticky:true/);
+    assert.match(app, /sticky:\\s*true/);
     assert.match(app, /sound: AppState\.currentState === 'active' \? false : CALL_RINGTONE_SOUND/);
     assert.doesNotMatch(app, /__guftin_full_screen_intent/);
     assert.doesNotMatch(app, /RNCallKeep\.displayIncomingCall/);
