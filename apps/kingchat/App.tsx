@@ -3879,8 +3879,9 @@ function GuftinApp() {
       }));
       const communities=communityRows.filter(Boolean);
       setHubCommunities(communities);
-      const productsWithImages=await Promise.all((pr.data||[]).map(async(row:any)=>({...row,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id+'-'+row.image_path.split('/').pop()):null})));
       const storesWithLogos=await Promise.all((stores.data||[]).map(async(row:any)=>({...row,logo_signed_url:row.logo_path?await cacheBusinessImage(row.logo_path,'store-'+row.user_id+'-'+row.logo_path.split('/').pop()):null})));
+      const sellerProfilesById=new Map(storesWithLogos.map((row:any)=>[row.user_id,row]));
+      const productsWithImages=await Promise.all((pr.data||[]).map(async(row:any)=>({...row,seller_profile:sellerProfilesById.get(row.owner_id)||null,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id+'-'+row.image_path.split('/').pop()):null})));
       const myProfile=bp.data?{...bp.data,logo_signed_url:bp.data.logo_path?await cacheBusinessImage(bp.data.logo_path,'store-'+bp.data.user_id+'-'+bp.data.logo_path.split('/').pop()):null}:null;
       setHubBusinessProducts(productsWithImages);setMyBusinessProfile(myProfile);setHubBusinessStores(storesWithLogos);
       void AsyncStorage.setItem(hubCacheKey,JSON.stringify({communities,products:productsWithImages,stores:storesWithLogos,myProfile})).catch(()=>{});
@@ -4032,7 +4033,8 @@ function GuftinApp() {
     }catch(error:any){console.warn('Store offline cache could not be read:',error?.message||error);}
     if(!onlineRef.current){setBusinessStoreLoading(false);return;}
     try{
-      const productQuery=supabase.from('kc_business_products').select('id,owner_id,title,description,price,currency_code,availability,image_path,is_published,created_at,updated_at').eq('owner_id',ownerId).order('created_at',{ascending:false}).limit(80);
+      const productQuery=supabase.from('kc_business_products').select('id,owner_id,title,description,price,currency_code,availability,image_path,is_published,created_at,updated_at').order('created_at',{ascending:false}).limit(100);
+      if(ownerId!==officialOwnerId)productQuery.eq('owner_id',ownerId);
       if(ownerId!==session?.user?.id)productQuery.eq('is_published',true);
       const [profileResult,productsResult]=await Promise.all([
         supabase.from('kc_business_profiles').select('user_id,store_name,description,contact_email,contact_phone,contact_username,currency_code,logo_path,tagline').eq('user_id',ownerId).maybeSingle(),productQuery
@@ -4041,7 +4043,14 @@ function GuftinApp() {
       const profile:any=profileResult.data||{user_id:ownerId,store_name:ownerId===officialOwnerId?'Guftin Official Store':'Business store',description:'No public store profile has been added yet.',logo_path:null,contact_phone:null,contact_email:null};
       const logoUrl=profile.logo_path?await cacheBusinessImage(profile.logo_path,'store-'+ownerId+'-'+profile.logo_path.split('/').pop()):null;
       const profileWithLogo={...profile,logo_signed_url:logoUrl};setSelectedBusinessStore(profileWithLogo);
-      const products=await Promise.all((productsResult.data||[]).map(async(row:any)=>({...row,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id+'-'+row.image_path.split('/').pop()):null})));
+      const sellerIds=[...new Set((productsResult.data||[]).map((row:any)=>row.owner_id).filter(Boolean))];
+      const {data:sellerRows,error:sellerError}=sellerIds.length
+        ?await supabase.from('kc_business_profiles').select('user_id,store_name,description,contact_email,contact_phone,contact_username,currency_code,logo_path,tagline').in('user_id',sellerIds)
+        :{data:[],error:null};
+      if(sellerError)throw sellerError;
+      const sellerProfiles=await Promise.all((sellerRows||[]).map(async(row:any)=>({...row,logo_signed_url:row.logo_path?await cacheBusinessImage(row.logo_path,'store-'+row.user_id+'-'+row.logo_path.split('/').pop()):null})));
+      const sellerMap=new Map(sellerProfiles.map((row:any)=>[row.user_id,row]));
+      const products=await Promise.all((productsResult.data||[]).map(async(row:any)=>({...row,seller_profile:sellerMap.get(row.owner_id)||null,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id+'-'+row.image_path.split('/').pop()):null})));
       setBusinessStoreProducts(products);void AsyncStorage.setItem(cacheKey,JSON.stringify({profile:profileWithLogo,products})).catch(()=>{});
     }catch(error:any){
       if(!businessStoreProducts.length)Alert.alert('Business store could not open',error?.message||'Please try again.');
@@ -4147,7 +4156,7 @@ function GuftinApp() {
       if(productEditing?.id)await upgrade20.updateBusinessProduct(productEditing.id,patch);
       else await upgrade20.saveBusinessProduct(patch);
       setProductEditorOpen(false);setProductEditing(null);setProductImageAsset(null);
-      await loadUpdatesHub();await openBusinessStore(session.user.id);
+      await loadUpdatesHub();await openBusinessStore(selectedBusinessStore?.user_id===officialOwnerId?officialOwnerId:session.user.id);
       Alert.alert('Product saved',productDraftPublished?'Your product is now published in your store.':'Your product is saved as a draft.');
     }catch(e:any){Alert.alert('Product not saved',e?.message||'Please try again.');}
     finally{setProductBusy(false);}
@@ -4157,7 +4166,7 @@ function GuftinApp() {
     Alert.alert('Delete this product?','This product will be removed from your Guftin store.',[
       {text:'Cancel',style:'cancel'},
       {text:'Delete product',style:'destructive',onPress:()=>void (async()=>{
-        try{await upgrade20.deleteBusinessProduct(product.id);setSelectedBusinessProduct(null);await loadUpdatesHub();await openBusinessStore(session.user.id);Alert.alert('Product deleted','The product has been removed from your store.');}
+        try{await upgrade20.deleteBusinessProduct(product.id);setSelectedBusinessProduct(null);await loadUpdatesHub();await openBusinessStore(selectedBusinessStore?.user_id===officialOwnerId?officialOwnerId:session.user.id);Alert.alert('Product deleted','The product has been removed from your store.');}
         catch(error:any){Alert.alert('Product not deleted',error?.message||'Please try again.');}
       })()}
     ]);
@@ -4178,9 +4187,10 @@ function GuftinApp() {
   };
 
   const contactBusinessSeller=async(product?:any)=>{
-    const phone=String(selectedBusinessStore?.contact_phone||'').replace(/[^0-9]/g,'');
-    const username=String(selectedBusinessStore?.contact_username||'').trim().replace(/^@/,'');
-    const email=String(selectedBusinessStore?.contact_email||'').trim();
+    const sellerProfile=selectedBusinessProduct?.seller_profile||selectedBusinessStore||{};
+    const phone=String(sellerProfile.contact_phone||'').replace(/[^0-9]/g,'');
+    const username=String(sellerProfile.contact_username||'').trim().replace(/^@/,'');
+    const email=String(sellerProfile.contact_email||'').trim();
     const message=encodeURIComponent('Hello, I am interested in '+(product?.title||'your products')+' on your Guftin store.');
     try{
       if(username){
@@ -7140,73 +7150,40 @@ function GuftinApp() {
         <Text style={{fontSize:11,color:C.muted,marginTop:4}}>Browse stores, products and Guftin Communities in one place</Text>
       </View>
       
+      <Btn onPress={()=>setCommunityCreateOpen(true)} style={{backgroundColor:C.green,borderRadius:15,padding:14,marginBottom:11,flexDirection:'row',alignItems:'center',gap:11}}>
+        <View style={{width:38,height:38,borderRadius:12,backgroundColor:'#ffffff24',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:23,color:'#fff'}}>＋</Text></View>
+        <View style={{flex:1}}><Text style={{fontSize:14,fontWeight:'900',color:'#fff'}}>Create Community</Text><Text style={{fontSize:10,color:'#eafff1',marginTop:3}}>Private space · only people you add can join</Text></View>
+      </Btn>
       <View style={{backgroundColor:C.white,borderRadius:16,padding:12,borderWidth:1,borderColor:C.line}}>
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:9}}>
-          <View style={{flex:1}}><Text style={{fontSize:15,fontWeight:'900',color:C.ink}}>Communities</Text><Text style={{fontSize:10,color:C.muted,marginTop:2}}>Your community spaces</Text></View>
-          <Btn onPress={()=>setCommunityCreateOpen(true)} style={{backgroundColor:C.green,paddingHorizontal:11,paddingVertical:8,borderRadius:10}}><Text style={{color:'#fff',fontSize:11,fontWeight:'900'}}>＋ Create</Text></Btn>
-        </View>
-        {hubLoading?<Text style={{fontSize:10,color:C.muted,paddingVertical:8}}>Refreshing communities and stores…</Text>:null}
-        {hubCommunities.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingBottom:2}}>
-          {hubCommunities.map(x=><Btn key={x.id} onPress={()=>void loadCommunityDetails(x)} style={{minWidth:150,maxWidth:195,alignItems:'flex-start',backgroundColor:C.mint,padding:11,borderRadius:12,borderWidth:1,borderColor:x.owner_id===officialOwnerId?'#d7b95d':'#d5eee0'}}>
-            <View style={{flexDirection:'row',alignItems:'center',gap:7,width:'100%'}}>
-              {x.owner_id===officialOwnerId?<BrandLogo size={32}/>:<Avatar label={initials(x.title||'G')} color={C.green} size={32}/>}
-              <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{fontSize:12,fontWeight:'900',color:C.green}}>{x.title}</Text>{x.owner_id===officialOwnerId?<View style={{flexDirection:'row',alignItems:'center',marginTop:2}}><OfficialTickBadge/></View>:null}</View>
-            </View>
-            <Text style={{fontSize:9,color:C.muted,marginTop:5}}>{x.role==='owner'?'Owner':x.role==='admin'?'Admin':'Member'}</Text>
-          </Btn>)}
-        </ScrollView>:<Text style={{fontSize:11,color:C.muted,paddingVertical:9}}>No communities yet. Create one to start.</Text>}
+        <Text style={{fontSize:15,fontWeight:'900',color:C.ink,marginBottom:9}}>Communities</Text>
+        {hubLoading?<Text style={{fontSize:10,color:C.muted,paddingVertical:8}}>Refreshing communities…</Text>:null}
+        {hubCommunities.length?[...hubCommunities].sort((a:any,b:any)=>Number(b.owner_id===officialOwnerId)-Number(a.owner_id===officialOwnerId)).map(x=><Btn key={x.id} onPress={()=>void loadCommunityDetails(x)} style={{width:'100%',flexDirection:'row',alignItems:'center',gap:11,backgroundColor:x.owner_id===officialOwnerId?'#fffaf0':C.mint,padding:12,borderRadius:12,borderWidth:1,borderColor:x.owner_id===officialOwnerId?'#dfbd62':'#d5eee0',marginBottom:8}}>
+          {x.owner_id===officialOwnerId?<BrandLogo size={42}/>:<Avatar label={initials(x.title||'G')} color={C.green} size={42} uri={x.logo_signed_url}/>}
+          <View style={{flex:1,alignItems:'flex-start'}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><Text numberOfLines={1} style={{fontSize:13,fontWeight:'900',color:C.ink}}>{x.owner_id===officialOwnerId?'Guftin Official Community':x.title}</Text>{x.owner_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:10,color:C.muted,marginTop:4}}>{x.owner_id===officialOwnerId?'Available to every Guftin account':x.role==='owner'?'Your private community · Owner':x.role==='admin'?'Private community · Admin':'Private community · Member'}</Text></View>
+          <Text style={{fontSize:21,color:C.green,fontWeight:'900'}}>›</Text>
+        </Btn>):<Text style={{fontSize:11,color:C.muted,paddingVertical:9}}>No communities yet. Create one to start.</Text>}
       </View>
-      <Btn onPress={()=>{setShoppingStoreSearch('');setShoppingStoreDirectoryOpen(true);}} style={{marginTop:14,backgroundColor:'#e8f5ef',borderWidth:1,borderColor:'#ccebd9',borderRadius:17,padding:15,alignItems:'stretch'}}>
+      <View style={{marginTop:18,marginBottom:12}}>
+        <View style={{height:1,backgroundColor:C.line}}/>
+        <View style={{alignSelf:'center',marginTop:-12,backgroundColor:C.paper,paddingHorizontal:13}}><Text style={{fontSize:13,fontWeight:'900',color:C.green}}>SHOPPING STORE</Text></View>
+        <Text style={{fontSize:10,color:C.muted,textAlign:'center',marginTop:7}}>One Guftin Official marketplace · individual seller profiles inside</Text>
+      </View>
+      <Btn disabled={!officialOwnerId} onPress={()=>{if(officialOwnerId)void openBusinessStore(officialOwnerId);}} style={{backgroundColor:'#e8f5ef',borderWidth:1,borderColor:'#ccebd9',borderRadius:17,padding:15,alignItems:'stretch',opacity:officialOwnerId?1:0.55}}>
         <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
           <View style={{width:48,height:48,borderRadius:15,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff'}}>🛍️</Text></View>
-          <View style={{flex:1}}><Text style={{fontSize:17,fontWeight:'900',color:C.green}}>Shopping Store</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin Official, your store and stores from other members</Text></View>
+          <View style={{flex:1}}><Text style={{fontSize:17,fontWeight:'900',color:C.green}}>Guftin Official Shopping Store</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>One shared marketplace for all sellers and products</Text></View>
           <Text style={{fontSize:23,color:C.green,fontWeight:'900'}}>›</Text>
         </View>
-        <Text style={{fontSize:10,color:C.muted,marginTop:9}}>Saved products stay available offline. Ordering requires an internet connection.</Text>
+        <Text style={{fontSize:10,color:C.muted,marginTop:9}}>Create your seller profile inside this store, upload products and discuss each deal in Guftin Chat.</Text>
       </Btn>
-
-      <View style={{backgroundColor:C.white,borderRadius:15,padding:13,marginTop:13,borderWidth:1,borderColor:C.line}}>
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
-          <View style={{flex:1}}><Text style={{fontSize:14,fontWeight:'900',color:C.ink}}>My Shopping Store</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{myBusinessProfile?.store_name||'Set up your own store and upload products'}</Text></View>
-          <Btn onPress={()=>{setBusinessDraftName(myBusinessProfile?.store_name||'');setBusinessDraftDescription(myBusinessProfile?.description||'');setBusinessDraftEmail(myBusinessProfile?.contact_email||'');setBusinessDraftPhone(myBusinessProfile?.contact_username?'@'+myBusinessProfile.contact_username:(myBusinessProfile?.contact_phone||''));setBusinessLogoAsset(null);setBusinessSetupOpen(true);}} style={{backgroundColor:C.green,padding:10,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900',fontSize:10}}>{myBusinessProfile?'Edit store':'Set up store'}</Text></Btn>
+      <View style={{backgroundColor:C.white,borderRadius:14,padding:12,marginTop:12,borderWidth:1,borderColor:C.line}}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
+          <Avatar label={initials(myBusinessProfile?.store_name||'S')} color={C.green} size={38} uri={myBusinessProfile?.logo_signed_url}/>
+          <View style={{flex:1}}><Text style={{fontSize:12,fontWeight:'900',color:C.ink}}>Your seller profile</Text><Text numberOfLines={1} style={{fontSize:10,color:C.muted,marginTop:3}}>{myBusinessProfile?.store_name||'Not created yet'}</Text></View>
+          <Btn onPress={()=>{setBusinessDraftName(myBusinessProfile?.store_name||'');setBusinessDraftDescription(myBusinessProfile?.description||'');setBusinessDraftEmail(myBusinessProfile?.contact_email||'');setBusinessDraftPhone(myBusinessProfile?.contact_username?'@'+myBusinessProfile.contact_username:(myBusinessProfile?.contact_phone||''));setBusinessLogoAsset(null);setBusinessSetupOpen(true);}} style={{backgroundColor:C.green,padding:10,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900',fontSize:10}}>{myBusinessProfile?'Edit profile':'＋ Create profile'}</Text></Btn>
         </View>
-        {myBusinessProfile?<Btn onPress={()=>void openBusinessStore(session.user.id)} style={{backgroundColor:C.mint,padding:9,borderRadius:10,alignSelf:'flex-start',marginTop:10}}><Text style={{color:C.green,fontWeight:'900',fontSize:11}}>Open my store</Text></Btn>:null}
       </View>
     </ScrollView>:null}
-    <Modal visible={shoppingStoreDirectoryOpen} animationType="slide" onRequestClose={()=>setShoppingStoreDirectoryOpen(false)}>
-      <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
-        <View style={{backgroundColor:C.white,paddingHorizontal:16,paddingTop:10,paddingBottom:13,borderBottomWidth:1,borderColor:C.line}}>
-          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-            <View style={{flex:1}}><Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>Shopping Store</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>Official store first, then member stores</Text></View>
-            <Btn onPress={()=>setShoppingStoreDirectoryOpen(false)} style={{width:38,height:38,borderRadius:19,backgroundColor:C.paper,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn>
-          </View>
-          <TextInput value={shoppingStoreSearch} onChangeText={setShoppingStoreSearch} placeholder="Search stores by name…" style={{marginTop:12,backgroundColor:C.paper,borderRadius:12,padding:13,color:C.ink}}/>
-          <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:9}}>
-            <Btn onPress={()=>{setBusinessDraftName(myBusinessProfile?.store_name||'');setBusinessDraftDescription(myBusinessProfile?.description||'');setBusinessDraftEmail(myBusinessProfile?.contact_email||'');setBusinessDraftPhone(myBusinessProfile?.contact_username?'@'+myBusinessProfile.contact_username:(myBusinessProfile?.contact_phone||''));setBusinessLogoAsset(null);setBusinessSetupOpen(true);}} style={{backgroundColor:C.green,paddingHorizontal:12,paddingVertical:9,borderRadius:10}}><Text style={{color:'#fff',fontSize:11,fontWeight:'900'}}>{myBusinessProfile?'Edit my store':'＋ Create my store'}</Text></Btn>
-          </View>
-        </View>
-        <ScrollView contentContainerStyle={{padding:14,paddingBottom:30}}>
-          <Text style={{fontSize:13,fontWeight:'900',color:C.ink,marginBottom:8}}>1 · Guftin Official Store</Text>
-          <Btn disabled={!officialOwnerId} onPress={()=>{setShoppingStoreDirectoryOpen(false);if(officialOwnerId)void openBusinessStore(officialOwnerId);}} style={{flexDirection:'row',alignItems:'center',gap:11,backgroundColor:C.white,borderRadius:15,borderWidth:1.5,borderColor:'#dfbd62',padding:12,marginBottom:13}}>
-            <View style={{width:48,height:48,borderRadius:14,backgroundColor:'#e8f6ee',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:27}}>♛</Text></View>
-            <View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontWeight:'900',fontSize:13,color:C.ink}}>Guftin Official Store</Text><OfficialTickBadge/></View><Text style={{fontSize:10,color:C.muted,marginTop:3}}>Official Guftin products and listings</Text></View>
-            <Text style={{fontSize:21,color:C.green}}>›</Text>
-          </Btn>
-          {session?.user?.id!==officialOwnerId?<><Text style={{fontSize:13,fontWeight:'900',color:C.ink,marginBottom:8}}>2 · My Store</Text>
-            {myBusinessProfile?<Btn onPress={()=>{setShoppingStoreDirectoryOpen(false);void openBusinessStore(session.user.id);}} style={{flexDirection:'row',alignItems:'center',gap:11,backgroundColor:C.mint,borderRadius:14,padding:12,marginBottom:13}}>
-              <Avatar label={initials(myBusinessProfile.store_name||'S')} color={C.green} size={45} uri={myBusinessProfile.logo_signed_url}/>
-              <View style={{flex:1}}><Text numberOfLines={1} style={{fontWeight:'900',color:C.green}}>{myBusinessProfile.store_name}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>Your store · Manage products</Text></View><Text style={{color:C.green,fontSize:20}}>›</Text>
-            </Btn>:<Text style={{fontSize:10,color:C.muted,marginBottom:13}}>Your store is not set up yet. Use Create my store above.</Text>}
-          </>:null}
-          <Text style={{fontSize:13,fontWeight:'900',color:C.ink,marginBottom:8}}>{session?.user?.id===officialOwnerId?'2':'3'} · Member Stores</Text>
-          {hubBusinessStores.filter((store:any)=>store.user_id!==officialOwnerId&&store.user_id!==session?.user?.id&&String(store.store_name||'').toLowerCase().includes(shoppingStoreSearch.trim().toLowerCase())).length?
-            hubBusinessStores.filter((store:any)=>store.user_id!==officialOwnerId&&store.user_id!==session?.user?.id&&String(store.store_name||'').toLowerCase().includes(shoppingStoreSearch.trim().toLowerCase())).map((store:any)=><Btn key={store.user_id} onPress={()=>{setShoppingStoreDirectoryOpen(false);void openBusinessStore(store.user_id);}} style={{flexDirection:'row',alignItems:'center',gap:11,backgroundColor:C.white,borderRadius:14,padding:11,marginBottom:8,borderWidth:1,borderColor:C.line}}>
-              <Avatar label={initials(store.store_name||'S')} color={C.green} size={44} uri={store.logo_signed_url}/>
-              <View style={{flex:1}}><Text numberOfLines={1} style={{fontWeight:'900',color:C.ink}}>{store.store_name}</Text><Text numberOfLines={1} style={{fontSize:10,color:C.muted,marginTop:3}}>{store.description||'Guftin member store'}</Text></View><Text style={{fontSize:20,color:C.green}}>›</Text>
-            </Btn>):<Text style={{fontSize:11,color:C.muted,textAlign:'center',padding:22}}>No matching member stores found.</Text>}
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
     {tab==='HoloSpace'?<ScrollView contentContainerStyle={{padding:16,paddingBottom:30}}>
       <View style={{backgroundColor:C.mint,borderRadius:20,padding:17,marginBottom:14}}>
         <Text style={{fontSize:21,fontWeight:'900',color:C.green}}>◎ Guftin HoloSpace</Text>
@@ -8014,7 +7991,7 @@ function GuftinApp() {
       <View style={{flex:1,backgroundColor:C.white,justifyContent:'flex-start'}}><View style={{backgroundColor:C.white,padding:18,height:'100%'}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><View style={{flex:1,flexDirection:'row',alignItems:'center',gap:10}}><Avatar label={initials(selectedBusinessStore?.store_name||'S')} color={C.green} size={52} uri={selectedBusinessStore?.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>{selectedBusinessStore?.store_name||'Business store'}</Text>{selectedBusinessStore?.user_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin business storefront</Text></View></View><View style={{flexDirection:'row',alignItems:'center',gap:6}}><Btn onPress={()=>void shareBusinessStore()} style={{padding:9,backgroundColor:C.mint,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900',fontSize:11}}>Share</Text></Btn><Btn onPress={()=>setSelectedBusinessStore(null)} style={{padding:9}}><Text style={{fontSize:20,color:C.ink}}>✕</Text></Btn></View></View>
         {businessStoreLoading?<Text style={{color:C.muted,padding:10}}>Loading store…</Text>:null}
-        <ScrollView><Text style={{fontSize:12,color:C.ink,lineHeight:19}}>{selectedBusinessStore?.description||'Welcome to this Guftin business store.'}</Text>{selectedBusinessStore?.contact_phone?<Text style={{fontSize:11,color:C.green,marginTop:7}}>Contact number: {selectedBusinessStore.contact_phone}</Text>:null}{selectedBusinessStore?.contact_username?<Text style={{fontSize:11,color:C.green,marginTop:7}}>Guftin username: @{selectedBusinessStore.contact_username}</Text>:null}{selectedBusinessStore?.contact_email?<Text style={{fontSize:11,color:C.green,marginTop:4}}>Email: {selectedBusinessStore.contact_email}</Text>:null}{selectedBusinessStore?.user_id===session?.user?.id?<Btn onPress={()=>openProductEditor()} style={{backgroundColor:C.green,padding:12,borderRadius:11,alignSelf:'flex-start',marginTop:14}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Add new product</Text></Btn>:null}<Text style={{fontWeight:'900',color:C.ink,marginTop:16,marginBottom:8}}>Products</Text>{businessStoreProducts.length?businessStoreProducts.map((product:any)=><View key={product.id} style={{backgroundColor:C.paper,borderRadius:12,padding:10,marginBottom:9}}><Btn onPress={()=>setSelectedBusinessProduct({...product,store_owner_id:selectedBusinessStore?.user_id})} style={{alignItems:'stretch'}}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}>{product.image_signed_url?<Image source={{uri:product.image_signed_url}} style={{width:88,height:76,borderRadius:10}}/>:<View style={{width:88,height:76,borderRadius:10,backgroundColor:C.mint,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26}}>🛍️</Text></View>}<View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{product.title}</Text>{selectedBusinessStore?.user_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text numberOfLines={2} style={{fontSize:11,color:C.muted,marginTop:4}}>{product.description||'Business listing'}</Text><Text style={{fontSize:12,color:C.green,fontWeight:'900',marginTop:6}}>{String(product.currency_code||'PKR')+' '+String(product.price)}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{product.availability||'available'}{product.is_published===false?' · Draft':''}</Text></View></View></Btn>{selectedBusinessStore?.user_id===session?.user?.id?<View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:5}}><Btn onPress={()=>openProductEditor(product)} style={{padding:7}}><Text style={{color:C.green,fontWeight:'900'}}>Edit product</Text></Btn><Btn onPress={()=>deleteBusinessProduct(product)} style={{padding:7}}><Text style={{color:C.red,fontWeight:'900'}}>Delete</Text></Btn></View>:null}</View>):<Text style={{fontSize:11,color:C.muted}}>This store has no products yet.</Text>}</ScrollView>
+        <ScrollView><Text style={{fontSize:12,color:C.ink,lineHeight:19}}>{selectedBusinessStore?.description||'Welcome to this Guftin business store.'}</Text>{selectedBusinessStore?.contact_phone?<Text style={{fontSize:11,color:C.green,marginTop:7}}>Contact number: {selectedBusinessStore.contact_phone}</Text>:null}{selectedBusinessStore?.contact_username?<Text style={{fontSize:11,color:C.green,marginTop:7}}>Guftin username: @{selectedBusinessStore.contact_username}</Text>:null}{selectedBusinessStore?.contact_email?<Text style={{fontSize:11,color:C.green,marginTop:4}}>Email: {selectedBusinessStore.contact_email}</Text>:null}{selectedBusinessStore?.user_id===officialOwnerId?<View style={{marginTop:14,backgroundColor:C.mint,borderRadius:13,padding:12}}><Text style={{fontSize:12,fontWeight:'900',color:C.ink}}>Sell in Guftin Official Store</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>Every seller has an individual profile. Products remain in this one shared marketplace.</Text><Btn onPress={()=>{if(myBusinessProfile){openProductEditor();}else{setBusinessDraftName('');setBusinessDraftDescription('');setBusinessDraftEmail('');setBusinessDraftPhone('');setBusinessLogoAsset(null);setBusinessSetupOpen(true);}}} style={{backgroundColor:C.green,padding:11,borderRadius:10,alignSelf:'flex-start',marginTop:9}}><Text style={{color:'#fff',fontWeight:'900'}}>{myBusinessProfile?'＋ Add my product':'＋ Create seller profile'}</Text></Btn></View>:selectedBusinessStore?.user_id===session?.user?.id?<Btn onPress={()=>openProductEditor()} style={{backgroundColor:C.green,padding:12,borderRadius:11,alignSelf:'flex-start',marginTop:14}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Add new product</Text></Btn>:null}<Text style={{fontWeight:'900',color:C.ink,marginTop:16,marginBottom:8}}>Products in Guftin Official Store</Text>{businessStoreProducts.length?businessStoreProducts.map((product:any)=><View key={product.id} style={{backgroundColor:C.paper,borderRadius:12,padding:10,marginBottom:9}}><Btn onPress={()=>setSelectedBusinessProduct({...product,store_owner_id:product.owner_id||selectedBusinessStore?.user_id,seller_profile:product.seller_profile||null})} style={{alignItems:'stretch'}}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}>{product.image_signed_url?<Image source={{uri:product.image_signed_url}} style={{width:88,height:76,borderRadius:10}}/>:<View style={{width:88,height:76,borderRadius:10,backgroundColor:C.mint,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26}}>🛍️</Text></View>}<View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{product.title}</Text>{selectedBusinessStore?.user_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text numberOfLines={2} style={{fontSize:11,color:C.muted,marginTop:4}}>{product.description||'Business listing'}</Text><Text style={{fontSize:12,color:C.green,fontWeight:'900',marginTop:6}}>{String(product.currency_code||'PKR')+' '+String(product.price)}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{product.seller_profile?.store_name||'Guftin seller'} · {product.availability||'available'}{product.is_published===false?' · Draft':''}</Text></View></View></Btn>{product.owner_id===session?.user?.id?<View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:5}}><Btn onPress={()=>openProductEditor(product)} style={{padding:7}}><Text style={{color:C.green,fontWeight:'900'}}>Edit product</Text></Btn><Btn onPress={()=>deleteBusinessProduct(product)} style={{padding:7}}><Text style={{color:C.red,fontWeight:'900'}}>Delete</Text></Btn></View>:null}</View>):<Text style={{fontSize:11,color:C.muted}}>This store has no products yet.</Text>}</ScrollView>
       </View></View>
     </Modal>
     <Modal visible={productEditorOpen} transparent animationType="slide" onRequestClose={()=>setProductEditorOpen(false)}>
