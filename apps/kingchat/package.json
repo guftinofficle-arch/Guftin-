@@ -52,7 +52,11 @@
     "expo-document-picker": "~14.0.8",
     "expo-sharing": "~14.0.8",
     "expo-intent-launcher": "~13.0.8",
-    "expo-local-authentication": "~17.0.9"
+    "expo-local-authentication": "~17.0.9",
+    "llama.rn": "0.13.0-rc.13",
+    "expo-device": "~8.0.9",
+    "expo-speech": "~14.0.8",
+    "expo-speech-recognition": "sdk-54"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
