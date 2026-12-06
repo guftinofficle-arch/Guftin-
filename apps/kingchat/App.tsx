@@ -1703,7 +1703,7 @@ function GuftinApp() {
     setProfilePhone(typeof optionalPhone==='string'?optionalPhone:'');
     setAbout(resolvedProfile?.about||'');
     setProfileAvatarPath(resolvedProfile?.avatar_url||'');
-    if(data?.avatar_url){setProfileAvatarUrl(await getSignedMediaUrl(data.avatar_url)||'');}
+    if(resolvedProfile?.avatar_url){setProfileAvatarUrl(await getSignedMediaUrl(resolvedProfile.avatar_url)||'');}
     else setProfileAvatarUrl('');
     setProfileReady(true);
   },[session,getSignedMediaUrl,officialOwnerId,canManageOfficialBadges]);
