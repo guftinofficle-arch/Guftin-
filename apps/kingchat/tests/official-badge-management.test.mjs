@@ -187,7 +187,8 @@ describe('Guftin Official badge application and owner controls', () => {
     assert.match(app, /group\.kc_conversations\?\.created_by===officialOwnerId/);
     assert.match(app, /conv\.kind==='group'&&!!officialOwnerId&&conv\.created_by===officialOwnerId/);
     assert.match(app, /peer\?\.id===officialOwnerId/);
-    assert.match(app, /setProfileIsOfficialBadge\(data\?\.hasBadge===true\|\|canManageOfficialBadges\|\|session\.user\.id===officialOwnerId\)/);
+    assert.match(app, /setProfileIsOfficialBadge\(ownBadgeActive\)/);
+    assert.match(app, /const ownBadgeActive=!!ownActiveBadge\|\|session\.user\.id===officialOwnerId/);
     assert.match(app, /const ownBadgeActive=!!ownActiveBadge\|\|session\.user\.id===officialOwnerId\|\|canManageOfficialBadges/);
   });
 
