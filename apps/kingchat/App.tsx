@@ -6,7 +6,7 @@ import NetInfo from '@react-native-community/netinfo';
 import {
   Alert, Animated, AppState, BackHandler, FlatList, Image, KeyboardAvoidingView, Modal,
   Platform, RefreshControl, ScrollView, Share, StatusBar, Switch, Text, TextInput, ToastAndroid,
-  TouchableOpacity, View, useWindowDimensions
+  TouchableOpacity, View, PanResponder, useWindowDimensions
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from './src/lib/supabase';
@@ -1010,14 +1010,15 @@ function GuftinApp() {
   const [profileUploading,setProfileUploading]=useState(false);
   const [recording,setRecording]=useState<Audio.Recording|null>(null);
   const [recordingBusy,setRecordingBusy]=useState(false);
-  const [voiceRecordingLocked,setVoiceRecordingLocked]=useState(false);
-  const [voiceCanceling,setVoiceCanceling]=useState(false);
-  const [voiceDraftUri,setVoiceDraftUri]=useState<string|null>(null);
-  const voiceRecordingRef=useRef<Audio.Recording|null>(null);
-  const voiceStartPromiseRef=useRef<Promise<void>|null>(null);
-  const voiceGestureOriginRef=useRef<{x:number;y:number}|null>(null);
-  const voiceGestureLockedRef=useRef(false);
-  const voiceGestureCancelRef=useRef(false);
+  const [voiceComposerMode,setVoiceComposerMode]=useState<'idle'|'recording'|'locked'|'ready'|'cancelling'>('idle');
+  const [voicePendingUri,setVoicePendingUri]=useState<string|null>(null);
+  const [voiceElapsedMs,setVoiceElapsedMs]=useState(0);
+  const voiceRecorderRef=useRef<Audio.Recording|null>(null);
+  const voiceComposerModeRef=useRef<'idle'|'recording'|'locked'|'ready'|'cancelling'>('idle');
+  const voiceStartedAtRef=useRef(0);
+  const voiceComposerActionsRef=useRef({start:async()=>{},send:async()=>{},cancel:async()=>{}});
+  const voiceComposerCanStartRef=useRef(true);
+  voiceComposerCanStartRef.current=!recordingBusy&&!sending&&!draft.trim()&&!voicePendingUri;
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [officialUsersOpen,setOfficialUsersOpen]=useState(false);
   const [officialMetrics,setOfficialMetrics]=useState<any>(null);
@@ -4124,74 +4125,82 @@ function GuftinApp() {
     }
   };
 
+  const setVoiceComposerModeSafe=(mode:'idle'|'recording'|'locked'|'ready'|'cancelling')=>{
+    voiceComposerModeRef.current=mode;
+    setVoiceComposerMode(mode);
+  };
+
   const startVoiceRecording=async()=>{
-    if(voiceRecordingRef.current||recordingBusy||voiceDraftUri)return;
+    if(voiceRecorderRef.current||recording||recordingBusy)return;
     try{
       const permission=await Audio.requestPermissionsAsync();
       if(!permission.granted)throw new Error('Microphone permission is required.');
       await Audio.setAudioModeAsync({allowsRecordingIOS:true,playsInSilentModeIOS:true,shouldDuckAndroid:true,playThroughEarpieceAndroid:false});
       const next=new Audio.Recording();
       await next.prepareToRecordAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+      // A fast release or downward-cancel can happen while the permission prompt is open.
+      // Never start a recording after the gesture has already been cancelled.
+      if(!['recording','locked'].includes(voiceComposerModeRef.current)){
+        try{await next.stopAndUnloadAsync();}catch{}
+        return;
+      }
       await next.startAsync();
-      voiceRecordingRef.current=next;
+      voiceRecorderRef.current=next;
       setRecording(next);
-      setVoiceRecordingLocked(false);
-      setVoiceCanceling(false);
+      voiceStartedAtRef.current=Date.now();
     }catch(e:any){
-      voiceRecordingRef.current=null;
+      voiceRecorderRef.current=null;
       setRecording(null);
+      setVoicePendingUri(null);
+      setVoiceComposerModeSafe('idle');
       Alert.alert('Recording unavailable',e?.message||'Check microphone permission.');
+      try{await Audio.setAudioModeAsync({allowsRecordingIOS:false,playsInSilentModeIOS:true,shouldDuckAndroid:false,playThroughEarpieceAndroid:false});}catch{}
     }
   };
 
-  const removeVoiceDraftFile=(uri:string)=>{
-    try{const file=new File(uri);if(file.exists)file.delete();}
-    catch(error:any){console.warn('Guftin could not remove discarded voice draft:',error?.message||error);}
-  };
-
-  const finishVoiceCapture=async(mode:'send'|'draft'|'cancel')=>{
+  const stopVoiceRecording=async(mode:'send'|'save'|'discard'='send')=>{
     if(recordingBusy)return;
-    await voiceStartPromiseRef.current?.catch(()=>{});
-    const activeRecording=voiceRecordingRef.current;
-    let uri=voiceDraftUri;
-    if(!activeRecording&&!uri)return;
+    const activeRecording=voiceRecorderRef.current||recording;
+    let uri=voicePendingUri;
+    if(!activeRecording&&!uri){
+      setRecording(null);
+      voiceRecorderRef.current=null;
+      setVoicePendingUri(null);
+      setVoiceComposerModeSafe('idle');
+      setVoiceElapsedMs(0);
+      return;
+    }
     setRecordingBusy(true);
     try{
       if(activeRecording){
         await activeRecording.stopAndUnloadAsync();
-        uri=activeRecording.getURI()||null;
+        uri=activeRecording.getURI()||uri;
       }
-      voiceRecordingRef.current=null;
+      voiceRecorderRef.current=null;
       setRecording(null);
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS:false,
-        playsInSilentModeIOS:true,
-        shouldDuckAndroid:false,
-        playThroughEarpieceAndroid:false
-      });
-      if(!uri)throw new Error('The voice recording could not be saved.');
-      if(mode==='cancel'){
-        removeVoiceDraftFile(uri);
-        setVoiceDraftUri(null);
-      }else if(mode==='draft'){
-        setVoiceDraftUri(uri);
-      }else{
-        await uploadVoiceMessage(uri);
-        removeVoiceDraftFile(uri);
-        setVoiceDraftUri(null);
+      if(mode==='discard'){
+        if(uri){try{const file=new File(uri);if(file.exists)file.delete();}catch(error:any){console.warn('Voice draft cleanup:',error?.message||error);}}
+        setVoicePendingUri(null);
+        setVoiceElapsedMs(0);
+        setVoiceComposerModeSafe('idle');
+        return;
       }
+      if(!uri)throw new Error('The recorded voice file could not be found.');
+      setVoicePendingUri(uri);
+      setVoiceComposerModeSafe('ready');
+      if(mode==='save')return;
+      await uploadVoiceMessage(uri);
+      try{const file=new File(uri);if(file.exists)file.delete();}catch{}
+      setVoicePendingUri(null);
+      setVoiceElapsedMs(0);
+      setVoiceComposerModeSafe('idle');
     }catch(e:any){
-      if(uri&&mode!=='cancel')setVoiceDraftUri(uri);
-      Alert.alert(mode==='send'?'Voice message not sent':mode==='cancel'?'Recording cancelled':'Could not stop recording',e?.message||'Please try again.');
+      if(uri)setVoicePendingUri(uri);
+      setVoiceComposerModeSafe(uri?'ready':'idle');
+      Alert.alert('Voice message not sent',e?.message||'Your recording is kept here. Tap Send to try again.');
     }finally{
-      voiceRecordingRef.current=null;
+      voiceRecorderRef.current=null;
       setRecording(null);
-      setVoiceRecordingLocked(false);
-      setVoiceCanceling(false);
-      voiceGestureLockedRef.current=false;
-      voiceGestureCancelRef.current=false;
-      voiceGestureOriginRef.current=null;
-      voiceStartPromiseRef.current=null;
       try{
         await Audio.setAudioModeAsync({
           allowsRecordingIOS:false,
@@ -4206,41 +4215,48 @@ function GuftinApp() {
     }
   };
 
-  const finishVoiceGesture=async()=>{
-    await voiceStartPromiseRef.current?.catch(()=>{});
-    const cancel=voiceGestureCancelRef.current;
-    const locked=voiceGestureLockedRef.current;
-    voiceGestureOriginRef.current=null;
-    if(cancel)void finishVoiceCapture('cancel');
-    else if(!locked)void finishVoiceCapture('send');
+  voiceComposerActionsRef.current={
+    start:startVoiceRecording,
+    send:()=>stopVoiceRecording('send'),
+    cancel:()=>stopVoiceRecording('discard')
   };
 
-  const beginVoiceGesture=(event:any)=>{
-    voiceGestureOriginRef.current={x:event.nativeEvent.pageX,y:event.nativeEvent.pageY};
-    voiceGestureLockedRef.current=false;
-    voiceGestureCancelRef.current=false;
-    setVoiceRecordingLocked(false);
-    setVoiceCanceling(false);
-    voiceStartPromiseRef.current=startVoiceRecording();
-  };
-
-  const moveVoiceGesture=(event:any)=>{
-    const origin=voiceGestureOriginRef.current;
-    if(!origin)return;
-    const dx=event.nativeEvent.pageX-origin.x;
-    const dy=event.nativeEvent.pageY-origin.y;
-    if(!voiceGestureLockedRef.current&&!voiceGestureCancelRef.current&&dx>82&&dx>Math.abs(dy)){
-      voiceGestureLockedRef.current=true;
-      setVoiceRecordingLocked(true);
-    }else if(!voiceGestureLockedRef.current&&dy>82&&dy>Math.abs(dx)){
-      voiceGestureCancelRef.current=true;
-      setVoiceCanceling(true);
+  const voiceMicResponder=useMemo(()=>PanResponder.create({
+    onStartShouldSetPanResponder:()=>true,
+    onMoveShouldSetPanResponder:()=>true,
+    onPanResponderTerminationRequest:()=>false,
+    onPanResponderGrant:()=>{
+      if(voiceComposerModeRef.current!=='idle'||!voiceComposerCanStartRef.current)return;
+      setVoiceComposerModeSafe('recording');
+      voiceStartedAtRef.current=Date.now();
+      setVoiceElapsedMs(0);
+      void voiceComposerActionsRef.current.start();
+    },
+    onPanResponderMove:(_event,gesture)=>{
+      if(voiceComposerModeRef.current==='recording'){
+        if(gesture.dy>82)setVoiceComposerModeSafe('cancelling');
+        else if(gesture.dx>92)setVoiceComposerModeSafe('locked');
+      }
+    },
+    onPanResponderRelease:()=>{
+      const mode=voiceComposerModeRef.current;
+      if(mode==='recording')void voiceComposerActionsRef.current.send();
+      else if(mode==='cancelling')void voiceComposerActionsRef.current.cancel();
+      // Right-slide lock is intentional: releasing the finger must not send.
+    },
+    onPanResponderTerminate:()=>{
+      const mode=voiceComposerModeRef.current;
+      if(mode==='recording'||mode==='cancelling')void voiceComposerActionsRef.current.cancel();
     }
-  };
+  }),[]);
 
-  const sendVoiceDraft=()=>void finishVoiceCapture('send');
-  const stopVoiceIntoDraft=()=>void finishVoiceCapture('draft');
-  const discardVoiceDraft=()=>void finishVoiceCapture('cancel');
+  useEffect(()=>{
+    if(voiceComposerMode!=='recording'&&voiceComposerMode!=='locked')return;
+    const tick=()=>setVoiceElapsedMs(Math.max(0,Date.now()-voiceStartedAtRef.current));
+    tick();
+    const timer=setInterval(tick,250);
+    return ()=>clearInterval(timer);
+  },[voiceComposerMode]);
 
   const sendPhotosVideos=async(selectedAsset?:ImagePicker.ImagePickerAsset)=>{
     if(!active||!session||mediaPreparing)return;
@@ -5664,40 +5680,39 @@ function GuftinApp() {
       <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:9,paddingVertical:9,gap:8,backgroundColor:'#fff',borderTopLeftRadius:24,borderTopRightRadius:24,borderTopWidth:1,borderColor:'#eee8df',elevation:6,shadowColor:'#8c806c',shadowOpacity:.12,shadowRadius:8,shadowOffset:{width:0,height:-3}}}>
         {(active.kind==='channel'||active.kind==='announcement')&&!active.isChannelOwner
           ?<Text style={{flex:1,textAlign:'center',fontSize:12,color:C.muted,fontWeight:'800',paddingVertical:12}}>{active.kind==='announcement'?'Only the community owner or an admin can post announcements.':'Only the channel owner can publish updates.'}</Text>
-          :<>
-            <View style={{flex:1,minHeight:52,maxHeight:112,flexDirection:'row',alignItems:'center',paddingHorizontal:10,borderRadius:28,backgroundColor:'#fff',borderWidth:1,borderColor:voiceCanceling?'#dc4754':'#e9ece9'}}>
-              {active.kind!=='announcement'?<Btn disabled={recordingBusy} onPress={()=>setChatToolsOpen(true)} style={{width:34,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:23,color:'#70777b'}}>☻</Text></Btn>:null}
-              <TextInput editable={!recording&&!recordingBusy&&!voiceDraftUri} value={draft} onChangeText={setDraft} onFocus={()=>requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:true}))} placeholder={voiceCanceling?'Release to delete voice message':recording&&voiceRecordingLocked?'Recording locked — Send or Stop':recording?'Recording… slide right to lock · down to cancel':voiceDraftUri?'Voice recording ready to send':!isOnline?'Offline · message will send when connected':active.kind==='channel'?'Write a channel update…':active.kind==='announcement'?'Write a community announcement…':'Message'} multiline maxLength={4000} style={{flex:1,minHeight:48,maxHeight:100,paddingHorizontal:6,paddingVertical:10,color:C.ink,textAlignVertical:'center',fontSize:16}}/>
-              {active.kind!=='channel'&&active.kind!=='announcement'?<>
-                <Btn disabled={mediaPreparing||recordingBusy} onPress={()=>setAttachmentTrayOpen(v=>!v)} style={{width:34,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:'#778087'}}>📎</Text></Btn>
-                <Btn disabled={mediaPreparing||recordingBusy} onPress={()=>void (async()=>{const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted){Alert.alert('Permission needed','Allow camera access to take a photo.');return;}const r=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.85});if(!r.canceled&&r.assets?.[0])await sendPhotosVideos(r.assets[0]);})()} style={{width:34,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:'#778087'}}>▣</Text></Btn>
-                {draft.trim()?<Btn disabled={scheduleBusy||sending||recordingBusy} onPress={openScheduleComposer} style={{width:32,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:19,color:C.green}}>◷</Text></Btn>:null}
-              </>:null}
+          :<View style={{flex:1,flexDirection:'row',alignItems:'center',gap:8}}>
+            <View style={{flex:1,minHeight:54,maxHeight:112,flexDirection:'row',alignItems:'center',backgroundColor:'#fff',borderRadius:29,paddingHorizontal:10,borderWidth:1,borderColor:voiceComposerMode==='cancelling'?'#f0b5b9':'#e9e9e9',elevation:1}}>
+              {active.kind!=='announcement'?<Btn disabled={voiceComposerMode!=='idle'} onPress={()=>setChatToolsOpen(true)} style={{width:34,height:40,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:23,color:'#69736d'}}>☻</Text></Btn>:null}
+              <TextInput editable={voiceComposerMode==='idle'} value={draft} onChangeText={setDraft} onFocus={()=>requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:true}))} placeholder={voiceComposerMode==='cancelling'?'Release to discard voice message':voiceComposerMode==='ready'?'Voice message ready to send':voiceComposerMode==='locked'?'Recording locked — Stop or Send':voiceComposerMode==='recording'?'Recording voice message…':!isOnline?'Offline · message will send when connected':active.kind==='channel'?'Write a channel update…':active.kind==='announcement'?'Write a community announcement…':'Message'} multiline maxLength={4000} style={{flex:1,minHeight:42,maxHeight:105,paddingHorizontal:7,paddingVertical:9,color:C.ink,fontSize:15,textAlignVertical:'center'}}/>
+              {active.kind!=='announcement'?<Btn disabled={voiceComposerMode!=='idle'||mediaPreparing} onPress={()=>setAttachmentTrayOpen(v=>!v)} style={{width:34,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:'#69736d'}}>📎</Text></Btn>:null}
+              {active.kind!=='announcement'?<Btn disabled={voiceComposerMode!=='idle'||mediaPreparing} onPress={()=>void (async()=>{
+                const permission=await ImagePicker.requestCameraPermissionsAsync();
+                if(!permission.granted){Alert.alert('Permission needed','Allow camera access to take a photo.');return;}
+                const result=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.9});
+                if(!result.canceled&&result.assets?.[0])await sendPhotosVideos(result.assets[0]);
+              })()} style={{width:34,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:'#69736d'}}>📷</Text></Btn>:null}
+              {active.kind!=='channel'&&active.kind!=='announcement'&&voiceComposerMode==='idle'?<Btn disabled={scheduleBusy||sending} onPress={openScheduleComposer} style={{width:32,height:40,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:21,color:C.green}}>◷</Text></Btn>:null}
             </View>
-            {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()&&!voiceDraftUri?
-              <View
-                onStartShouldSetResponder={()=>!recordingBusy&&!voiceRecordingRef.current}
-                onMoveShouldSetResponder={()=>!recordingBusy&&!voiceRecordingRef.current}
-                onResponderGrant={beginVoiceGesture}
-                onResponderMove={moveVoiceGesture}
-                onResponderRelease={()=>void finishVoiceGesture()}
-                onResponderTerminate={()=>{voiceGestureCancelRef.current=true;setVoiceCanceling(true);void finishVoiceCapture('cancel');}}
-                style={{width:56,height:56,borderRadius:29,backgroundColor:recordingBusy?'#8ed8b7':voiceCanceling?'#db4553':recording?'#168b5c':'#16a765',alignItems:'center',justifyContent:'center',elevation:4,shadowColor:'#087548',shadowOpacity:.2,shadowRadius:5,shadowOffset:{width:0,height:2}}}
-              ><Text style={{fontSize:25,color:'#fff'}}>{recordingBusy?'…':voiceCanceling?'🗑':voiceRecordingLocked?'🔒':recording?'●':'🎙'}</Text></View>
-            :null}
-            {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()&&(voiceDraftUri||voiceRecordingLocked)?
-              <View style={{alignItems:'center',justifyContent:'center',gap:4}}>
-                <Btn disabled={recordingBusy} onPress={discardVoiceDraft} style={{width:27,height:26,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:17,color:'#c83e49'}}>▤</Text></Btn>
-                {recording?<Btn disabled={recordingBusy} onPress={stopVoiceIntoDraft} style={{width:34,height:34,borderRadius:18,backgroundColor:'#fff1f1',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#f1c5c8'}}><Text style={{fontSize:15,color:'#c83e49'}}>■</Text></Btn>:null}
-                <Btn disabled={recordingBusy} onPress={sendVoiceDraft} style={{width:54,height:54,borderRadius:28,backgroundColor:'#08a96b',alignItems:'center',justifyContent:'center',elevation:3}}>{recordingBusy?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontSize:21}}>➤</Text>}</Btn>
+            {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()&&voiceComposerMode!=='ready'
+              ?<View {...voiceMicResponder.panHandlers} accessible accessibilityRole="button" accessibilityLabel="Hold to record a voice message. Slide right to lock. Slide down to cancel." style={{width:56,height:56,borderRadius:29,backgroundColor:voiceComposerMode==='cancelling'?'#c94350':C.green,alignItems:'center',justifyContent:'center',elevation:3,borderWidth:1,borderColor:'#5cc99a'}}>
+                <Text style={{fontSize:25,color:'#fff'}}>{voiceComposerMode==='cancelling'?'🗑':voiceComposerMode==='locked'?'🔒':voiceComposerMode==='recording'?'●':'🎙'}</Text>
               </View>
-            :null}
-            {(active.kind==='channel'||active.kind==='announcement'||draft.trim())?
-              <Btn disabled={!draft.trim()||sending||recordingBusy} onPress={()=>{void sendMessage();}} style={{backgroundColor:'#08a96b',width:54,height:54,borderRadius:28,alignItems:'center',justifyContent:'center',elevation:3}}>
-                {sending?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontSize:20}}>➤</Text>}
+              :null}
+            {(active.kind==='channel'||active.kind==='announcement'||draft.trim())&&voiceComposerMode==='idle'
+              ?<Btn disabled={!draft.trim()||sending} onPress={()=>{void sendMessage();}} style={{backgroundColor:draft.trim()?'#08a96b':'#d8e5dc',width:56,height:56,borderRadius:29,alignItems:'center',justifyContent:'center',elevation:3}}>
+                {sending?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontSize:22}}>➤</Text>}
               </Btn>
-            :null}
-          </>}
+              :null}
+            {voiceComposerMode==='locked'?<>
+              <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('save')} style={{paddingHorizontal:9,paddingVertical:10,borderRadius:18,backgroundColor:'#e8f1eb'}}><Text style={{fontSize:11,color:C.ink,fontWeight:'900'}}>■ Stop</Text></Btn>
+              <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('send')} style={{width:42,height:42,borderRadius:22,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}>{recordingBusy?<GuftinLoader color="#fff"/>:<Text style={{fontSize:18,color:'#fff'}}>➤</Text>}</Btn>
+              <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('discard')} style={{width:38,height:38,borderRadius:20,backgroundColor:'#ffeded',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:17,color:C.red}}>🗑</Text></Btn>
+            </>:null}
+            {voiceComposerMode==='ready'?<>
+              <Btn disabled={recordingBusy||!voicePendingUri} onPress={()=>void stopVoiceRecording('send')} style={{width:44,height:44,borderRadius:22,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}>{recordingBusy?<GuftinLoader color="#fff"/>:<Text style={{fontSize:18,color:'#fff'}}>➤</Text>}</Btn>
+              <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('discard')} style={{width:40,height:40,borderRadius:21,backgroundColor:'#ffeded',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:C.red}}>🗑</Text></Btn>
+            </>:null}
+          </View>}
       </View>
       {attachmentTrayOpen&&active.kind!=='channel'&&active.kind!=='announcement'?<View style={{flexDirection:'row',justifyContent:'space-around',alignItems:'center',paddingVertical:13,paddingHorizontal:5,backgroundColor:'#fff',borderTopWidth:1,borderColor:'#f0eee9',borderBottomLeftRadius:24,borderBottomRightRadius:24}}>{[{label:'Gallery',icon:'▧',color:'#7650d8',action:()=>void sendPhotosVideos()},{label:'Camera',icon:'◉',color:'#1878d8',action:()=>void (async()=>{const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted){Alert.alert('Permission needed','Allow camera access to take a photo.');return;}const r=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.85});if(!r.canceled&&r.assets?.[0])await sendPhotosVideos(r.assets[0]);})()},{label:'Video',icon:'▶',color:'#dc4773',action:()=>void (async()=>{const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted){Alert.alert('Permission needed','Allow camera access to record video.');return;}const r=await ImagePicker.launchCameraAsync({mediaTypes:['videos'],videoMaxDuration:60});if(!r.canceled&&r.assets?.[0])await sendPhotosVideos(r.assets[0]);})()},{label:'Voice',icon:'♩',color:'#12936b',action:()=>{setAttachmentTrayOpen(false);void (recording?stopVoiceRecording():startVoiceRecording());}},{label:'Stickers',icon:'☻',color:'#e88b16',action:()=>Alert.alert('Stickers','Choose an emoji sticker to send.',[{text:'😊',onPress:()=>{setDraft(v=>v+'😊');setAttachmentTrayOpen(false);}},{text:'❤️',onPress:()=>{setDraft(v=>v+'❤️');setAttachmentTrayOpen(false);}},{text:'😂',onPress:()=>{setDraft(v=>v+'😂');setAttachmentTrayOpen(false);}},{text:'Cancel',style:'cancel'}])}].map(item=><Btn key={item.label} onPress={()=>{setAttachmentTrayOpen(false);item.action();}} style={{alignItems:'center',minWidth:55}}><View style={{width:48,height:48,borderRadius:17,backgroundColor:item.color+'18',alignItems:'center',justifyContent:'center',marginBottom:5}}><Text style={{fontSize:23,color:item.color}}>{item.icon}</Text></View><Text style={{fontSize:11,color:C.ink,fontWeight:'700'}}>{item.label}</Text></Btn>)}</View>:null}
     <ChatExperiencePanel visible={chatToolsOpen} conversationId={active?.id||''} conversationTitle={active?.name||''} conversationKind={active?.kind||'direct'} userId={session?.user?.id||''} messages={active?(messages[active.id]||[]):[]} onClose={()=>setChatToolsOpen(false)} onChooseEffect={effect=>setPendingMessageEffect(effect)} onSendSticker={sticker=>{
