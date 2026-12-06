@@ -12,7 +12,7 @@ const ringtoneGenerator = path.join(root, 'scripts', 'prepare-call-ringtone.js')
 
 describe('incoming call notification and recording lifecycle', () => {
   it('uses a standard incoming-call notification with Accept and Decline actions', () => {
-    assert.match(app, /const CALL_NOTIFICATION_CHANNEL_ID = 'guftin_call_ringtone_v4'/);
+    assert.match(app, /const CALL_NOTIFICATION_CHANNEL_ID = 'guftin_call_ringtone_v5'/);
     assert.match(app, /buttonTitle:'Accept'/);
     assert.match(app, /buttonTitle:'Decline'/);
     assert.ok(app.includes('priority: Notifications.AndroidNotificationPriority.MAX'));
@@ -52,6 +52,15 @@ describe('incoming call notification and recording lifecycle', () => {
     assert.match(app, /const PERMISSION_SETUP_STEPS = \[[\s\S]*key:'notifications'/);
     assert.match(app, /const permission=await Audio\.requestPermissionsAsync\(\)/);
     assert.match(app, /requestCameraPermissionsAsync/);
+  });
+
+  it('keeps Android incoming calls in a compact notification instead of a full-screen call page', () => {
+    assert.match(app, /if\(incomingCall&&Platform\.OS!=='android'\)/);
+    assert.doesNotMatch(app, /if\(incomingCall\)\{\s*return <CallLobbyScreen/);
+    assert.match(app, /__guftin_local_incoming_call: true/);
+    assert.match(app, /if\(data\?\.__guftin_local_incoming_call\)return/);
+    assert.match(app, /await presentNativeIncomingCall\(\{/);
+    assert.match(app, /Alert\.alert\([\s\S]*'Decline'[\s\S]*'Accept'/);
   });
 
   it('finalizes recordings asynchronously and prevents recording/network waits from blocking hangup', () => {
