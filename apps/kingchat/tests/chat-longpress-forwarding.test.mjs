@@ -8,7 +8,7 @@ const app = readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8');
 describe('chat long-press menu and in-app forwarding', () => {
   it('opens the contextual menu from a chat long press without using the header menu mode', () => {
     assert.match(app, /const openChatActions=\(item:Chat,event\?:any\)=>\{/);
-    assert.match(app, /onLongPress=\\{\\(event:any\\)=>openChatActions\\(item,event\\)\\}/);
+    assert.ok(app.includes('onLongPress={(event:any)=>openChatActions(item,event)}'));
     assert.match(app, /label:'Chat Lock'/);
     assert.match(app, /label:'Delete Chat'/);
   });
