@@ -13,6 +13,13 @@ describe('chat long-press menu and in-app forwarding', () => {
     assert.match(app, /label:'Delete Chat'/);
   });
 
+  it('suppresses the normal onPress callback after a long press so the chat does not open too', () => {
+    assert.match(app, /const longPressTriggered=useRef\(false\)/);
+    assert.match(app, /onPressIn=\{\(\)=>\{longPressTriggered\.current=false;\}\}/);
+    assert.match(app, /if\(longPressTriggered\.current\)\{longPressTriggered\.current=false;return;\}/);
+    assert.match(app, /onLongPress=\{\(event\)=>\{longPressTriggered\.current=true;onLongPress\?\.\(event\);\}\}/);
+  });
+
   it('shows Official Badge only to the authorized Guftin Official owner', () => {
     assert.match(app, /canManageOfficialBadges&&chatOptionsChat\?\.kind==='direct'/);
     assert.match(app, /Give Official Badge/);
