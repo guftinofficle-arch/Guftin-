@@ -58,7 +58,8 @@ describe('Guftin You chat and Official identity badge', () => {
     assert.match(app, /isOfficialBadge:\(isSelfChat&&session\.user\.id===officialOwnerId\)/);
     assert.match(app, /community\.owner_id===officialOwnerId/);
     assert.match(app, /ownerId===officialOwnerId\?'Guftin Official Store'/);
-    assert.match(app, /store\.user_id!==officialOwnerId/);
+    assert.match(app, /if\(officialOwnerId\)ownerId=officialOwnerId/);
+    assert.match(app, /Legacy individual-store links resolve to the single Guftin Official marketplace/);
     assert.match(app, /selectedBusinessStore\?\.user_id===officialOwnerId\?<OfficialTickBadge/);
   });
 });
