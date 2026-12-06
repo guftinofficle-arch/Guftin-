@@ -1073,7 +1073,6 @@ function GuftinApp() {
   const [pendingNotificationConversation,setPendingNotificationConversation]=useState<string|null>(null);
   const [messages,setMessages]=useState<Record<string,Message[]>>({});
   const [selectedMessage,setSelectedMessage]=useState<Message|null>(null);
-  const [forwardPickerOpen,setForwardPickerOpen]=useState(false);
   const [messageReactions,setMessageReactions]=useState<Record<string,any[]>>({});
   const [peerLastReadAt,setPeerLastReadAt]=useState<string|null>(null);
   const activeConversationIdRef=useRef<string|null>(null);
@@ -2795,12 +2794,18 @@ function GuftinApp() {
     if(!selectedMessage)return;
     if(selectedMessage.attachment_url||(selectedMessage.message_type&&selectedMessage.message_type!=='text')){Alert.alert('Media forwarding is not ready yet','Use the message Share option for text, or send media from the attachment button.');return;}
     const body=selectedMessage.body||' ';
-    setForwardPickerOpen(false);setSelectedMessage(null);setPeerLastReadAt(null);
+    setSelectedMessage(null);setPeerLastReadAt(null);
     await openChat(chat);
     setDraft('Forwarded message:\n'+body);
     Alert.alert('Message ready to forward','Review the message in the selected chat, then tap Send.');
   };
-  useEffect(()=>{setSelectedMessage(null);setForwardPickerOpen(false);},[active?.id]);
+  useEffect(()=>{setSelectedMessage(null);},[active?.id]);
+  const openForwardPicker=()=>{
+    if(!selectedMessage)return;
+    const destinations=chats.filter(chat=>chat.kind!=='channel'&&chat.kind!=='announcement'&&chat.kind!=='community_hub').slice(0,3);
+    if(!destinations.length){Alert.alert('Forward to chat','No eligible chats are available.');return;}
+    Alert.alert('Forward to chat','Choose a destination',[...destinations.map(chat=>({text:chat.name,onPress:()=>void forwardSelectedMessage(chat)})),{text:'Cancel',style:'cancel'}]);
+  };
 
   const deleteMessage=async(item:Message)=>{
     if(!session)return;
@@ -6845,7 +6850,7 @@ function GuftinApp() {
       <SafeAreaView edges={chatKeyboardVisible?['top','left','right']:['top','left','right','bottom']} style={{flex:1,backgroundColor:'#fbf5eb'}}>
       <StatusBar barStyle="light-content" backgroundColor="#078b55"/>
       <View style={{minHeight:82,backgroundColor:'#079b5b',flexDirection:'row',alignItems:'center',gap:4,paddingHorizontal:8,paddingVertical:7,borderBottomLeftRadius:20,borderBottomRightRadius:20,elevation:8,shadowColor:'#075b3b',shadowOpacity:.22,shadowRadius:10,shadowOffset:{width:0,height:4}}}>
-        {selectedMessage?<><Btn onPress={()=>setSelectedMessage(null)} style={{width:40,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:25,color:'#fff'}}>×</Text></Btn><Text style={{flex:1,color:'#fff',fontWeight:'900'}}>1 selected</Text><Btn onPress={()=>setForwardPickerOpen(true)} style={{padding:10}}><Text style={{fontSize:20,color:'#fff'}}>➦</Text></Btn><Btn onPress={()=>{const target=selectedMessage;setSelectedMessage(null);void deleteMessage(target);}} style={{padding:10}}><Text style={{fontSize:20,color:'#fff'}}>▤</Text></Btn><Btn onPress={()=>void shareSelectedMessage()} style={{padding:10}}><Text style={{fontSize:20,color:'#fff'}}>↗</Text></Btn></>:<>
+        {selectedMessage?<><Btn onPress={()=>setSelectedMessage(null)} style={{width:40,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:25,color:'#fff'}}>×</Text></Btn><Text style={{flex:1,color:'#fff',fontWeight:'900'}}>1 selected</Text><Btn onPress={()=>openForwardPicker()} style={{padding:10}}><Text style={{fontSize:20,color:'#fff'}}>➦</Text></Btn><Btn onPress={()=>{const target=selectedMessage;setSelectedMessage(null);void deleteMessage(target);}} style={{padding:10}}><Text style={{fontSize:20,color:'#fff'}}>▤</Text></Btn><Btn onPress={()=>void shareSelectedMessage()} style={{padding:10}}><Text style={{fontSize:20,color:'#fff'}}>↗</Text></Btn></>:<>
         <Btn onPress={()=>{Keyboard.dismiss();setActive(null);}} style={{padding:0,width:36,height:40,alignItems:'center',justifyContent:'center',borderRadius:20,backgroundColor:'#ffffff24',borderWidth:1,borderColor:'#ffffff38'}}><Text style={{fontSize:21,lineHeight:25,color:'#fff',fontWeight:'700'}}>←</Text></Btn>
         <View style={{padding:2,borderRadius:25,borderWidth:2,borderColor:'#b8f1c6',marginLeft:5}}><Avatar label={active.avatar} color={active.color} size={42} online={active.online} uri={active.avatarUrl}/></View>
         <Btn onPress={()=>active.kind==='channel'?showChannelOptions():void openChatDetails()} style={{flex:1,minWidth:0,marginLeft:8,marginRight:4,alignItems:'flex-start',justifyContent:'center'}}>
@@ -8209,14 +8214,6 @@ function GuftinApp() {
           <Btn onPress={()=>{setAddOpen(false);void openGroupCreator();}} style={{padding:14,alignItems:'center',marginTop:8}}><Text style={{color:C.green,fontWeight:'900'}}>＋ Create a group instead</Text></Btn>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
-    <Modal visible={forwardPickerOpen} transparent animationType="fade" onRequestClose={()=>setForwardPickerOpen(false)}>
-      <View style={{flex:1,backgroundColor:'#0008',justifyContent:'center',padding:22}}>
-        <View style={{backgroundColor:C.white,borderRadius:20,padding:16,maxHeight:'78%'}}>
-          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><Text style={{fontSize:17,fontWeight:'900',color:C.ink}}>Forward to chat</Text><Btn onPress={()=>setForwardPickerOpen(false)}><Text style={{fontSize:22,color:C.muted}}>×</Text></Btn></View>
-          <ScrollView keyboardShouldPersistTaps="handled">{chats.filter(chat=>chat.kind!=='channel'&&chat.kind!=='announcement'&&chat.kind!=='community_hub').map(chat=><Btn key={chat.id} onPress={()=>void forwardSelectedMessage(chat)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:10,borderBottomWidth:1,borderColor:C.line}}><Avatar label={chat.avatar||initials(chat.name)} color={chat.color||C.green} size={42} uri={chat.avatarUrl}/><View style={{flex:1,alignItems:'flex-start'}}><Text style={{fontWeight:'800',color:C.ink}}>{chat.name}</Text><Text numberOfLines={1} style={{fontSize:10,color:C.muted}}>{chat.last||chat.kind}</Text></View><Text style={{fontSize:20,color:C.green}}>›</Text></Btn>)}</ScrollView>
-        </View>
-      </View>
     </Modal>
   </SafeAreaView>;
 }
