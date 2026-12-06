@@ -170,7 +170,7 @@ const presentNativeIncomingCall = async (payload:any) => {
   const callType = payload?.call_type === 'video' ? 'video' : 'voice';
   const isGroupCall = payload?.call_scope === 'group';
 
-  // Keep incoming calls as a standard heads-up notification with Accept/Decline actions.
+  // Keep incoming calls as a standard heads-up notification; skip CallKeep setup so login never shows a second Telecom permission dialog.
   // Android 8+ takes sound and vibration from this dedicated channel.
   // The bundled sound is a ring cycle, routed through the ringtone audio usage.
   try {
