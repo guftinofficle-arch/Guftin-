@@ -5674,7 +5674,7 @@ function GuftinApp() {
                 {draft.trim()?<Btn disabled={scheduleBusy||sending||recordingBusy} onPress={openScheduleComposer} style={{width:32,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:19,color:C.green}}>◷</Text></Btn>:null}
               </>:null}
             </View>
-            {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()&&!voiceDraftUri&&!voiceRecordingLocked?
+            {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()&&!voiceDraftUri?
               <View
                 onStartShouldSetResponder={()=>!recordingBusy&&!voiceRecordingRef.current}
                 onMoveShouldSetResponder={()=>!recordingBusy&&!voiceRecordingRef.current}
@@ -5683,7 +5683,7 @@ function GuftinApp() {
                 onResponderRelease={()=>void finishVoiceGesture()}
                 onResponderTerminate={()=>{voiceGestureCancelRef.current=true;setVoiceCanceling(true);void finishVoiceCapture('cancel');}}
                 style={{width:56,height:56,borderRadius:29,backgroundColor:recordingBusy?'#8ed8b7':voiceCanceling?'#db4553':recording?'#168b5c':'#16a765',alignItems:'center',justifyContent:'center',elevation:4,shadowColor:'#087548',shadowOpacity:.2,shadowRadius:5,shadowOffset:{width:0,height:2}}}
-              ><Text style={{fontSize:25,color:'#fff'}}>{recordingBusy?'…':voiceCanceling?'▣':recording?'●':'🎙'}</Text></View>
+              ><Text style={{fontSize:25,color:'#fff'}}>{recordingBusy?'…':voiceCanceling?'▣':voiceRecordingLocked?'🔒':recording?'●':'🎙'}</Text></View>
             :null}
             {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()&&(voiceDraftUri||voiceRecordingLocked)?
               <View style={{alignItems:'center',justifyContent:'center',gap:4}}>
