@@ -184,7 +184,19 @@ module.exports = ({ config }) => ({
       }
     ],
     [
-      "expo-notifications",
+      [
+      "expo-speech-recognition",
+      {
+        microphonePermission: "Allow Guftin to use the microphone for Karaboz voice questions.",
+        speechRecognitionPermission: "Allow Guftin to recognize your voice locally for Karaboz.",
+        androidSpeechServicePackages: ["com.google.android.as", "com.google.android.googlequicksearchbox"]
+      }
+    ],
+    [
+      "llama.rn",
+      { enableEntitlements: true, entitlementsProfile: "production", forceCxx20: true, enableOpenCL: true }
+    ],
+    "expo-notifications",
       {
         color: "#087e6c",
         defaultChannel: "messages",
