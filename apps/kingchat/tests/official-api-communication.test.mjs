@@ -40,8 +40,8 @@ describe('Guftin Official direct messaging and global broadcast', () => {
   });
 
   it('keeps Official Tick grant and API Communication settings on one-second chat long press', () => {
-    assert.match(app, /Give Official badge/);
-    assert.match(app, /Remove Official badge/);
+    assert.match(app, /Give Official Tick/);
+    assert.match(app, /Remove Official Tick/);
     assert.match(app, /kc_set_official_api_communication/);
     assert.ok(app.includes("delayLongPress={item.isOfficialDirect&&session.user.id===officialOwnerId?1000:canManageOfficialBadges&&item.kind==='direct'?1000:420}"));
   });
