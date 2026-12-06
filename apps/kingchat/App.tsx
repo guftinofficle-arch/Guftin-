@@ -4016,7 +4016,7 @@ function GuftinApp() {
   };
   const openBusinessStore=async(ownerId:string)=>{
     if(!ownerId)return;
-    const cacheKey='guftin-cache-business-store:'+session?.user?.id+':'+ownerId;
+    const cacheKey='guftin-cache-business-store-v2:'+session?.user?.id+':'+ownerId;
     setSelectedBusinessStore({user_id:ownerId,store_name:ownerId===officialOwnerId?'Guftin Official Store':'Business store'});setBusinessStoreLoading(true);setBusinessStoreProducts([]);
     try{
       const cachedRaw=await AsyncStorage.getItem(cacheKey);
