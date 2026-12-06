@@ -4130,7 +4130,7 @@ function GuftinApp() {
       const logoUrl=logoPath?await getSignedBusinessMediaUrl(logoPath):null;
       setMyBusinessProfile({...data,logo_signed_url:logoUrl});setBusinessLogoAsset(null);setBusinessSetupOpen(false);
       await loadUpdatesHub();
-      if(selectedBusinessStore?.user_id===officialOwnerId)await openBusinessStore(officialOwnerId);
+      if(officialOwnerId&&selectedBusinessStore?.user_id===officialOwnerId)await openBusinessStore(officialOwnerId);
       Alert.alert('Business profile saved','Your Guftin business profile is now saved.');
     }catch(e:any){Alert.alert('Business profile not saved',e?.message||'Please try again.');}finally{setBusinessBusy(false);}
   };
