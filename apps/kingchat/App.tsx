@@ -1328,8 +1328,6 @@ function GuftinApp() {
   const [permissionSetupVisible,setPermissionSetupVisible]=useState(false);
   const [permissionSetupStep,setPermissionSetupStep]=useState(0);
   const [permissionSetupBusy,setPermissionSetupBusy]=useState(false);
-  const [permissionSetupAutoSave,setPermissionSetupAutoSave]=useState(true);
-  const [permissionSetupFullScreenOpened,setPermissionSetupFullScreenOpened]=useState(false);
   const [permissionSetupNotice,setPermissionSetupNotice]=useState('');
   const [themeName,setThemeName]=useState('emerald');
   const [deliveredByMessage,setDeliveredByMessage]=useState<Record<string,string>>({});
@@ -2206,8 +2204,6 @@ function GuftinApp() {
     setPermissionSetupVisible(false);
     setPermissionSetupNotice('');
   };
-
-  const advancePermissionSetup=async()=>finishPermissionSetup();
 
   const skipPermissionSetupStep=async()=>finishPermissionSetup();
 
@@ -6804,13 +6800,6 @@ function GuftinApp() {
           <Text style={{fontSize:39,marginBottom:12}}>{step.icon}</Text>
           <Text style={{fontSize:21,fontWeight:'900',color:C.ink,marginBottom:8}}>{step.title}</Text>
           <Text style={{fontSize:13,color:C.muted,lineHeight:20}}>{step.description}</Text>
-          {step.key==='autoSave'?<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:20,paddingTop:15,borderTopWidth:1,borderColor:C.line}}>
-            <View style={{flex:1,paddingRight:12}}>
-              <Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>Turn on automatic gallery saving</Text>
-              <Text style={{fontSize:11,color:C.muted,marginTop:4}}>When enabled, new incoming photos and videos can be saved automatically.</Text>
-            </View>
-            <Switch value={permissionSetupAutoSave} onValueChange={setPermissionSetupAutoSave} trackColor={{true:C.green}}/>
-          </View>:null}
           {permissionSetupNotice?<Text style={{fontSize:11,color:C.muted,lineHeight:17,marginTop:15}}>{permissionSetupNotice}</Text>:null}
         </View>
         <View style={{flexDirection:'row',gap:10,marginTop:22}}>
@@ -6818,7 +6807,7 @@ function GuftinApp() {
             <Text style={{color:C.ink,fontWeight:'800'}}>Not now</Text>
           </Btn>
           <Btn disabled={permissionSetupBusy} onPress={()=>void requestPermissionSetupStep()} style={{flex:1,padding:15,borderRadius:14,alignItems:'center',backgroundColor:C.green}}>
-            {permissionSetupBusy?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontWeight:'900'}}>{step.key==='autoSave'?'Save choice':step.key==='fullScreenCalls'?(permissionSetupFullScreenOpened?'Continue':'Open settings'):'Allow'}</Text>}
+            {permissionSetupBusy?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontWeight:'900'}}>Allow</Text>}
           </Btn>
         </View>
         <Btn disabled={permissionSetupBusy} onPress={()=>void finishPermissionSetup()} style={{paddingVertical:14,paddingHorizontal:12,alignItems:'center',marginTop:7}}>
@@ -7793,7 +7782,7 @@ function GuftinApp() {
         </View>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12}}><View style={{flex:1,paddingRight:12}}><Text style={{color:C.ink,fontWeight:'800'}}>App Lock</Text><Text style={{color:C.muted,fontSize:11}}>Require a PIN to open Guftin</Text></View><Switch value={appLockEnabled} onValueChange={async enabled=>{if(enabled){startPinFlow('set-app');}else{await AsyncStorage.removeItem('guftin-app-lock-enabled');setAppLockEnabled(false);}}} trackColor={{true:C.green}}/></View>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12}}><View style={{flex:1,paddingRight:12}}><Text style={{color:C.ink,fontWeight:'800'}}>Fingerprint / Face Unlock</Text><Text style={{color:C.muted,fontSize:11}}>{biometricAvailable?'Use phone biometrics with PIN fallback':'Requires enrolled biometrics and an App PIN'}</Text></View><Switch value={biometricLockEnabled} disabled={!appLockEnabled} onValueChange={value=>void setBiometricLock(value)} trackColor={{true:C.green}}/></View>
-        <Btn onPress={()=>{setSettingsOpen(false);setPermissionSetupStep(0);setPermissionSetupAutoSave(mediaAutoDownload);setPermissionSetupFullScreenOpened(false);setPermissionSetupNotice('');setPermissionSetupVisible(true);}} style={{backgroundColor:C.mint,padding:12,borderRadius:13,marginBottom:7}}>
+        <Btn onPress={()=>{setSettingsOpen(false);setPermissionSetupStep(0);setPermissionSetupNotice('');setPermissionSetupVisible(true);}} style={{backgroundColor:C.mint,padding:12,borderRadius:13,marginBottom:7}}>
           <Text style={{color:C.green,fontWeight:'900',textAlign:'center'}}>Review app permissions</Text>
         </Btn>
         <Text style={{color:C.green,fontWeight:'900',marginTop:8,marginBottom:2}}>Privacy controls</Text>
