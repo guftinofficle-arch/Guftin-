@@ -37,7 +37,7 @@ describe('chat long-press menu and in-app forwarding', () => {
     assert.match(app, /label:'Chat Lock'/);
     assert.match(app, /label:'Delete Chat'/);
     assert.match(app, /canManageOfficialBadges&&chatOptionsChat\?\.kind==='direct'&&!chatOptionsChat\?\.isSelfChat&&chatOptionsChat\?\.peerId/);
-    assert.match(app, /session\?\.user\?\.id===officialOwnerId&&chatOptionsChat\?\.isOfficialDirect/);
+    assert.match(app, /chatOptionsChat\\?\\.isOfficialDirect&&session\\?\\.user\\?\\.id===officialOwnerId/);
   });
 
   it('opens an in-app chat picker from Forward instead of the native share sheet', () => {
