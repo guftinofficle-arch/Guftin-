@@ -160,37 +160,6 @@ const dismissIncomingCallNotification = async (callId:string) => {
   try{await Notifications.cancelScheduledNotificationAsync(identifier);}catch{}
   try{await Notifications.dismissNotificationAsync(identifier);}catch{}
 };
-let callKeepSetupPromise:Promise<void>|null=null;
-const ensureCallKeepReady=()=>{
-  if(Platform.OS!=='android')return Promise.resolve();
-  if(!callKeepSetupPromise){
-    callKeepSetupPromise=(async()=>{
-      await RNCallKeep.setup({
-        ios:{appName:'Guftin'},
-        android:{
-          alertTitle:'Enable Guftin call screen',
-          alertDescription:'Allow Guftin to manage its own secure voice and video calls.',
-          cancelButton:'Later',
-          okButton:'Continue',
-          additionalPermissions:[],
-          // Self-managed CallKeep requires Guftin to display its own incoming-call
-          // notification. The notification channel below carries the call ringtone.
-          selfManaged:true,
-          foregroundService:{
-            channelId:'guftin-call-service',
-            channelName:'Guftin active calls',
-            notificationTitle:'Guftin call in progress'
-          }
-        }
-      });
-      await RNCallKeep.setAvailable(true);
-    })().catch(error=>{
-      callKeepSetupPromise=null;
-      throw error;
-    });
-  }
-  return callKeepSetupPromise;
-};
 const presentNativeIncomingCall = async (payload:any) => {
   const callId = typeof payload?.call_id === 'string' ? payload.call_id :
     typeof payload?.id === 'string' ? payload.id : '';
@@ -201,11 +170,7 @@ const presentNativeIncomingCall = async (payload:any) => {
   const callType = payload?.call_type === 'video' ? 'video' : 'voice';
   const isGroupCall = payload?.call_scope === 'group';
 
-  // Keep incoming calls as a standard heads-up notification with Accept/Decline
-  // actions. Do not invoke CallKeep's self-managed full-screen call UI.
-  try { await ensureCallKeepReady(); }
-  catch (error:any) { console.warn('Guftin Android call controls setup:', error?.message || error); }
-
+  // Keep incoming calls as a standard heads-up notification with Accept/Decline actions.
   // Android 8+ takes sound and vibration from this dedicated channel.
   // The bundled sound is a ring cycle, routed through the ringtone audio usage.
   try {
@@ -2109,15 +2074,6 @@ function GuftinApp() {
     }
     return {...raw,body,attachment_url,mine:raw.sender_id===session?.user?.id,deleted_at:raw.deleted_at||null};
   },[session,deviceIdentity,getSignedMediaUrl]);
-
-  useEffect(()=>{
-    if(!session?.user?.id || Platform.OS!=='android')return;
-    let mounted=true;
-    void ensureCallKeepReady().catch((error:any)=>{
-      if(mounted)console.warn('Android call screen setup:',error?.message||error);
-    });
-    return ()=>{mounted=false;};
-  },[session?.user?.id]);
 
   useEffect(()=>{
     let mounted=true;
