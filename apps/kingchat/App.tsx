@@ -6565,22 +6565,57 @@ function GuftinApp() {
           </Text>
           {item.pending?<Btn onPress={()=>{void flushPendingMessagesRef.current?.(true);void flushPendingMediaRef.current?.(true);}} style={{marginTop:6,alignSelf:'flex-end',paddingHorizontal:10,paddingVertical:5,borderRadius:9,backgroundColor:C.mint}}><Text style={{fontSize:10,color:C.green,fontWeight:'900'}}>↻ Retry sending</Text></Btn>:null}
         </TouchableOpacity>}/>
-      <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:9,paddingVertical:9,gap:7,backgroundColor:'#fff',borderTopLeftRadius:24,borderTopRightRadius:24,borderTopWidth:1,borderColor:'#eee8df',elevation:6,shadowColor:'#8c806c',shadowOpacity:.12,shadowRadius:8,shadowOffset:{width:0,height:-3}}}>
+      <View style={{paddingHorizontal:10,paddingVertical:10,backgroundColor:'#fff',borderTopLeftRadius:24,borderTopRightRadius:24,borderTopWidth:1,borderColor:'#eee8df',elevation:6,shadowColor:'#8c806c',shadowOpacity:.12,shadowRadius:8,shadowOffset:{width:0,height:-3}}}>
         {officialReadOnly
-          ?<Text style={{flex:1,textAlign:'center',fontSize:12,color:C.muted,fontWeight:'800',paddingVertical:12}}>Replies are OFF for this account. Only Guftin Official can send messages here.</Text>
+          ?<Text style={{textAlign:'center',fontSize:12,color:C.muted,fontWeight:'800',paddingVertical:12}}>Replies are OFF for this account. Only Guftin Official can send messages here.</Text>
           :officialApiNeedsEnable
-            ?<Text style={{flex:1,textAlign:'center',fontSize:12,color:C.muted,fontWeight:'800',paddingVertical:12}}>Message sending is only available from Guftin Official after API Communication is turned ON.</Text>
+            ?<Text style={{textAlign:'center',fontSize:12,color:C.muted,fontWeight:'800',paddingVertical:12}}>Message sending is only available from Guftin Official after API Communication is turned ON.</Text>
             :(active.kind==='channel'||active.kind==='announcement')&&!active.isChannelOwner
-              ?<Text style={{flex:1,textAlign:'center',fontSize:12,color:C.muted,fontWeight:'800',paddingVertical:12}}>{active.kind==='announcement'?'Only the community owner can post announcements.':'Only the channel owner can publish updates.'}</Text>
-              :<>
-            {active.kind!=='announcement'?<Btn disabled={mediaPreparing} onPress={()=>setAttachmentTrayOpen(v=>!v)} style={{width:44,height:44,borderRadius:23,backgroundColor:'#08a66a',alignItems:'center',justifyContent:'center',elevation:3}}><Text style={{fontSize:27,color:'#fff'}}>＋</Text></Btn>:null}
-            {active.kind!=='channel'&&active.kind!=='announcement'?<Btn disabled={sending||recordingBusy} onPress={recording?stopVoiceRecording:startVoiceRecording} style={{width:42,height:42,borderRadius:15,backgroundColor:recording?'#fde8e8':C.paper,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:recording?C.red:C.green}}>{recording?'■':'🎙'}</Text></Btn>:null}
-            <TextInput editable={true} value={draft} onChangeText={setDraft} onFocus={()=>{requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:true}));}} placeholder={!isOnline?'Offline · message will send when connected':active.kind==='channel'?'Write a channel update…':active.kind==='announcement'?'Write a community announcement…':recording?'Recording… tap ■ to send':'Write a message...'} multiline maxLength={4000} style={{flex:1,minHeight:48,maxHeight:110,backgroundColor:'#f6f6f6',borderRadius:25,paddingHorizontal:15,paddingVertical:12,color:C.ink,textAlignVertical:'center',borderWidth:1,borderColor:'#f0eee9'}}/>
-            {active.kind!=='channel'&&active.kind!=='announcement'?<Btn disabled={scheduleBusy||sending} onPress={openScheduleComposer} style={{width:42,height:42,borderRadius:15,backgroundColor:'#f1f8f4',borderWidth:1,borderColor:'#d9eee2',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:C.green}}>◷</Text></Btn>:null}
-            <Btn disabled={!draft.trim()||sending} onPress={()=>{void sendMessage();}} style={{backgroundColor:'#08a96b',width:54,height:54,borderRadius:28,alignItems:'center',justifyContent:'center',elevation:3}}>
-              {sending&&(active.kind==='channel'||active.kind==='announcement')?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontSize:20}}>➤</Text>}
-            </Btn>
-          </>}
+              ?<Text style={{textAlign:'center',fontSize:12,color:C.muted,fontWeight:'800',paddingVertical:12}}>{active.kind==='announcement'?'Only the community owner can post announcements.':'Only the channel owner can publish updates.'}</Text>
+              :voiceComposerMode!=='idle'
+                ?<View style={{minHeight:58,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:voiceComposerMode==='cancelling'?'#fff0f0':'#f5fbf7',borderRadius:29,paddingHorizontal:12,borderWidth:1,borderColor:voiceComposerMode==='cancelling'?'#f3b9b9':'#cfe9d9'}}>
+                  <View style={{width:38,height:38,borderRadius:20,backgroundColor:voiceComposerMode==='cancelling'?'#ffe0e0':voiceComposerMode==='ready'?'#e2f2e8':'#087e55',alignItems:'center',justifyContent:'center'}}>
+                    <Text style={{fontSize:18,color:voiceComposerMode==='cancelling'?C.red:voiceComposerMode==='ready'?C.green:'#fff'}}>{voiceComposerMode==='cancelling'?'▣':voiceComposerMode==='ready'?'♫':voiceComposerMode==='locked'?'🔒':'●'}</Text>
+                  </View>
+                  <View style={{flex:1,minWidth:0}}>
+                    <Text numberOfLines={1} style={{fontSize:12,fontWeight:'900',color:voiceComposerMode==='cancelling'?C.red:C.ink}}>
+                      {voiceComposerMode==='cancelling'?'Release to discard voice message':voiceComposerMode==='ready'?'Voice message ready to send':voiceComposerMode==='locked'?'Recording locked':'Recording voice message'}
+                    </Text>
+                    <Text style={{fontSize:10,color:C.muted,marginTop:3}}>
+                      {voiceComposerMode==='cancelling'?'This recording will be deleted, not sent':voiceComposerMode==='ready'?'You can send it or delete it':String(Math.floor(voiceElapsedMs/60000)).padStart(2,'0')+':'+String(Math.floor((voiceElapsedMs%60000)/1000)).padStart(2,'0')+(voiceComposerMode==='locked'?' · Locked · Stop or Send':' · Slide right to lock · slide down to cancel')}
+                    </Text>
+                  </View>
+                  {voiceComposerMode==='locked'?<>
+                    <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('save')} style={{paddingHorizontal:10,paddingVertical:10,borderRadius:18,backgroundColor:'#e8f1eb'}}><Text style={{fontSize:11,color:C.ink,fontWeight:'900'}}>■ Stop</Text></Btn>
+                    <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('send')} style={{width:42,height:42,borderRadius:22,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}>{recordingBusy?<GuftinLoader color="#fff"/>:<Text style={{fontSize:18,color:'#fff'}}>➤</Text>}</Btn>
+                    <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('discard')} style={{width:38,height:38,borderRadius:20,backgroundColor:'#ffeded',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:17,color:C.red}}>▤</Text></Btn>
+                  </>:null}
+                  {voiceComposerMode==='ready'?<>
+                    <Btn disabled={recordingBusy||!voicePendingUri} onPress={()=>void stopVoiceRecording('send')} style={{width:44,height:44,borderRadius:22,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}>{recordingBusy?<GuftinLoader color="#fff"/>:<Text style={{fontSize:18,color:'#fff'}}>➤</Text>}</Btn>
+                    <Btn disabled={recordingBusy} onPress={()=>void stopVoiceRecording('discard')} style={{width:40,height:40,borderRadius:21,backgroundColor:'#ffeded',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:C.red}}>▤</Text></Btn>
+                  </>:null}
+                </View>
+                :<View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+                  <View style={{flex:1,minHeight:54,flexDirection:'row',alignItems:'center',backgroundColor:'#fff',borderRadius:29,paddingHorizontal:10,borderWidth:1,borderColor:'#e9e9e9',elevation:1}}>
+                    <Btn onPress={()=>setChatToolsOpen(true)} style={{width:34,height:40,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:23,color:'#69736d'}}>☻</Text></Btn>
+                    <TextInput editable={true} value={draft} onChangeText={setDraft} onFocus={()=>{requestAnimationFrame(()=>chatMessagesListRef.current?.scrollToEnd({animated:true}));}} placeholder={!isOnline?'Offline · message will send when connected':active.kind==='channel'?'Write a channel update…':active.kind==='announcement'?'Write a community announcement…':'Message'} multiline maxLength={4000} style={{flex:1,minHeight:42,maxHeight:105,paddingHorizontal:7,paddingVertical:9,color:C.ink,fontSize:15,textAlignVertical:'center'}}/>
+                    {active.kind!=='announcement'?<Btn disabled={mediaPreparing} onPress={()=>setAttachmentTrayOpen(v=>!v)} style={{width:34,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:'#69736d'}}>📎</Text></Btn>:null}
+                    {active.kind!=='announcement'?<Btn disabled={mediaPreparing} onPress={()=>void (async()=>{
+                      const permission=await ImagePicker.requestCameraPermissionsAsync();
+                      if(!permission.granted){Alert.alert('Permission needed','Allow camera access to take a photo.');return;}
+                      const result=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.9});
+                      if(!result.canceled&&result.assets?.[0])await sendPhotosVideos(result.assets[0]);
+                    })()} style={{width:34,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:'#69736d'}}>▣</Text></Btn>:null}
+                    {active.kind!=='channel'&&active.kind!=='announcement'?<Btn disabled={scheduleBusy||sending} onPress={openScheduleComposer} style={{width:32,height:40,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:21,color:C.green}}>◷</Text></Btn>:null}
+                  </View>
+                  {active.kind!=='channel'&&active.kind!=='announcement'&&!draft.trim()
+                    ?<View {...voiceMicResponder.panHandlers} accessible accessibilityRole="button" accessibilityLabel="Hold to record a voice message. Slide right to lock or slide down to cancel." style={{width:56,height:56,borderRadius:29,backgroundColor:C.green,alignItems:'center',justifyContent:'center',elevation:3,borderWidth:1,borderColor:'#5cc99a'}}>
+                      <Text style={{fontSize:25,color:'#fff'}}>🎙</Text>
+                    </View>
+                    :<Btn disabled={!draft.trim()||sending} onPress={()=>{void sendMessage();}} style={{backgroundColor:draft.trim()?'#08a96b':'#d8e5dc',width:56,height:56,borderRadius:29,alignItems:'center',justifyContent:'center',elevation:3}}>
+                      {sending?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontSize:22}}>➤</Text>}
+                    </Btn>}
+                </View>}
       </View>
       {attachmentTrayOpen&&active.kind!=='channel'&&active.kind!=='announcement'&&!officialReadOnly&&!officialApiNeedsEnable?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:13,paddingHorizontal:9}} style={{backgroundColor:'#fff',borderTopWidth:1,borderColor:'#f0eee9',borderBottomLeftRadius:24,borderBottomRightRadius:24}}>{[{label:'Gallery',icon:'▧',color:'#7650d8',action:()=>void sendPhotosVideos()},{label:'Camera',icon:'◉',color:'#1878d8',action:()=>void (async()=>{const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted){Alert.alert('Permission needed','Allow camera access to take a photo.');return;}const r=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.85});if(!r.canceled&&r.assets?.[0])await sendPhotosVideos(r.assets[0]);})()},{label:'Video',icon:'▶',color:'#dc4773',action:()=>void (async()=>{const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted){Alert.alert('Permission needed','Allow camera access to record video.');return;}const r=await ImagePicker.launchCameraAsync({mediaTypes:['videos'],videoMaxDuration:60});if(!r.canceled&&r.assets?.[0])await sendPhotosVideos(r.assets[0]);})()},{label:'Voice',icon:'♩',color:'#12936b',action:()=>{setAttachmentTrayOpen(false);void (recording?stopVoiceRecording():startVoiceRecording());}},{label:'Stickers',icon:'☻',color:'#e88b16',action:()=>Alert.alert('Stickers','Choose an emoji sticker to send.',[{text:'😊',onPress:()=>{setDraft(v=>v+'😊');setAttachmentTrayOpen(false);}},{text:'❤️',onPress:()=>{setDraft(v=>v+'❤️');setAttachmentTrayOpen(false);}},{text:'😂',onPress:()=>{setDraft(v=>v+'😂');setAttachmentTrayOpen(false);}},{text:'Cancel',style:'cancel'}])},{label:'Magic Moments',icon:'✦',color:'#087e55',action:()=>setTab('Magic')}].map(item=><Btn key={item.label} onPress={()=>{setAttachmentTrayOpen(false);item.action();}} style={{alignItems:'center',minWidth:item.label==='Magic Moments'?66:55}}><View style={{width:48,height:48,borderRadius:17,backgroundColor:item.color+'18',alignItems:'center',justifyContent:'center',marginBottom:5}}><Text style={{fontSize:23,color:item.color}}>{item.icon}</Text></View><Text numberOfLines={2} style={{fontSize:item.label==='Magic Moments'?9:11,color:C.ink,fontWeight:'700',textAlign:'center',maxWidth:67}}>{item.label}</Text></Btn>)}</ScrollView>:null}
     <ChatExperiencePanel visible={chatToolsOpen&&!officialReadOnly&&!officialApiNeedsEnable} conversationId={active?.id||''} conversationTitle={active?.name||''} conversationKind={active?.kind||'direct'} userId={session?.user?.id||''} messages={active?(messages[active.id]||[]):[]} onClose={()=>setChatToolsOpen(false)} onChooseEffect={effect=>setPendingMessageEffect(effect)} onSendSticker={sticker=>{
