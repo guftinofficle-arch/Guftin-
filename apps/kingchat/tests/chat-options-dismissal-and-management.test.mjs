@@ -16,6 +16,8 @@ describe('chat options dismissal and management', () => {
     assert.match(modal, /accessibilityLabel="Close dialog"/);
     assert.match(modal, /onPress=\{onRequestClose\}/);
     assert.match(modal, /onRequestClose=\{onRequestClose\}/);
+    assert.match(modal, /React\.cloneElement\(children as React\.ReactElement<any>, \{ pointerEvents: 'box-none' \}\)/);
+    assert.match(modal, /pointerEvents: 'box-none'/);
   });
 
   it('keeps the chat options popover dismissible by outside tap and Android Back', () => {
