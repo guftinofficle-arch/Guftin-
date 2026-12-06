@@ -3745,21 +3745,22 @@ function GuftinApp() {
 
   const openChatActions=(item:Chat)=>{
     const options:any[]=[];
+    // Keep the existing chat actions first; Official Tick is a separate final action.
     if(session?.user?.id===officialOwnerId&&item.isOfficialDirect&&item.peerId){
       options.push({
         text:'API Communication · '+(item.officialApiEnabled?'ON':'OFF'),
         onPress:()=>void toggleOfficialApiCommunication(item)
       });
     }
+    options.push({text:'Add to folder',onPress:()=>chooseChatFolder(item)});
+    options.push({text:'Delete chat for me',style:'destructive',onPress:()=>void hideChat(item)});
     if(canManageOfficialBadges&&item.kind==='direct'&&!item.isSelfChat&&!item.isOfficialDirect&&item.peerId){
       const mode=item.isOfficialBadge?'revoke':'grant';
       options.push({
-        text:item.isOfficialBadge?'Remove Official badge':'Give Official badge',
+        text:item.isOfficialBadge?'Remove Official Tick':'Give Official Tick',
         onPress:()=>openOfficialBadgePage(item,mode)
       });
     }
-    options.push({text:'Add to folder',onPress:()=>chooseChatFolder(item)});
-    options.push({text:'Delete chat for me',style:'destructive',onPress:()=>void hideChat(item)});
     options.push({text:'Cancel',style:'cancel'});
     Alert.alert('Chat options',item.name,options);
   };
