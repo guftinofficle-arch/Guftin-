@@ -1359,7 +1359,6 @@ function GuftinApp() {
   const [channels,setChannels]=useState<any[]>([]);
   const [hubCommunities,setHubCommunities]=useState<any[]>([]);
   const [hubBusinessProducts,setHubBusinessProducts]=useState<any[]>([]);
-  const [hubBusinessStores,setHubBusinessStores]=useState<any[]>([]);
   const [myBusinessProfile,setMyBusinessProfile]=useState<any>(null);
   const [hubLoading,setHubLoading]=useState(false);
   const [communityCreateOpen,setCommunityCreateOpen]=useState(false);
@@ -1407,8 +1406,6 @@ function GuftinApp() {
   const [selectedBusinessStore,setSelectedBusinessStore]=useState<any>(null);
   const [businessStoreProducts,setBusinessStoreProducts]=useState<any[]>([]);
   const [businessStoreLoading,setBusinessStoreLoading]=useState(false);
-  const [shoppingStoreDirectoryOpen,setShoppingStoreDirectoryOpen]=useState(false);
-  const [shoppingStoreSearch,setShoppingStoreSearch]=useState('');
   const [businessOrderQuantity,setBusinessOrderQuantity]=useState('1');
   const [businessOrderBusy,setBusinessOrderBusy]=useState(false);
   const [channelsLoading,setChannelsLoading]=useState(false);
@@ -1596,14 +1593,14 @@ function GuftinApp() {
       if(next){
         const nextUserId=next.user?.id||null;
         if(authUserIdRef.current&&authUserIdRef.current!==nextUserId){
-          setTab('Chats');setActive(null);setSearching(false);setSearch('');setSelectedCommunity(null);setShoppingStoreDirectoryOpen(false);
+          setTab('Chats');setActive(null);setSearching(false);setSearch('');setSelectedCommunity(null);
         }
         authUserIdRef.current=nextUserId;
         setSession(next);persistSession(next);setAuthRestoring(false);
       }
       else if(event==='SIGNED_OUT'){
         authUserIdRef.current=null;
-        setTab('Chats');setActive(null);setSearching(false);setSearch('');setSelectedCommunity(null);setShoppingStoreDirectoryOpen(false);
+        setTab('Chats');setActive(null);setSearching(false);setSearch('');setSelectedCommunity(null);
         setSession(null);
         void AsyncStorage.getAllKeys().then(keys=>Promise.all(keys.filter(key=>key.startsWith(backupPrefix)).map(key=>AsyncStorage.removeItem(key)))).catch(()=>{});
         setAuthRestoring(false);
@@ -3855,7 +3852,6 @@ function GuftinApp() {
         if(cached&&Array.isArray(cached.communities)&&Array.isArray(cached.products)&&Array.isArray(cached.stores)){
           setHubCommunities(cached.communities);
           setHubBusinessProducts(cached.products);
-          setHubBusinessStores(cached.stores);
           setMyBusinessProfile(cached.myProfile||null);
           setHubLoading(false);
         }
@@ -3883,7 +3879,7 @@ function GuftinApp() {
       const sellerProfilesById=new Map(storesWithLogos.map((row:any)=>[row.user_id,row]));
       const productsWithImages=await Promise.all((pr.data||[]).map(async(row:any)=>({...row,seller_profile:sellerProfilesById.get(row.owner_id)||null,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id+'-'+row.image_path.split('/').pop()):null})));
       const myProfile=bp.data?{...bp.data,logo_signed_url:bp.data.logo_path?await cacheBusinessImage(bp.data.logo_path,'store-'+bp.data.user_id+'-'+bp.data.logo_path.split('/').pop()):null}:null;
-      setHubBusinessProducts(productsWithImages);setMyBusinessProfile(myProfile);setHubBusinessStores(storesWithLogos);
+      setHubBusinessProducts(productsWithImages);setMyBusinessProfile(myProfile);
       void AsyncStorage.setItem(hubCacheKey,JSON.stringify({communities,products:productsWithImages,stores:storesWithLogos,myProfile})).catch(()=>{});
     }catch(e:any){console.warn('Updates hub load:',e?.message||e);}finally{setHubLoading(false);}
   },[session?.user?.id,cacheBusinessImage]);
