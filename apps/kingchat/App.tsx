@@ -6576,7 +6576,7 @@ function GuftinApp() {
               :voiceComposerMode!=='idle'
                 ?<View style={{minHeight:58,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:voiceComposerMode==='cancelling'?'#fff0f0':'#f5fbf7',borderRadius:29,paddingHorizontal:12,borderWidth:1,borderColor:voiceComposerMode==='cancelling'?'#f3b9b9':'#cfe9d9'}}>
                   <View style={{width:38,height:38,borderRadius:20,backgroundColor:voiceComposerMode==='cancelling'?'#ffe0e0':voiceComposerMode==='ready'?'#e2f2e8':'#087e55',alignItems:'center',justifyContent:'center'}}>
-                    <Text style={{fontSize:18,color:voiceComposerMode==='cancelling'?C.red:voiceComposerMode==='ready'?C.green:'#fff'}}>{voiceComposerMode==='cancelling'?'▣':voiceComposerMode==='ready'?'♫':voiceComposerMode==='locked'?'🔒':'●'}</Text>
+                    <Text style={{fontSize:18,color:voiceComposerMode==='cancelling'?C.red:voiceComposerMode==='ready'?C.green:'#fff'}}>{voiceComposerMode==='cancelling'?'🗑':voiceComposerMode==='ready'?'♫':voiceComposerMode==='locked'?'🔒':'●'}</Text>
                   </View>
                   <View style={{flex:1,minWidth:0}}>
                     <Text numberOfLines={1} style={{fontSize:12,fontWeight:'900',color:voiceComposerMode==='cancelling'?C.red:C.ink}}>
