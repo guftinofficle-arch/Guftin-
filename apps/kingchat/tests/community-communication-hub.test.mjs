@@ -58,19 +58,22 @@ describe('Guftin community communication hub', () => {
     assert.doesNotMatch(app, /session\.user\.id\+'\/groups\/'\+active\.id/);
   });
 
-  it('puts the compact Communities strip before the dedicated Shopping Store directory', () => {
+  it('places private community creation above full-width communities and clearly separates the one Official marketplace', () => {
     const hubStart = app.indexOf("{tab==='Hub'?<ScrollView");
-    const communityHeading = app.indexOf(">Communities</Text>", hubStart);
-    const shoppingHeading = app.indexOf(">Shopping Store</Text>", hubStart);
-    assert.ok(hubStart >= 0 && communityHeading > hubStart && shoppingHeading > communityHeading);
-    assert.match(app, /shoppingStoreDirectoryOpen/);
-    assert.match(app, /shoppingStoreSearch/);
-    assert.match(app, /Guftin Official Store/);
-    assert.match(app, /My Shopping Store/);
+    const createHeading = app.indexOf(">Create Community</Text>", hubStart);
+    const communityHeading = app.indexOf(">Guftin Official & Your Communities</Text>", hubStart);
+    const shoppingHeading = app.indexOf(">SHOPPING STORE</Text>", hubStart);
+    assert.ok(hubStart >= 0 && createHeading > hubStart && communityHeading > createHeading && shoppingHeading > communityHeading);
+    assert.match(app, /Private space · only people you add can join/);
+    assert.match(app, /Available to every Guftin account/);
+    assert.match(app, /Guftin Official Shopping Store/);
+    assert.match(app, /Your seller profile/);
+    assert.match(app, /One shared marketplace for all sellers and products/);
+    assert.doesNotMatch(app, /shoppingStoreDirectoryOpen|shoppingStoreSearch/);
   });
 
   it('caches store products and images for offline browsing and exposes owner product deletion', () => {
-    assert.match(app, /guftin-cache-business-store:/);
+    assert.match(app, /guftin-cache-business-store-v2:/);
     assert.match(app, /cacheBusinessImage/);
     assert.match(app, /Paths\.document/);
     assert.match(app, /deleteBusinessProduct\(product\)/);
