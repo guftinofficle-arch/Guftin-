@@ -45,7 +45,7 @@ describe('incoming call notification and recording lifecycle', () => {
   });
 
   it('uses the full ringtone audio focus while foregrounded and avoids a full-screen permissions walkthrough', () => {
-    assert.match(app, /interruptionModeAndroid: Audio\.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX/);
+    assert.match(app, /interruptionModeAndroid: InterruptionModeAndroid\\.DoNotMix/);
     assert.match(app, /shouldDuckAndroid: false/);
     assert.match(app, /volume: 1\.0/);
     assert.match(app, /setSettingsOpen\(false\);void requestPermissionSetupStep\(\)/);
