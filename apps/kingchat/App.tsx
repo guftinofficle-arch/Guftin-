@@ -232,6 +232,7 @@ const presentNativeIncomingCall = async (payload:any) => {
           caller_name: callerName,
           call_type: callType,
           call_scope: isGroupCall ? 'group' : 'direct',
+          __guftin_local_incoming_call: true,
         }
       } as any,
       trigger: { channelId: CALL_NOTIFICATION_CHANNEL_ID }
@@ -3204,7 +3205,24 @@ function GuftinApp() {
               void respondToCall(call,'declined');
               return;
             }
-            setIncomingCall({...call,caller_name:data.caller_name||'Guftin contact'});
+            const incomingCallData={...call,caller_name:data.caller_name||'Guftin contact'};
+            setIncomingCall(incomingCallData);
+            if(isGroup&&participant.status==='accepted'){
+              Alert.alert('You were invited to a group call', 'The group call is ready to join.', [
+                {text:'Later',style:'cancel'},
+                {text:'Join',onPress:()=>void joinCall(call)}
+              ], {cancelable:false});
+            }else{
+              Alert.alert(
+                call.call_type==='video'?'Incoming video call':'Incoming voice call',
+                (data.caller_name||'Guftin contact')+' is calling you.',
+                [
+                  {text:'Decline',style:'destructive',onPress:()=>void respondToCall(call,'declined')},
+                  {text:'Accept',onPress:()=>void acceptCallWhenReady(call)}
+                ],
+                {cancelable:false}
+              );
+            }
           });
       }else if(data?.type==='message'){
         setTab('Chats');
@@ -3218,6 +3236,7 @@ function GuftinApp() {
     };
     const foregroundPushSubscription=Notifications.addNotificationReceivedListener((notification:any)=>{
       const data=notification?.request?.content?.data as any;
+      if(data?.__guftin_local_incoming_call)return;
       if(!backgroundCallsEnabled||data?.type!=='incoming_call'||typeof data.call_id!=='string')return;
       void supabase.from('kc_call_logs')
         .select('id,conversation_id,caller_id,callee_id,call_type,status,call_scope')
@@ -3228,7 +3247,15 @@ function GuftinApp() {
               .select('status,role').eq('call_id',call.id).eq('user_id',session.user.id).maybeSingle();
             if(participantError||!participant||!['invited','ringing'].includes(participant.status))return;
           }else if(call.callee_id!==session.user.id)return;
-          setIncomingCall({...call,caller_name:data.caller_name||'Guftin contact'});
+          const callerName=data.caller_name||'Guftin contact';
+          setIncomingCall({...call,caller_name:callerName});
+          await presentNativeIncomingCall({
+            call_id:call.id,
+            caller_id:call.caller_id,
+            caller_name:callerName,
+            call_type:call.call_type,
+            call_scope:call.call_scope||'direct'
+          });
         });
     });
     const subscription=Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
@@ -5743,7 +5770,7 @@ function GuftinApp() {
     endingCallIds.current.add(callId);
 
     const endingGroup=(liveCall?.id===callId&&liveCall?.callScope==='group')||(outgoingCall?.id===callId&&outgoingCall?.call_scope==='group');
-    const hasNativeIncomingCall=(liveCall?.id===callId&&liveCall?.nativeIncomingCall)||(incomingCall?.id===callId);
+    const hasNativeIncomingCall=!!(liveCall?.id===callId&&liveCall?.nativeIncomingCall);
 
     // Start recording finalization without waiting for LiveKit Egress. A slow
     // upload must never keep the call active or block the Hang up control.
@@ -6839,7 +6866,7 @@ function GuftinApp() {
     />;
   }
 
-  if(incomingCall){
+  if(incomingCall&&Platform.OS!=='android'){
     return <CallLobbyScreen
       call={incomingCall}
       mode="incoming"
