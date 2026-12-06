@@ -1674,19 +1674,35 @@ function GuftinApp() {
       setProfileReady(true);
       return;
     }
-    setProfile(data);
-    void AsyncStorage.setItem(profileCacheKey,JSON.stringify(data)).catch(()=>{});
+    let resolvedProfile:any=data;
+    const metadata=session.user.user_metadata||{};
+    const metadataUsername=String(metadata.username||'').trim().toLowerCase().replace(/^@/,'');
+    const metadataName=String(metadata.display_name||metadata.full_name||metadata.name||session.user.email?.split('@')[0]||'Guftin User').trim().slice(0,40);
+    // Some fresh OAuth/email accounts can arrive before their profile trigger row
+    // is visible. Repair from the already verified auth metadata instead of
+    // sending the user back to Profile Setup on every app launch.
+    if(!resolvedProfile?.username&&/^[a-z0-9_]{3,24}$/.test(metadataUsername)&&metadataName.length>=2){
+      const {error:repairError}=await supabase.rpc('kc_finish_profile',{p_username:metadataUsername,p_display_name:metadataName});
+      if(!repairError){
+        const {data:repaired,error:repairReadError}=await supabase.from('kc_profiles')
+          .select('id,display_name,username,about,avatar_url,is_online')
+          .eq('id',session.user.id).maybeSingle();
+        resolvedProfile=!repairReadError&&repaired?repaired:{...(resolvedProfile||{}),id:session.user.id,username:metadataUsername,display_name:metadataName};
+      }
+    }
+    setProfile(resolvedProfile);
+    void AsyncStorage.setItem(profileCacheKey,JSON.stringify(resolvedProfile)).catch(()=>{});
     const {data:ownActiveBadge}=await supabase.from('kc_official_badges')
       .select('user_id').eq('user_id',session.user.id).maybeSingle();
     const ownBadgeActive=!!ownActiveBadge||session.user.id===officialOwnerId||canManageOfficialBadges;
     setProfileIsOfficialBadge(ownBadgeActive);
     void AsyncStorage.setItem('guftin-cache-official-badge:'+session.user.id,ownBadgeActive?'1':'0').catch(()=>{});
-    setProfileName(data?.display_name||session.user.user_metadata?.display_name||'');
-    setProfileUsername(data?.username||session.user.user_metadata?.username||'');
+    setProfileName(resolvedProfile?.display_name||metadataName);
+    setProfileUsername(resolvedProfile?.username||metadataUsername);
     const {data:optionalPhone}=await supabase.rpc('kc_get_optional_phone');
     setProfilePhone(typeof optionalPhone==='string'?optionalPhone:'');
-    setAbout(data?.about||'');
-    setProfileAvatarPath(data?.avatar_url||'');
+    setAbout(resolvedProfile?.about||'');
+    setProfileAvatarPath(resolvedProfile?.avatar_url||'');
     if(data?.avatar_url){setProfileAvatarUrl(await getSignedMediaUrl(data.avatar_url)||'');}
     else setProfileAvatarUrl('');
     setProfileReady(true);
@@ -6696,7 +6712,7 @@ function GuftinApp() {
       {ownChannels.map(channel=><View key={channel.conversation_id} style={{backgroundColor:C.white,borderRadius:15,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Avatar label={initials(channel.title||'C')} color={C.green} size={43} uri={channel.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'My channel'}</Text>{channel.is_official?<OfficialTickBadge/>:null}</View><Text style={{fontSize:10,color:C.muted}}>{channel.is_public?'Public':'Private'} · Owner</Text></View><Btn onPress={()=>void shareChannelInvite(channel)} style={{padding:9,backgroundColor:C.mint,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900'}}>Invite</Text></Btn><Btn onPress={()=>openChannelChat(channel)} style={{padding:9,backgroundColor:C.paper,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900'}}>Open</Text></Btn></View></View>)}
       {discoverChannels.map(channel=><View key={channel.conversation_id} style={{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:C.white,padding:11,borderRadius:14,marginBottom:7}}><Avatar label={initials(channel.title||'C')} color={C.green} size={42} uri={channel.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'Guftin channel'}</Text>{channel.is_official?<OfficialTickBadge/>:null}</View><Text numberOfLines={2} style={{fontSize:10,color:C.muted}}>{channel.description||'Public channel'}</Text></View>{channel.isFollowing?<Btn onPress={()=>openChannelChat(channel)}><Text style={{color:C.green,fontWeight:'900'}}>Open</Text></Btn>:<Btn disabled={channelBusy} onPress={()=>void followPublicChannel(channel)} style={{padding:9,backgroundColor:C.green,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>Follow</Text></Btn>}</View>)}
       {!channelsLoading&&!ownChannels.length&&!discoverChannels.length?<Text style={{color:C.muted,textAlign:'center',padding:24}}>No channels found yet. Create one or search for a public channel.</Text>:null}
-      <Text style={{fontSize:10,color:C.muted,marginTop:6}}>Channel broadcasts are separate from private encrypted chats.</Text>
+      <Text style={{fontSize:10,color:C.muted,marginTop:6}}>Channel updates are separate from private encrypted chats.</Text>
     </ScrollView>:null}
     {tab==='Hub'?<ScrollView contentContainerStyle={{padding:16,paddingBottom:30}}>
       <View style={{backgroundColor:C.paper,borderRadius:18,padding:16,marginBottom:13}}>
