@@ -7151,14 +7151,7 @@ function GuftinApp() {
         <Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Shopping Store</Text>
         <Text style={{fontSize:11,color:C.muted,marginTop:4}}>Browse stores, products and Guftin Communities in one place</Text>
       </View>
-      <Btn onPress={()=>{setShoppingStoreSearch('');setShoppingStoreDirectoryOpen(true);}} style={{marginTop:14,backgroundColor:'#e8f5ef',borderWidth:1,borderColor:'#ccebd9',borderRadius:17,padding:15,alignItems:'stretch'}}>
-        <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-          <View style={{width:48,height:48,borderRadius:15,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff'}}>🛍️</Text></View>
-          <View style={{flex:1}}><Text style={{fontSize:17,fontWeight:'900',color:C.green}}>Shopping Store</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin Official, your store and stores from other members</Text></View>
-          <Text style={{fontSize:23,color:C.green,fontWeight:'900'}}>›</Text>
-        </View>
-        <Text style={{fontSize:10,color:C.muted,marginTop:9}}>Saved products stay available offline. Ordering requires an internet connection.</Text>
-      </Btn>
+      
       <View style={{backgroundColor:C.white,borderRadius:16,padding:12,borderWidth:1,borderColor:C.line}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:9}}>
           <View style={{flex:1}}><Text style={{fontSize:15,fontWeight:'900',color:C.ink}}>Communities</Text><Text style={{fontSize:10,color:C.muted,marginTop:2}}>Your community spaces</Text></View>
@@ -7175,6 +7168,14 @@ function GuftinApp() {
           </Btn>)}
         </ScrollView>:<Text style={{fontSize:11,color:C.muted,paddingVertical:9}}>No communities yet. Create one to start.</Text>}
       </View>
+      <Btn onPress={()=>{setShoppingStoreSearch('');setShoppingStoreDirectoryOpen(true);}} style={{marginTop:14,backgroundColor:'#e8f5ef',borderWidth:1,borderColor:'#ccebd9',borderRadius:17,padding:15,alignItems:'stretch'}}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+          <View style={{width:48,height:48,borderRadius:15,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:26,color:'#fff'}}>🛍️</Text></View>
+          <View style={{flex:1}}><Text style={{fontSize:17,fontWeight:'900',color:C.green}}>Shopping Store</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Guftin Official, your store and stores from other members</Text></View>
+          <Text style={{fontSize:23,color:C.green,fontWeight:'900'}}>›</Text>
+        </View>
+        <Text style={{fontSize:10,color:C.muted,marginTop:9}}>Saved products stay available offline. Ordering requires an internet connection.</Text>
+      </Btn>
 
       <View style={{backgroundColor:C.white,borderRadius:15,padding:13,marginTop:13,borderWidth:1,borderColor:C.line}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
@@ -7436,13 +7437,13 @@ function GuftinApp() {
         onAdFailedToLoad={error=>console.warn('AdMob banner failed:',error?.message||error)}
       />
     </View>:null}
-    <View style={{marginHorizontal:7,marginBottom:Math.max(insets.bottom,5),height:66,paddingTop:5,paddingBottom:5,borderRadius:27,borderWidth:1,borderColor:C.line,flexDirection:'row',alignItems:'center',justifyContent:'space-around',backgroundColor:C.white,elevation:10,shadowColor:'#123d2d',shadowOpacity:.09,shadowRadius:12,shadowOffset:{width:0,height:4}}}>
+    {tab!=='Magic'?    <View style={{marginHorizontal:7,marginBottom:Math.max(insets.bottom,5),height:66,paddingTop:5,paddingBottom:5,borderRadius:27,borderWidth:1,borderColor:C.line,flexDirection:'row',alignItems:'center',justifyContent:'space-around',backgroundColor:C.white,elevation:10,shadowColor:'#123d2d',shadowOpacity:.09,shadowRadius:12,shadowOffset:{width:0,height:4}}}>
       {([['Chats','▤'],['Updates','◉'],['Magic','✧'],['Hub','🛍'],['Calls','☎']] as string[][]).map(([t,icon])=><Btn key={t} onPress={()=>setTab(t)} style={{flex:1,minWidth:0,alignItems:'center',justifyContent:'center',paddingHorizontal:0,paddingVertical:4}}>
         {t==='Calls'?<PremiumCallIcon type="voice" size={24}/>:<Text style={{fontSize:20,color:tab===t?C.green:C.muted,fontWeight:'900'}}>{icon}</Text>}
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{fontSize:9,fontWeight:tab===t?'900':'600',color:tab===t?(t==='Calls'?'#c91738':C.green):C.muted,marginTop:3,textAlign:'center'}}>{t==='Chats'?'Chat':t==='Magic'?'Magic Movement':t==='Hub'?'Shopping Store':t==='Calls'?'Call History':'Updates'}</Text>
         {tab===t?<View style={{height:3,width:24,borderRadius:3,backgroundColor:t==='Calls'?'#c91738':C.green,marginTop:3}}/>:null}
       </Btn>)}
-    </View>
+    </View>:null}
 
     <Modal visible={groupCreateOpen} transparent animationType="slide" onRequestClose={()=>{setGroupCreateOpen(false);setCommunityGroupTarget(null);}}>
       <View style={{flex:1,backgroundColor:'#0008',justifyContent:'flex-end'}}>
