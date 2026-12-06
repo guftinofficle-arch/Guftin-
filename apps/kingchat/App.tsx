@@ -2793,7 +2793,8 @@ function GuftinApp() {
   const shareSelectedMessage=async()=>{if(!selectedMessage)return;try{await Share.share({message:selectedMessage.body||selectedMessage.message_type||'Guftin message'});}catch(error:any){Alert.alert('Share unavailable',error?.message||'Please try again.');}};
   const forwardSelectedMessage=async(chat:Chat)=>{
     if(!selectedMessage)return;
-    const body=selectedMessage.body||selectedMessage.message_type||'Attachment';
+    if(selectedMessage.attachment_url||(selectedMessage.message_type&&selectedMessage.message_type!=='text')){Alert.alert('Media forwarding is not ready yet','Use the message Share option for text, or send media from the attachment button.');return;}
+    const body=selectedMessage.body||' ';
     setForwardPickerOpen(false);setSelectedMessage(null);setPeerLastReadAt(null);
     await openChat(chat);
     setDraft('Forwarded message:\n'+body);
