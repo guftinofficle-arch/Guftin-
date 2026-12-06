@@ -4184,26 +4184,19 @@ function GuftinApp() {
   };
 
   const contactBusinessSeller=async(product?:any)=>{
-    const sellerProfile=selectedBusinessProduct?.seller_profile||(selectedBusinessStore?.user_id===selectedBusinessProduct?.store_owner_id?selectedBusinessStore:{});
-    const phone=String(sellerProfile.contact_phone||'').replace(/[^0-9]/g,'');
-    const username=String(sellerProfile.contact_username||'').trim().replace(/^@/,'');
-    const email=String(sellerProfile.contact_email||'').trim();
-    const message=encodeURIComponent('Hello, I am interested in '+(product?.title||'your products')+' on your Guftin store.');
+    const sellerId=String(product?.owner_id||selectedBusinessProduct?.owner_id||'');
+    const sellerProfile=product?.seller_profile||selectedBusinessProduct?.seller_profile||selectedBusinessStore||{};
+    if(!sellerId||sellerId===session?.user?.id){Alert.alert('Seller unavailable','The seller account could not be identified for this product.');return;}
     try{
-      if(username){
-        const {data,error}=await supabase.rpc('kc_save_contact_by_username',{p_username:username});
-        if(error)throw error;
-        const row=Array.isArray(data)?data[0]:data;
-        if(!row?.contact_id)throw new Error('The saved Guftin username could not be found.');
-        const name=row.display_name||row.username||'Guftin member';
-        const avatarUrl=row.avatar_url?await getSignedMediaUrl(row.avatar_url):null;
-        const chat:Chat={id:'pending:'+row.contact_id,pendingContactId:row.contact_id,name,avatar:initials(name),avatarUrl:avatarUrl||undefined,color:colorFor(name),last:'Start a conversation',time:'',unread:0,online:false,kind:'direct',lastAt:0};
-        setSelectedBusinessProduct(null);setSelectedBusinessStore(null);setPeerLastReadAt(null);await openChat(chat);return;
-      }
-      if(phone){await Linking.openURL('tel:'+phone);return;}
-      if(email){await Linking.openURL('mailto:'+email+'?subject='+encodeURIComponent('Guftin store enquiry')+'&body='+message);return;}
-      Alert.alert('Seller contact unavailable','This store has not added a contact number, Guftin username or email yet.');
-    }catch(e:any){Alert.alert('Could not open contact option',e?.message||'Please try again.');}
+      const {data,error}=await supabase.rpc('kc_save_contact_by_user_id',{p_user_id:sellerId});
+      if(error)throw error;
+      const row=Array.isArray(data)?data[0]:data;
+      if(!row?.contact_id)throw new Error('The seller account could not be added to your Guftin contacts.');
+      const name=row.display_name||sellerProfile.store_name||'Guftin seller';
+      const avatarUrl=row.avatar_url?await getSignedMediaUrl(row.avatar_url):null;
+      const chat:Chat={id:'pending:'+row.contact_id,pendingContactId:row.contact_id,name,avatar:initials(name),avatarUrl:avatarUrl||undefined,color:colorFor(name),last:'Product enquiry · '+(product?.title||'Guftin Store'),time:'',unread:0,online:false,kind:'direct',lastAt:0};
+      setSelectedBusinessProduct(null);setSelectedBusinessStore(null);setPeerLastReadAt(null);await openChat(chat);
+    }catch(e:any){Alert.alert('Could not open seller chat',e?.message||'Please try again.');}
   };
   useEffect(()=>{if(tab==='Hub'&&session?.user?.id)void loadUpdatesHub();},[tab,session?.user?.id,loadUpdatesHub]);
   useEffect(()=>{
@@ -7151,7 +7144,7 @@ function GuftinApp() {
         <View style={{flex:1}}><Text style={{fontSize:14,fontWeight:'900',color:'#fff'}}>Create Community</Text><Text style={{fontSize:10,color:'#eafff1',marginTop:3}}>Private space · only people you add can join</Text></View>
       </Btn>
       <View style={{backgroundColor:C.white,borderRadius:16,padding:12,borderWidth:1,borderColor:C.line}}>
-        <Text style={{fontSize:15,fontWeight:'900',color:C.ink,marginBottom:9}}>Communities</Text>
+        <Text style={{fontSize:15,fontWeight:'900',color:C.ink,marginBottom:9}}>Guftin Official & Your Communities</Text>
         {hubLoading?<Text style={{fontSize:10,color:C.muted,paddingVertical:8}}>Refreshing communities…</Text>:null}
         {hubCommunities.length?[...hubCommunities].sort((a:any,b:any)=>Number(b.owner_id===officialOwnerId)-Number(a.owner_id===officialOwnerId)).map(x=><Btn key={x.id} onPress={()=>void loadCommunityDetails(x)} style={{width:'100%',flexDirection:'row',alignItems:'center',gap:11,backgroundColor:x.owner_id===officialOwnerId?'#fffaf0':C.mint,padding:12,borderRadius:12,borderWidth:1,borderColor:x.owner_id===officialOwnerId?'#dfbd62':'#d5eee0',marginBottom:8}}>
           {x.owner_id===officialOwnerId?<BrandLogo size={42}/>:<Avatar label={initials(x.title||'G')} color={C.green} size={42} uri={x.logo_signed_url}/>}
@@ -7159,10 +7152,10 @@ function GuftinApp() {
           <Text style={{fontSize:21,color:C.green,fontWeight:'900'}}>›</Text>
         </Btn>):<Text style={{fontSize:11,color:C.muted,paddingVertical:9}}>No communities yet. Create one to start.</Text>}
       </View>
-      <View style={{marginTop:18,marginBottom:12}}>
-        <View style={{height:1,backgroundColor:C.line}}/>
-        <View style={{alignSelf:'center',marginTop:-12,backgroundColor:C.paper,paddingHorizontal:13}}><Text style={{fontSize:13,fontWeight:'900',color:C.green}}>SHOPPING STORE</Text></View>
-        <Text style={{fontSize:10,color:C.muted,textAlign:'center',marginTop:7}}>One Guftin Official marketplace · individual seller profiles inside</Text>
+      <View style={{marginTop:20,marginBottom:13}}>
+        <View style={{height:2,backgroundColor:C.green,borderRadius:2}}/>
+        <View style={{alignSelf:'center',marginTop:-13,backgroundColor:C.paper,paddingHorizontal:14,paddingVertical:3,borderRadius:20,borderWidth:1,borderColor:'#ccebd9'}}><Text style={{fontSize:13,fontWeight:'900',color:C.green}}>SHOPPING STORE</Text></View>
+        <Text style={{fontSize:10,color:C.muted,textAlign:'center',marginTop:9}}>A separate marketplace · one Guftin Official store · individual seller profiles</Text>
       </View>
       <Btn disabled={!officialOwnerId} onPress={()=>{if(officialOwnerId)void openBusinessStore(officialOwnerId);}} style={{backgroundColor:'#e8f5ef',borderWidth:1,borderColor:'#ccebd9',borderRadius:17,padding:15,alignItems:'stretch',opacity:officialOwnerId?1:0.55}}>
         <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
