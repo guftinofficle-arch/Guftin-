@@ -12,7 +12,7 @@ const ringtoneGenerator = path.join(root, 'scripts', 'prepare-call-ringtone.js')
 
 describe('incoming call notification and recording lifecycle', () => {
   it('uses a standard incoming-call notification with Accept and Decline actions', () => {
-    assert.match(app, /const CALL_NOTIFICATION_CHANNEL_ID = 'guftin_call_ringtone_v3'/);
+    assert.match(app, /const CALL_NOTIFICATION_CHANNEL_ID = 'guftin_call_ringtone_v4'/);
     assert.match(app, /buttonTitle:'Accept'/);
     assert.match(app, /buttonTitle:'Decline'/);
     assert.match(app, /priority:Notifications\.AndroidNotificationPriority\.MAX/);
@@ -44,11 +44,21 @@ describe('incoming call notification and recording lifecycle', () => {
     assert.doesNotMatch(app, /IntentLauncher|fullScreenCalls|__guftin_full_screen_intent/);
   });
 
+  it('uses the full ringtone audio focus while foregrounded and avoids a full-screen permissions walkthrough', () => {
+    assert.match(app, /interruptionModeAndroid: Audio\.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX/);
+    assert.match(app, /shouldDuckAndroid: false/);
+    assert.match(app, /volume: 1\.0/);
+    assert.match(app, /setSettingsOpen\(false\);void requestPermissionSetupStep\(\)/);
+    assert.match(app, /const PERMISSION_SETUP_STEPS = \[[\s\S]*key:'notifications'/);
+    assert.match(app, /const permission=await Audio\.requestPermissionsAsync\(\)/);
+    assert.match(app, /requestCameraPermissionsAsync/);
+  });
+
   it('finalizes recordings asynchronously and prevents recording/network waits from blocking hangup', () => {
     assert.match(app, /for\(let attempt=0;attempt<120;attempt\+\+\)/);
-    assert.match(app, /await Promise\.race\(\[[\s\S]*setTimeout\(resolve,1600\)/);
-    assert.match(app, /recordingController\.stopAndSave\(\),new Promise<void>\(resolve=>setTimeout\(resolve,1800\)\)/);
-    assert.match(app, /roomController\.disconnect\(\),new Promise<void>\(resolve=>setTimeout\(resolve,2500\)\)/);
+    assert.match(app, /void finalize\(\)/);
+    assert.match(app, /void recordingController\.stopAndSave\(\)/);
+    assert.match(app, /roomController\.disconnect\(\),new Promise<void>\(resolve=>setTimeout\(resolve,1100\)\)/);
     assert.match(app, /if\(latest\.status==='complete'\)\{await saveRecordingToPhone\(latest\);break;\}/);
   });
 });
