@@ -6,6 +6,7 @@ on:
       - main
       - release/guftin-v1.5.7-no-email-verification
       - feature/guftin-chat-memories-2026-11-28
+      - feature/guftin-20-feature-upgrade
     paths:
       - ".github/workflows/guftin-local-production-apk.yml"
       - "apps/kingchat/App.tsx"
