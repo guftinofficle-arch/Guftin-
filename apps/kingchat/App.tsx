@@ -1757,7 +1757,7 @@ function GuftinApp() {
     void AsyncStorage.setItem(profileCacheKey,JSON.stringify(data)).catch(()=>{});
     const {data:ownActiveBadge}=await supabase.from('kc_official_badges')
       .select('user_id').eq('user_id',session.user.id).maybeSingle();
-    const ownBadgeActive=!!ownActiveBadge||session.user.id===officialOwnerId||canManageOfficialBadges;
+    const ownBadgeActive=!!ownActiveBadge||session.user.id===officialOwnerId;
     setProfileIsOfficialBadge(ownBadgeActive);
     void AsyncStorage.setItem('guftin-cache-official-badge:'+session.user.id,ownBadgeActive?'1':'0').catch(()=>{});
     setProfileName(data?.display_name||session.user.user_metadata?.display_name||'');
@@ -3436,7 +3436,7 @@ function GuftinApp() {
     try{
       const {data,error}=await supabase.functions.invoke('official-badge-control',{body:{action:'my_status'}});
       if(error)throw new Error(await getEdgeFunctionErrorMessage(error,'Could not refresh your Official badge status.'));
-      setProfileIsOfficialBadge(data?.hasBadge===true||canManageOfficialBadges||session.user.id===officialOwnerId);
+      setProfileIsOfficialBadge(data?.hasBadge===true||session.user.id===officialOwnerId);
       setMyOfficialBadgeApplication(data?.application||null);
       void AsyncStorage.setItem('guftin-cache-official-badge:'+session.user.id,data?.hasBadge?'1':'0').catch(()=>{});
     }catch(error:any){
@@ -7370,7 +7370,7 @@ function GuftinApp() {
         <Btn disabled={profileIsOfficialBadge} onPress={chooseProfilePhoto} style={{alignItems:'center',opacity:profileIsOfficialBadge?0.7:1}}><Avatar label={initials(profile?.display_name||session.user.email||'KC')} color={C.green} size={88} uri={profileAvatarUrl}/><Text style={{color:C.green,fontWeight:'800',fontSize:12,marginTop:8}}>{profileIsOfficialBadge?'Official profile photo · Locked':profileUploading?'Uploading…':'Change profile photo'}</Text></Btn>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,marginTop:12}}>
           <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>{profile?.display_name||'Your profile'}</Text>
-          {(profileIsOfficialBadge||canManageOfficialBadges||session.user.id===officialOwnerId)?<OfficialTickBadge/>:null}
+          {(profileIsOfficialBadge||session.user.id===officialOwnerId)?<OfficialTickBadge/>:null}
         </View>
         <Text style={{color:C.muted,fontSize:12,marginTop:4}}>{session.user.email||'Verified account'}</Text>
         <Text style={{color:C.green,fontSize:13,fontWeight:'800',marginTop:6}}>@{profile?.username}</Text>
