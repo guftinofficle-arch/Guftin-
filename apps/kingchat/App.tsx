@@ -2154,9 +2154,9 @@ function GuftinApp() {
     }finally{setPermissionSetupBusy(false);}
   };
 
-  const dispatchPush=async(kind:'message'|'official_broadcast'|'call'|'status'|'status_like'|'status_view',id:string)=>{
+  const dispatchPush=async(kind:'message'|'call'|'status'|'status_like'|'status_view',id:string)=>{
     try{
-      const payload=kind==='message'||kind==='official_broadcast'?{kind,message_id:id}:kind==='call'?{kind,call_id:id}:{kind,status_id:id};
+      const payload=kind==='message'?{kind,message_id:id}:kind==='call'?{kind,call_id:id}:{kind,status_id:id};
       const {data,error}=await supabase.functions.invoke('guftin-push',{body:payload});
       if(error)console.warn('Push dispatch:',error.message);
       else if(kind==='call'&&(!data?.sent||data.sent<1))console.warn('Incoming call push was not queued:',data?.reason||data?.warnings||'No push ticket was accepted.');
@@ -4542,7 +4542,7 @@ function GuftinApp() {
         }
         setDraft('');
         setChats(prev=>prev.map(chat=>chat.id===active.id?{...chat,last:body,time:timeLabel(data.created_at),lastAt:Date.now()}:chat));
-        void dispatchPush(active.kind==='announcement'?'message':active.isOfficial?'official_broadcast':'message',data.id);
+        void dispatchPush('message',data.id);
       }catch(error:any){Alert.alert(active.kind==='announcement'?'Announcement not posted':'Channel update not sent',error?.message||'Please try again.');}
       finally{setSending(false);}
       return;
@@ -5163,7 +5163,7 @@ function GuftinApp() {
       const item=await resolveMessage({...data,mine:true});
       setMessages(prev=>({...prev,[active.id]:[...(prev[active.id]||[]),item]}));
       setChats(prev=>prev.map(chat=>chat.id===active.id?{...chat,last:messageType==='video'?'Video':'Photo',time:timeLabel(data.created_at),lastAt:Date.now()}:chat));
-      void dispatchPush(active.isOfficial?'official_broadcast':'message',data.id);
+      void dispatchPush('message',data.id);
     }catch(error:any){Alert.alert('Channel media not posted',error?.message||'Please try again.');}
     finally{setMediaPreparing(false);}
   };
@@ -5765,7 +5765,7 @@ function GuftinApp() {
         avatar:initials(name),avatarUrl:avatarUrl||undefined,color:colorFor(name),
         last:'Start a conversation',time:'',unread:0,online:false,kind:'direct',lastAt:0
       };
-      setAddOpen(false);setContactUsername('');setPhoneContactMatches([]);setPeerLastReadAt(null);setActive(chat);
+      setAddOpen(false);setContactUsername('');setPhoneContactMatches([]);setPeerLastReadAt(null);setActive(chat);setTab('Chats');
     }catch(e:any){
       Alert.alert('Could not find contact',e?.message||'Check the username, email or phone number and try again.');
     }finally{setAdding(false);}
