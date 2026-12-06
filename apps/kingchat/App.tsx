@@ -4035,7 +4035,7 @@ function GuftinApp() {
     try{
       const productQuery=supabase.from('kc_business_products').select('id,owner_id,title,description,price,currency_code,availability,image_path,is_published,created_at,updated_at').order('created_at',{ascending:false}).limit(100);
       if(ownerId!==officialOwnerId)productQuery.eq('owner_id',ownerId);
-      if(ownerId!==session?.user?.id)productQuery.eq('is_published',true);
+      if(ownerId===officialOwnerId||ownerId!==session?.user?.id)productQuery.eq('is_published',true);
       const [profileResult,productsResult]=await Promise.all([
         supabase.from('kc_business_profiles').select('user_id,store_name,description,contact_email,contact_phone,contact_username,currency_code,logo_path,tagline').eq('user_id',ownerId).maybeSingle(),productQuery
       ]);
@@ -4132,6 +4132,7 @@ function GuftinApp() {
       const logoUrl=logoPath?await getSignedBusinessMediaUrl(logoPath):null;
       setMyBusinessProfile({...data,logo_signed_url:logoUrl});setBusinessLogoAsset(null);setBusinessSetupOpen(false);
       await loadUpdatesHub();
+      if(selectedBusinessStore?.user_id===officialOwnerId)await openBusinessStore(officialOwnerId);
       Alert.alert('Business profile saved','Your Guftin business profile is now saved.');
     }catch(e:any){Alert.alert('Business profile not saved',e?.message||'Please try again.');}finally{setBusinessBusy(false);}
   };
