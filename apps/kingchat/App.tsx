@@ -3880,7 +3880,7 @@ function GuftinApp() {
       const productsWithImages=await Promise.all((pr.data||[]).map(async(row:any)=>({...row,seller_profile:sellerProfilesById.get(row.owner_id)||null,image_signed_url:row.image_path?await cacheBusinessImage(row.image_path,'product-'+row.id+'-'+row.image_path.split('/').pop()):null})));
       const myProfile=bp.data?{...bp.data,logo_signed_url:bp.data.logo_path?await cacheBusinessImage(bp.data.logo_path,'store-'+bp.data.user_id+'-'+bp.data.logo_path.split('/').pop()):null}:null;
       setHubBusinessProducts(productsWithImages);setMyBusinessProfile(myProfile);
-      void AsyncStorage.setItem(hubCacheKey,JSON.stringify({communities,products:productsWithImages,stores:storesWithLogos,myProfile})).catch(()=>{});
+      void AsyncStorage.setItem(hubCacheKey,JSON.stringify({communities,products:productsWithImages,stores:storesWithLogos.filter((store:any)=>store.user_id!==officialOwnerId),myProfile})).catch(()=>{});
     }catch(e:any){console.warn('Updates hub load:',e?.message||e);}finally{setHubLoading(false);}
   },[session?.user?.id,cacheBusinessImage]);
   const loadCommunityDetails=async(community:any)=>{
