@@ -1072,6 +1072,8 @@ function GuftinApp() {
   const [holoEventDate,setHoloEventDate]=useState('');
   const [pendingNotificationConversation,setPendingNotificationConversation]=useState<string|null>(null);
   const [messages,setMessages]=useState<Record<string,Message[]>>({});
+  const [selectedMessage,setSelectedMessage]=useState<Message|null>(null);
+  const [messageReactions,setMessageReactions]=useState<Record<string,any[]>>({});
   const [peerLastReadAt,setPeerLastReadAt]=useState<string|null>(null);
   const activeConversationIdRef=useRef<string|null>(null);
   const activeConversationKindRef=useRef<string|null>(null);
@@ -2768,6 +2770,23 @@ function GuftinApp() {
     else{setGroupPolls([]);setGroupEvents([]);}
   },[active?.id,active?.kind,deviceIdentity?.deviceId,session?.user?.id]);
 
+  const MESSAGE_REACTION_CHOICES=['❤️','😂','👍','😮','🔥','👏','🎉','✨','🥳','💯'];
+  useEffect(()=>{
+    if(!active?.id||!session?.user?.id)return;
+    const ids=(messages[active.id]||[]).filter(m=>!m.pending&&!m.deleted_at).map(m=>m.id);
+    if(!ids.length){setMessageReactions({});return;}
+    let mounted=true;
+    const refresh=async()=>{const {data,error}=await supabase.from('kc_message_reactions').select('id,message_id,user_id,reaction').in('message_id',ids);if(!mounted||error)return;const grouped:Record<string,any[]>={};for(const row of data||[])(grouped[row.message_id]??=[]).push(row);setMessageReactions(grouped);};
+    void refresh();
+    const realtime=supabase.channel('guftin-message-reactions-'+active.id).on('postgres_changes',{event:'*',schema:'public',table:'kc_message_reactions',filter:'conversation_id=eq.'+active.id},()=>void refresh()).subscribe();
+    return()=>{mounted=false;void supabase.removeChannel(realtime);};
+  },[active?.id,session?.user?.id,(messages[active?.id||'']||[]).map(m=>m.id).join('|')]);
+  const toggleMessageReaction=async(item:Message,reaction:string)=>{
+    if(!session?.user?.id||!item?.id||item.pending||item.deleted_at)return;
+    const existing=(messageReactions[item.id]||[]).find(row=>row.user_id===session.user.id&&row.reaction===reaction);
+    if(existing){const {error}=await supabase.from('kc_message_reactions').delete().eq('id',existing.id).eq('user_id',session.user.id);if(error){Alert.alert('Reaction not removed',error.message);return;}setMessageReactions(prev=>({...prev,[item.id]:(prev[item.id]||[]).filter(row=>row.id!==existing.id)}));}
+    else{const {data,error}=await supabase.from('kc_message_reactions').insert({conversation_id:item.conversation_id,message_id:item.id,user_id:session.user.id,reaction}).select('id,message_id,user_id,reaction').single();if(error){Alert.alert('Reaction not sent',error.message);return;}setMessageReactions(prev=>({...prev,[item.id]:[...(prev[item.id]||[]),data]}));}
+  };
   const deleteMessage=async(item:Message)=>{
     if(!session)return;
     const hideForMe=async()=>{
@@ -6853,6 +6872,8 @@ function GuftinApp() {
             {timeLabel(item.created_at)}{item.edited_at?' · Edited':''}{item.pending?(mediaTransferStatus[item.id]?' · '+mediaTransferStatus[item.id]:isOnline?' · Sending…':' · Queued offline'):item.mine ? " · " + (showReadReceipts && peerLastReadAt && new Date(peerLastReadAt).getTime() >= new Date(item.created_at).getTime() ? "✓✓ Read" : deliveredByMessage[item.id] ? "✓✓ Delivered" : "✓ Sent") : ""}
           </Text>
           {item.pending?<Btn onPress={()=>{void flushPendingMessagesRef.current?.(true);void flushPendingMediaRef.current?.(true);}} style={{marginTop:6,alignSelf:'flex-end',paddingHorizontal:10,paddingVertical:5,borderRadius:9,backgroundColor:C.mint}}><Text style={{fontSize:10,color:C.green,fontWeight:'900'}}>↻ Retry sending</Text></Btn>:null}
+          {!item.pending&&!item.deleted_at?<View style={{flexDirection:'row',flexWrap:'wrap',gap:5,marginTop:8,justifyContent:item.mine?'flex-end':'flex-start'}}>{Object.entries((messageReactions[item.id]||[]).reduce((acc:any,row:any)=>{acc[row.reaction]=(acc[row.reaction]||0)+1;return acc;},{})).map(([emoji,count]:any)=><Btn key={emoji} onPress={()=>void toggleMessageReaction(item,emoji)} style={{paddingHorizontal:8,paddingVertical:4,borderRadius:13,backgroundColor:(messageReactions[item.id]||[]).some(row=>row.user_id===session?.user?.id&&row.reaction===emoji)?'#d8f5e5':C.paper,borderWidth:1,borderColor:C.line}}><Text style={{fontSize:12}}>{emoji} {count}</Text></Btn>)}</View>:null}
+          {selectedMessage?.id===item.id&&!item.pending&&!item.deleted_at?<View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:9,paddingTop:8,borderTopWidth:1,borderColor:C.line}}>{MESSAGE_REACTION_CHOICES.map(emoji=><Btn key={emoji} onPress={()=>void toggleMessageReaction(item,emoji)} style={{width:31,height:31,borderRadius:16,backgroundColor:C.paper,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:19}}>{emoji}</Text></Btn>)}</View>:null}
         </TouchableOpacity>}/>
       <View style={{paddingHorizontal:10,paddingVertical:10,backgroundColor:'#fff',borderTopLeftRadius:24,borderTopRightRadius:24,borderTopWidth:1,borderColor:'#eee8df',elevation:6,shadowColor:'#8c806c',shadowOpacity:.12,shadowRadius:8,shadowOffset:{width:0,height:-3}}}>
         {officialReadOnly
@@ -7022,10 +7043,12 @@ function GuftinApp() {
     </KeyboardAvoidingView>;
   }
 
-  const searchableChannels=channels.filter(channel=>channel.owner_id===session?.user?.id||channel.is_public===true||channel.isFollowing);
   const channelQuery=channelSearch.trim().toLowerCase();
-  const ownChannels=searchableChannels.filter(channel=>channel.owner_id===session?.user?.id&&(!channelQuery||[channel.title,channel.handle,channel.description].some(value=>String(value||'').toLowerCase().includes(channelQuery))));
-  const discoverChannels=searchableChannels.filter(channel=>channel.owner_id!==session?.user?.id&&(!channelQuery||[channel.title,channel.handle,channel.description].some(value=>String(value||'').toLowerCase().includes(channelQuery))));
+  const matchesChannelQuery=(channel:any)=>!channelQuery||[channel.title,channel.handle,channel.description].some(value=>String(value||'').toLowerCase().includes(channelQuery));
+  const ownChannels=channels.filter(channel=>channel.owner_id===session?.user?.id&&matchesChannelQuery(channel));
+  const followedChannels=channels.filter(channel=>channel.owner_id!==session?.user?.id&&channel.isFollowing&&matchesChannelQuery(channel));
+  const publicChannels=channels.filter(channel=>channel.owner_id!==session?.user?.id&&channel.is_public===true&&!channel.isFollowing&&matchesChannelQuery(channel));
+  const discoverChannels=channelQuery?publicChannels:publicChannels.slice(0,6);
 
   return <SafeAreaView edges={tab==='Magic'?['top','left','right','bottom']:['top','left','right']} style={{flex:1,backgroundColor:C.paper}}>
     <StatusBar barStyle={tab==='Chats'?'light-content':'dark-content'} backgroundColor={tab==='Chats'?'#087e55':C.paper}/>
@@ -7126,10 +7149,14 @@ function GuftinApp() {
           <Btn onPress={()=>setChannelCreateOpen(true)} style={{backgroundColor:C.green,padding:10,borderRadius:11}}><Text style={{color:'#fff',fontWeight:'900'}}>＋ Create</Text></Btn>
         </View>
       </View>
-      <TextInput value={channelSearch} onChangeText={setChannelSearch} placeholder="Search public channels..." autoCapitalize="none" style={{backgroundColor:C.paper,borderRadius:13,padding:13,color:C.ink,marginBottom:10}}/>
+      <TextInput value={channelSearch} onChangeText={setChannelSearch} placeholder="Search all public channels..." autoCapitalize="none" style={{backgroundColor:C.paper,borderRadius:13,padding:13,color:C.ink,marginBottom:10}}/>
       {channelsLoading&&channels.length===0?<Text style={{color:C.muted,padding:8}}>Loading channels…</Text>:null}
-      {ownChannels.map(channel=><View key={channel.conversation_id} style={{backgroundColor:C.white,borderRadius:15,padding:12,marginBottom:8,borderWidth:1,borderColor:C.line}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Avatar label={initials(channel.title||'C')} color={C.green} size={43} uri={channel.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'My channel'}</Text>{channel.is_official&&channel.owner_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text style={{fontSize:10,color:C.muted}}>{channel.is_public?'Public':'Private'} · Owner</Text></View><Btn onPress={()=>void shareChannelInvite(channel)} style={{padding:9,backgroundColor:C.mint,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900'}}>Invite</Text></Btn><Btn onPress={()=>openChannelChat(channel)} style={{padding:9,backgroundColor:C.paper,borderRadius:10}}><Text style={{color:C.green,fontWeight:'900'}}>Open</Text></Btn></View></View>)}
-      {discoverChannels.map(channel=><View key={channel.conversation_id} style={{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:C.white,padding:11,borderRadius:14,marginBottom:7}}><Avatar label={initials(channel.title||'C')} color={C.green} size={42} uri={channel.logo_signed_url}/><View style={{flex:1}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'Guftin channel'}</Text>{channel.is_official&&channel.owner_id===officialOwnerId?<OfficialTickBadge/>:null}</View><Text numberOfLines={2} style={{fontSize:10,color:C.muted}}>{channel.description||'Public channel'}</Text></View>{channel.isFollowing?<Btn onPress={()=>openChannelChat(channel)}><Text style={{color:C.green,fontWeight:'900'}}>Open</Text></Btn>:<Btn disabled={channelBusy} onPress={()=>void followPublicChannel(channel)} style={{padding:9,backgroundColor:C.green,borderRadius:10}}><Text style={{color:'#fff',fontWeight:'900'}}>Follow</Text></Btn>}</View>)}
+      {ownChannels.length?<Text style={{fontSize:15,fontWeight:'900',color:C.ink,marginTop:8,marginBottom:8}}>Your channels</Text>:null}
+      {ownChannels.map(channel=><Btn key={channel.conversation_id} onPress={()=>openChannelChat(channel)} style={{width:'100%',flexDirection:'row',alignItems:'center',gap:10,backgroundColor:C.white,padding:12,borderRadius:15,marginBottom:8,borderWidth:1,borderColor:C.line}}><Avatar label={initials(channel.title||'C')} color={C.green} size={43} uri={channel.logo_signed_url}/><View style={{flex:1,alignItems:'flex-start'}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'My channel'}</Text><Text style={{fontSize:10,color:C.muted}}>{channel.is_public?'Public':'Private'} · Owner</Text></View><Text style={{fontSize:21,color:C.green}}>›</Text></Btn>)}
+      {followedChannels.length?<Text style={{fontSize:15,fontWeight:'900',color:C.ink,marginTop:12,marginBottom:8}}>Following</Text>:null}
+      {followedChannels.map(channel=><Btn key={channel.conversation_id} onPress={()=>openChannelChat(channel)} style={{width:'100%',flexDirection:'row',alignItems:'center',gap:10,backgroundColor:C.white,padding:11,borderRadius:14,marginBottom:7}}><Avatar label={initials(channel.title||'C')} color={C.green} size={42} uri={channel.logo_signed_url}/><View style={{flex:1,alignItems:'flex-start'}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'Guftin channel'}</Text><Text numberOfLines={1} style={{fontSize:10,color:C.muted}}>{channel.description||'Following channel'}</Text></View><Text style={{fontSize:11,color:C.green,fontWeight:'900'}}>Following</Text></Btn>)}
+      {discoverChannels.length?<Text style={{fontSize:15,fontWeight:'900',color:C.ink,marginTop:12,marginBottom:8}}>Discover public channels</Text>:null}
+      {discoverChannels.map(channel=><Btn key={channel.conversation_id} onPress={()=>openChannelChat(channel)} style={{width:'100%',flexDirection:'row',alignItems:'center',gap:10,backgroundColor:C.white,padding:11,borderRadius:14,marginBottom:7}}><Avatar label={initials(channel.title||'C')} color={C.green} size={42} uri={channel.logo_signed_url}/><View style={{flex:1,alignItems:'flex-start'}}><Text style={{fontWeight:'900',color:C.ink}}>{channel.title||'Guftin channel'}</Text><Text numberOfLines={2} style={{fontSize:10,color:C.muted}}>{channel.description||'Public channel'}</Text></View><Text style={{fontSize:21,color:C.green}}>›</Text></Btn>)}
       {!channelsLoading&&!ownChannels.length&&!discoverChannels.length?<Text style={{color:C.muted,textAlign:'center',padding:24}}>No channels found yet. Create one or search for a public channel.</Text>:null}
       <Text style={{fontSize:10,color:C.muted,marginTop:6}}>Channel broadcasts are separate from private encrypted chats.</Text>
     </ScrollView>:null}
