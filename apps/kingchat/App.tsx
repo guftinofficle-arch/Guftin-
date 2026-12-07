@@ -1189,6 +1189,7 @@ function GuftinApp() {
   const [chatOptionsTarget,setChatOptionsTarget]=useState<Chat|null>(null);
   const [chatOptionsMode,setChatOptionsMode]=useState<'full'|'longPress'>('full');
   const [chatOptionsAnchor,setChatOptionsAnchor]=useState<{x:number;y:number}|null>(null);
+  const [officialMessageAccessOpen,setOfficialMessageAccessOpen]=useState(false);
   const [forwardingMessage,setForwardingMessage]=useState<Message|null>(null);
   const [forwardPickerOpen,setForwardPickerOpen]=useState(false);
   const [forwardSearch,setForwardSearch]=useState('');
@@ -3793,7 +3794,7 @@ function GuftinApp() {
     if(canManageOfficialBadges)void loadOfficialBadgeApplications();
   },[session?.user?.id,canManageOfficialBadges,officialOwnerId,isOnline]);
 
-  const toggleOfficialApiCommunication=async(chat:Chat)=>{
+  const toggleOfficialApiCommunication=async(chat:Chat,silent=false)=>{
     if(!session?.user?.id||session.user.id!==officialOwnerId||!chat.isOfficialDirect)return;
     const enabled=!chat.officialApiEnabled;
     try{
@@ -3803,7 +3804,7 @@ function GuftinApp() {
       if(error)throw error;
       const nextEnabled=data===true;
       setChats(previous=>previous.map(item=>item.id===chat.id?{...item,officialApiEnabled:nextEnabled}:item));
-      Alert.alert('API Communication',nextEnabled
+      if(!silent)Alert.alert('API Communication',nextEnabled
         ?'ON — This member can now reply to Guftin Official. You can always send messages to them.'
         :'OFF — This member cannot reply to Guftin Official. You can still send messages to them.');
     }catch(error:any){
@@ -6961,7 +6962,6 @@ function GuftinApp() {
         <Btn onPress={()=>active.kind==='channel'?showChannelOptions():void openChatDetails()} style={{flex:1,minWidth:0,marginLeft:8,marginRight:4,alignItems:'flex-start',justifyContent:'center'}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:4,width:'100%'}}><Text numberOfLines={1} ellipsizeMode="tail" style={{fontWeight:'600',fontSize:16,lineHeight:20,color:'#fff',flex:1,flexShrink:1}}>{active.name}</Text>{active.isOfficial||active.isOfficialBadge?<OfficialTickBadge/>:active.isVerified?<VerifiedBadge label="Verified channel"/>:null}</View>
         </Btn>
-        {active.kind!=='channel'&&active.kind!=='announcement'&&!active.isSelfChat&&!active.isOfficialDirect?<Btn onPress={()=>{setHoloSourceChat({id:active.id,kind:active.kind,name:active.name});setHoloName(active.name+' Space');setHoloView('create');setTab('HoloSpace');}} style={{backgroundColor:'#073e3b',borderRadius:13,width:37,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#65e9c0',marginRight:2}}><Text style={{fontSize:18,color:'#a4ffe0'}}>◎</Text><Text style={{fontSize:8,fontWeight:'900',color:'#a4ffe0'}}>HOLO</Text></Btn>:null}
 
         {['direct','group'].includes(active.kind)&&!active.isSelfChat?(outgoingCall?<Btn onPress={()=>void endCall(outgoingCall.id)} style={{backgroundColor:'#fde8e8',borderRadius:13,width:40,height:40,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#f3c6c6'}}><Text style={{fontSize:10,fontWeight:'900',color:C.red}}>End</Text></Btn>:<Btn accessibilityRole="button" accessibilityLabel="Call options" disabled={callBusy} onPress={()=>setCallMenuOpen(true)} style={{backgroundColor:'#c91738',borderRadius:22,width:44,height:44,alignItems:'center',justifyContent:'center',opacity:callBusy?0.5:1,borderWidth:1.5,borderColor:'#ffd27c',marginLeft:2,elevation:4,shadowColor:'#7f1028',shadowOpacity:.22,shadowRadius:5,shadowOffset:{width:0,height:2}}}><PremiumCallIcon type="voice" size={30}/></Btn>):null}
         <Btn onPress={()=>{if(active.kind==='channel')showChannelOptions();else{setChatOptionsMode('full');setChatOptionsTarget(active);setChatOptionsOpen(true);}}} style={{width:35,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:'#ffffff20',marginLeft:3}}><Text style={{fontSize:23,fontWeight:'800',color:'#fff'}}>⋮</Text></Btn>
@@ -7152,12 +7152,10 @@ function GuftinApp() {
         <View style={{width:270,maxWidth:'88%',maxHeight:'78%',backgroundColor:'#fffdf8',borderRadius:21,padding:9,borderWidth:1,borderColor:'#e6f2e9',elevation:22,shadowColor:'#064b32',shadowOpacity:.25,shadowRadius:20,shadowOffset:{width:0,height:9}}}>
           <ScrollView showsVerticalScrollIndicator={false}>
             {(chatOptionsMode==='longPress'?[
-              {label:'Chat Lock',icon:'▣',run:()=>chatOptionsChat&&openChatPinSettings(chatOptionsChat)},
-              {label:'Share Chat Link',icon:'↗',run:()=>chatOptionsChat&&void shareChatLink(chatOptionsChat)},
-              ...(!chatOptionsChat?.isOfficial?[{label:'Delete Chat',icon:'▤',run:()=>chatOptionsChat&&Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat)}])}]:[]),
-              ...(chatOptionsChat?.isOfficialDirect&&session?.user?.id===officialOwnerId?[{label:'Official Chat Replies · '+(chatOptionsChat.officialApiEnabled?'ON':'OFF'),icon:'✓',run:()=>void toggleOfficialApiCommunication(chatOptionsChat)}]:[]),
-              ...(chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isOfficialDirect&&!chatOptionsChat?.isSelfChat?[{label:'Block Contact',icon:'⊘',run:()=>chatOptionsChat&&Alert.alert('Block this contact?','They will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(chatOptionsChat)}])}]:[]),
-              ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[])
+              ...(!chatOptionsChat?.isOfficial&&chatOptionsChat?.kind!=='community_hub'?[{label:'Delete Chat',icon:'▤',run:()=>chatOptionsChat&&Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat)}])}]:[]),
+              ...(chatOptionsChat?.kind!=='community_hub'?[{label:'Lock Chat',icon:'▣',run:()=>chatOptionsChat&&openChatPinSettings(chatOptionsChat)}]:[]),
+              ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:(chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick')+' · Official',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[]),
+              ...(canManageOfficialBadges?[{label:'Who can message me?',icon:'✉',run:()=>setOfficialMessageAccessOpen(true)}]:[])
             ]:[
               {label:'Chat info',icon:'ⓘ',run:()=>chatOptionsChat?.kind==='community_hub'?void openChat(chatOptionsChat):void openChatDetails(chatOptionsChat||undefined)},
               ...(chatOptionsChat?.kind!=='channel'&&!chatOptionsChat?.isOfficialDirect || (chatOptionsChat?.isOfficialDirect&&session?.user?.id===officialOwnerId&&chatOptionsChat?.officialApiEnabled)?[{label:'Schedule message',icon:'◷',run:()=>{setScheduleDraft(draft);const d=new Date(Date.now()+60*60*1000);const pad=(v:number)=>String(v).padStart(2,'0');setScheduleAtInput(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`);setScheduleComposerOpen(true);}}]:[]),
@@ -7178,6 +7176,32 @@ function GuftinApp() {
           </ScrollView>
         </View>
       </ChatOptionsPopover>
+      <DismissibleModal visible={officialMessageAccessOpen} transparent animationType="fade" onRequestClose={()=>setOfficialMessageAccessOpen(false)}>
+        <View style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:18}}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close Official message permissions" activeOpacity={1} onPress={()=>setOfficialMessageAccessOpen(false)} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>
+          <View style={{backgroundColor:C.white,borderRadius:22,padding:16,maxHeight:'78%',borderWidth:1,borderColor:C.line,elevation:20}}>
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:7}}>
+              <Text style={{fontSize:16,fontWeight:'900',color:C.ink,flex:1}}>Who can message Guftin Official?</Text>
+              <Btn onPress={()=>setOfficialMessageAccessOpen(false)} style={{paddingHorizontal:10,paddingVertical:5}}><Text style={{fontSize:20,color:C.muted}}>×</Text></Btn>
+            </View>
+            <Text style={{fontSize:11,color:C.muted,lineHeight:17,marginBottom:10}}>Turn replies ON for people who are allowed to send messages in their Guftin Official chat. OFF keeps their reply permission disabled. Guftin Official can still send messages.</Text>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              {chats.filter((item:any)=>item.isOfficialDirect).length?chats.filter((item:any)=>item.isOfficialDirect).map((item:any)=>(
+                <View key={item.id} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:10,borderBottomWidth:1,borderColor:C.line}}>
+                  <Avatar label={item.avatar||initials(item.name||'G')} color={item.color||C.green} size={42} uri={item.avatarUrl}/>
+                  <View style={{flex:1,minWidth:0}}>
+                    <Text numberOfLines={1} style={{fontSize:12,fontWeight:'900',color:C.ink}}>{item.name||'Guftin member'}</Text>
+                    <Text style={{fontSize:10,color:C.muted,marginTop:3}}>{item.officialApiEnabled?'Can reply to Guftin Official':'Reply permission is OFF'}</Text>
+                  </View>
+                  <Btn disabled={!isOnline} onPress={()=>void toggleOfficialApiCommunication(item,true)} style={{paddingHorizontal:12,paddingVertical:8,borderRadius:12,backgroundColor:item.officialApiEnabled?C.mint:C.paper,borderWidth:1,borderColor:item.officialApiEnabled?'#a8dfbf':C.line}}>
+                    <Text style={{fontSize:10,fontWeight:'900',color:item.officialApiEnabled?C.green:C.ink}}>{item.officialApiEnabled?'ON':'OFF'}</Text>
+                  </Btn>
+                </View>
+              )):<View style={{padding:22,alignItems:'center'}}><Text style={{fontSize:12,color:C.muted,textAlign:'center'}}>No Guftin Official member chats are available yet.</Text></View>}
+            </ScrollView>
+          </View>
+        </View>
+      </DismissibleModal>
       <DismissibleModal visible={forwardPickerOpen} transparent animationType="fade" onRequestClose={()=>{setForwardPickerOpen(false);setForwardingMessage(null);}}>
         <View style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:18}}>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close forward picker" onPress={()=>{setForwardPickerOpen(false);setForwardingMessage(null);}} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>
