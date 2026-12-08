@@ -3407,7 +3407,7 @@ function GuftinApp() {
     }else{
       // Fetch the newest 200 messages, then reverse them for chronological rendering.
       const result=await supabase.from('kc_messages')
-        .select('id,conversation_id,sender_id,body,message_type,attachment_url,created_at,edited_at,deleted_at')
+        .select('id,conversation_id,sender_id,body,message_type,attachment_url,created_at,edited_at,deleted_at,expires_at')
         .eq('conversation_id',conversationId)
         .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(200);
       if(result.error){if(!isConnectivityFailure(result.error))Alert.alert('Messages could not load',result.error.message);scrollChatToLatest();return;}
@@ -7320,7 +7320,6 @@ function GuftinApp() {
               <Text style={{fontSize:13,color:'#203b32',fontWeight:'700',flex:1}}>{item.label}</Text>
               {item.label==='More'?<Text style={{fontSize:20,color:'#789087'}}>›</Text>:null}
             </Btn>)}
-</Btn>)}
           </ScrollView>
         </View>
       </ChatOptionsPopover>
