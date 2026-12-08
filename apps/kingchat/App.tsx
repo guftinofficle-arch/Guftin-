@@ -3989,7 +3989,7 @@ function GuftinApp() {
   const toggleChatNotifications=async(chat:Chat)=>{
     if(!isGuftinUuid(chat.id)){Alert.alert('Notifications','Open this conversation online before changing its notification settings.');return;}
     try{
-      const currentPreferences=await upgrade20.getChatPreferences(chat.id);
+      const currentPreferences:any=await upgrade20.getChatPreferences(chat.id);
       const nextEnabled=currentPreferences?.notifications_enabled===false;
       await upgrade20.saveChatPreferences(chat.id,{notifications_enabled:nextEnabled});
       setChatNotificationsMuted(!nextEnabled);
