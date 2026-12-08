@@ -3946,11 +3946,13 @@ function GuftinApp() {
       }
       if(!rows.length){Alert.alert('Nothing to export','This chat has no available messages to export on this device.');return;}
       const memberNames=new Map<string,string>();
-      const {data:memberRows}=await supabase.from('kc_conversation_members').select('user_id').eq('conversation_id',chat.id);
-      const ids=(memberRows||[]).map((item:any)=>item.user_id).filter(Boolean);
-      if(ids.length){
-        const {data:profiles}=await supabase.from('kc_profiles').select('id,display_name,username').in('id',ids);
-        (profiles||[]).forEach((profile:any)=>memberNames.set(profile.id,profile.display_name||profile.username||'Guftin member'));
+      if(isOnline&&isGuftinUuid(chat.id)){
+        const {data:memberRows}=await supabase.from('kc_conversation_members').select('user_id').eq('conversation_id',chat.id);
+        const ids=(memberRows||[]).map((item:any)=>item.user_id).filter(Boolean);
+        if(ids.length){
+          const {data:profiles}=await supabase.from('kc_profiles').select('id,display_name,username').in('id',ids);
+          (profiles||[]).forEach((profile:any)=>memberNames.set(profile.id,profile.display_name||profile.username||'Guftin member'));
+        }
       }
       const lines=[`Guftin chat export: ${chat.name}`,`Exported: ${new Date().toLocaleString()}`,`Messages: ${rows.length}`,''];
       for(const row of rows){
@@ -3969,7 +3971,7 @@ function GuftinApp() {
       }
       const safeName=chat.name.replace(/[^a-z0-9-_]+/gi,'_').slice(0,48)||'chat';
       const file=new File(Paths.cache,`guftin-chat-${safeName}-${Date.now()}.txt`);
-      if(file.exists)file.delete();file.create();await file.write(lines.join('\\n'));
+      if(file.exists)file.delete();file.create();await file.write(lines.join('\n'));
       const available=await Sharing.isAvailableAsync();
       if(!available){Alert.alert('Export unavailable','The Android sharing service is not available on this device.');return;}
       await Sharing.shareAsync(file.uri,{mimeType:'text/plain',dialogTitle:`Export ${chat.name}`});
