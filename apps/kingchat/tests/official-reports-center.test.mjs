@@ -20,7 +20,9 @@ describe('Guftin Official private reports center', () => {
   });
 
   it('only recognizes the owner of the verified Guftin Official channel', () => {
-    assert.match(migration, /create or replace function public\.kc_is_guftin_official_owner\(\)/i);
+    assert.match(migration, /create schema if not exists private/i);
+    assert.match(migration, /grant usage on schema private to authenticated/i);
+    assert.match(migration, /create or replace function private\.kc_is_guftin_official_owner\(\)/i);
     assert.match(migration, /c\.handle = 'guftin-official'/i);
     assert.match(migration, /c\.is_official = true/i);
     assert.match(migration, /c\.owner_id = \(select auth\.uid\(\)\)/i);
@@ -30,8 +32,8 @@ describe('Guftin Official private reports center', () => {
   it('keeps report reads private and grants Official-owner-only moderation', () => {
     assert.match(migration, /reporter_id = \(select auth\.uid\(\)\)/i);
     assert.match(migration, /or target_user_id = \(select auth\.uid\(\)\)/i);
-    assert.match(migration, /or public\.kc_is_guftin_official_owner\(\)/i);
-    assert.match(migration, /create policy kc_spam_reports_official_update[\s\S]*using \(public\.kc_is_guftin_official_owner\(\)\)[\s\S]*with check \(public\.kc_is_guftin_official_owner\(\)\)/i);
+    assert.match(migration, /or private\.kc_is_guftin_official_owner\(\)/i);
+    assert.match(migration, /create policy kc_spam_reports_official_update[\s\S]*using \(private\.kc_is_guftin_official_owner\(\)\)[\s\S]*with check \(private\.kc_is_guftin_official_owner\(\)\)/i);
   });
 
   it('gates the Official Reports menu item to the verified owner account', () => {
