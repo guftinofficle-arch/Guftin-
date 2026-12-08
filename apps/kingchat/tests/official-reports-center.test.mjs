@@ -50,11 +50,11 @@ describe('Guftin Official private reports center', () => {
     assert.match(profileLookupMigration, /private\.kc_is_guftin_official_owner\(\)/i);
     assert.match(profileLookupMigration, /create or replace function public\.kc_official_report_profiles\(p_user_ids uuid\[\]\)[\s\S]*security invoker/i);
     assert.match(profileLookupMigration, /returns table \([\s\S]*id uuid,[\s\S]*display_name text,[\s\S]*username text[\s\S]*\)/i);
-    const exposedProfileFields = profileLookupMigration.match(/returns table\\s*\\(([^)]*)\\)/i)?.[1] || '';
+    const exposedProfileFields = profileLookupMigration.match(/returns table\s*\(([^)]*)\)/i)?.[1] || '';
     assert.match(exposedProfileFields, /id uuid/i);
     assert.match(exposedProfileFields, /display_name text/i);
     assert.match(exposedProfileFields, /username text/i);
-    assert.doesNotMatch(exposedProfileFields, /\\b(phone|about|email)\\b/i);
+    assert.doesNotMatch(exposedProfileFields, /\b(phone|about|email)\b/i);
     assert.match(profileLookupMigration, /revoke all on function private\.kc_official_report_profiles\(uuid\[\]\) from public, anon, authenticated/i);
     assert.match(profileLookupMigration, /grant execute on function private\.kc_official_report_profiles\(uuid\[\]\) to authenticated/i);
   });
