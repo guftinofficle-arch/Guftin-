@@ -7346,7 +7346,7 @@ function GuftinApp() {
               </Btn>;
             })}
           </ScrollView>
-        </View>        </View>
+        </View>
       </ChatOptionsPopover>
       <DismissibleModal visible={chatThemeOpen} transparent animationType="fade" onRequestClose={()=>setChatThemeOpen(false)}>
         <View style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:20}}>
