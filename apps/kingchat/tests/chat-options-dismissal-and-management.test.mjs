@@ -64,4 +64,20 @@ describe('chat options dismissal and management', () => {
     assert.match(app, /Give Official Tick/);
     assert.match(app, /Remove Official Tick/);
   });
+
+  it('exposes WhatsApp-style chat overflow actions with working navigation and persisted settings', () => {
+    assert.match(app, /label:'New group'/);
+    assert.match(app, /label:'View contact'/);
+    assert.match(app, /label:'Search'/);
+    assert.match(app, /label:'Media, links and docs'/);
+    assert.match(app, /label:chatNotificationsMuted\?'Unmute notifications':'Mute notifications'/);
+    assert.match(app, /label:'Disappearing messages'/);
+    assert.match(app, /label:'Chat theme'/);
+    assert.match(app, /label:'More'/);
+    assert.match(app, /const toggleChatNotifications=async\(chat:Chat\)=>/);
+    assert.match(app, /const openDisappearingSettings=async\(chat:Chat\)=>/);
+    assert.match(app, /const saveDisappearingSettings=async\(\)=>/);
+    assert.match(app, /const applyChatTheme=async\(key:keyof typeof CHAT_THEME_PRESETS\)=>/);
+    assert.match(app, /initialSection=\{chatToolsInitialSection\}/);
+  });
 });
