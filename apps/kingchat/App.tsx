@@ -7260,7 +7260,7 @@ function GuftinApp() {
       </SafeAreaView>
     </View>:null}
 
-      <ChatOptionsPopover visible={chatOptionsOpen} onClose={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);}} topInset={insets.top} anchor={chatOptionsAnchor}>
+      <ChatOptionsPopover visible={chatOptionsOpen} onClose={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);setChatOptionsMode('full');}} topInset={insets.top} anchor={chatOptionsAnchor}>
         <View style={{width:342,maxWidth:'92%',maxHeight:'86%',backgroundColor:'#fbfdfb',borderRadius:26,overflow:'hidden',borderWidth:1,borderColor:'#cfe9d9',elevation:26,shadowColor:'#064b32',shadowOpacity:.30,shadowRadius:24,shadowOffset:{width:0,height:11}}}>
           <View style={{backgroundColor:'#087d50',paddingHorizontal:17,paddingTop:16,paddingBottom:15}}>
             <View style={{flexDirection:'row',alignItems:'center'}}>
