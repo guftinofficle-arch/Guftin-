@@ -6438,10 +6438,16 @@ function GuftinApp() {
           canViewGroupRoster=communityOwner?.owner_id===session.user.id;
         }
       }
-      const [{data:conversation,error:conversationError},{data:members,error:membersError}]=await Promise.all([
-        supabase.from('kc_conversations').select('id,kind,title,photo_url,created_at,created_by').eq('id',target.id).single(),
-        canViewGroupRoster?supabase.from('kc_conversation_members').select('user_id,role,joined_at').eq('conversation_id',target.id):Promise.resolve({data:[],error:null})
-      ]);
+      const {data:conversation,error:conversationError}=await supabase.from('kc_conversations')
+        .select('id,kind,title,photo_url,created_at,created_by').eq('id',target.id).single();
+      if(conversationError)throw conversationError;
+      const isGuftinOfficialAnnouncements=target.kind==='group'
+        &&conversation.created_by===officialOwnerId
+        &&/^guftin official\\s*[·•-]\\s*announcements$/i.test((conversation.title||'').trim());
+      if(isGuftinOfficialAnnouncements)canViewGroupRoster=session.user.id===officialOwnerId;
+      const {data:members,error:membersError}=canViewGroupRoster
+        ?await supabase.from('kc_conversation_members').select('user_id,role,joined_at').eq('conversation_id',target.id)
+        :{data:[],error:null};
       if(conversationError)throw conversationError;
       if(membersError)throw membersError;
       const ids=[...new Set((members||[]).map((member:any)=>member.user_id))] as string[];
@@ -7095,8 +7101,10 @@ function GuftinApp() {
         </View>
         {chatDetailsLoading?<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><GuftinLoader color={C.green}/><Text style={{color:C.muted,marginTop:10}}>Loading contact information…</Text></View>:chatDetails?<ScrollView contentContainerStyle={{padding:18,paddingBottom:34}}>
           <View style={{alignItems:'center',backgroundColor:C.white,borderRadius:22,padding:24,marginBottom:16}}>
-            <Avatar label={initials(chatDetails.conversation.kind==='group'?chatDetails.conversation.title:(chatDetails.members.find((member:any)=>member.user_id!==session.user.id)?.display_name||active.name||'G'))}
-              color={C.green} size={112} uri={chatDetails.conversation.kind==='group'?(chatDetails.conversation.photo_signed_url||undefined):(chatDetails.members.find((member:any)=>member.user_id!==session.user.id)?.avatar_signed_url||undefined)}/>
+            {chatDetails.conversation.kind==='group'&&chatDetails.conversation.created_by===officialOwnerId&&/^guftin official\\s*[·•-]\\s*announcements$/i.test((chatDetails.conversation.title||'').trim())
+              ?<Image source={require('./assets/guftin-official-logo.webp')} style={{width:112,height:112,borderRadius:56}} resizeMode="cover"/>
+              :<Avatar label={initials(chatDetails.conversation.kind==='group'?chatDetails.conversation.title:(chatDetails.members.find((member:any)=>member.user_id!==session.user.id)?.display_name||active.name||'G'))}
+                color={C.green} size={112} uri={chatDetails.conversation.kind==='group'?(chatDetails.conversation.photo_signed_url||undefined):(chatDetails.members.find((member:any)=>member.user_id!==session.user.id)?.avatar_signed_url||undefined)}/>}
             <Text style={{fontSize:22,fontWeight:'900',color:C.ink,marginTop:15}}>{chatDetails.conversation.kind==='group'?chatDetails.conversation.title:(chatDetails.members.find((member:any)=>member.user_id!==session.user.id)?.display_name||active.name)}</Text>
             {chatDetails.conversation.kind==='group'?<Text style={{fontSize:12,color:C.muted,marginTop:5}}>{chatDetails.canViewRoster===false?'Community group · Members private':'Group conversation · '+chatDetails.members.length+' participants'}</Text>:(()=>{
               const person=chatDetails.members.find((member:any)=>member.user_id!==session.user.id)||{};
