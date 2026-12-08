@@ -33,7 +33,7 @@ describe('chat options dismissal and management', () => {
     assert.match(app, /setChatOptionsTarget\(active\);setChatOptionsOpen\(true\)/);
   });
 
-  it('restores Chat info, Chat Lock, Block, Delete Chat and Clear Chat actions', () => {
+  it('restores Chat info, Chat Lock, Block, Delete Chat and Clear Chat actions in the full menu', () => {
     assert.match(app, /label:'Chat info'/);
     assert.match(app, /label:'Chat Lock'/);
     assert.match(app, /label:'Block contact'/);
@@ -45,14 +45,15 @@ describe('chat options dismissal and management', () => {
     assert.match(app, /const hideChat=async\(chat:Chat\)=>/);
   });
 
-  it('opens the long-press menu beside the pressed row and includes the four requested actions', () => {
+  it('opens the four-action long-press menu beside the pressed row', () => {
     assert.match(app, /const openChatActions=\(item:Chat,event\?:any\)=>/);
     assert.ok(app.includes('onLongPress={(event:any)=>openChatActions(item,event)}'));
     assert.match(app, /setChatOptionsAnchor\(\{/);
-    assert.match(app, /label:'Chat Lock'/);
-    assert.match(app, /label:'Share Chat Link'/);
+    assert.match(app, /chatOptionsMode==='longPress'\?\[/);
     assert.match(app, /label:'Delete Chat'/);
-    assert.match(app, /label:'Block Contact'/);
+    assert.match(app, /label:'Lock Chat'/);
+    assert.match(app, /\+' · Official'/);
+    assert.match(app, /label:'Who can message me\?'/);
     assert.match(chatPopover, /anchor\?: \{ x:number; y:number \} \| null/);
     assert.match(chatPopover, /anchor\.x - 20/);
     assert.match(chatPopover, /anchor\.y - 24/);
