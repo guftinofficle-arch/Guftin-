@@ -39,7 +39,7 @@ describe('compact chat call menu', () => {
     assert.match(app, /numberOfLines=\{1\} ellipsizeMode="tail" style=\{\{fontWeight:'600',fontSize:16,lineHeight:20/);
     assert.match(app, /minHeight:82,backgroundColor:'#079b5b'/);
     assert.doesNotMatch(app, /TOOLS/);
-    assert.match(app, /label:'Chat tools',icon:'▦',run:\(\)=>setChatToolsOpen\(true\)/);
+    assert.match(app, /label:'Chat tools',icon:'▦',run:\(\)=>openChatToolsSection\('Search'\)/);
   });
 
   it('moves the composer with keyboard events and lets Back dismiss the keyboard first', () => {
