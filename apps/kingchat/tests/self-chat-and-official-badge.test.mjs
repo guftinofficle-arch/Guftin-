@@ -37,10 +37,12 @@ describe('Guftin You chat and Official identity badge', () => {
   });
 
   it('keeps self chat available for text and media but does not offer calls', () => {
-    assert.match(app, /if\(active\.isSelfChat\).*Calling unavailable/s);
-    assert.match(app, /active\.kind!=='announcement'&&!active\.isSelfChat/);
+    assert.match(app, /if\(active\.isSelfChat\)\{Alert\.alert\('Calling unavailable'/);
+    assert.match(app, /const sendText=async/);
     assert.match(app, /queueOfflineTextMessage/);
     assert.match(app, /E2EE_PREFIX/);
+    assert.match(app, /active\.kind!=='announcement'\? <Btn disabled=\{mediaPreparing\}/);
+    assert.match(app, /const sendPhotosVideos=async/);
   });
 
   it('renders the branded green serrated motif, blue tick and blue Official label', () => {
