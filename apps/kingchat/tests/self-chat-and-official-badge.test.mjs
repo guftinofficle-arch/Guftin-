@@ -42,6 +42,7 @@ describe('Guftin You chat and Official identity badge', () => {
     assert.match(app, /queueOfflineTextMessage/);
     assert.match(app, /E2EE_PREFIX/);
     assert.match(app, /active\.kind!=='announcement'\?<Btn disabled=\{mediaPreparing\} onPress=\{\(\)=>setAttachmentTrayOpen/);
+    assert.match(app, /\['direct','group'\]\.includes\(active\.kind\)&&!active\.isSelfChat/);
     assert.match(app, /const sendPhotosVideos=async/);
   });
 
