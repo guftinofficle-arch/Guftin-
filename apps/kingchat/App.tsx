@@ -1197,6 +1197,14 @@ function GuftinApp() {
   const [chatOptionsMode,setChatOptionsMode]=useState<'full'|'longPress'|'more'>('full');
   const [chatOptionsAnchor,setChatOptionsAnchor]=useState<{x:number;y:number}|null>(null);
   const [officialMessageAccessOpen,setOfficialMessageAccessOpen]=useState(false);
+  const [officialReportsPasswordOpen,setOfficialReportsPasswordOpen]=useState(false);
+  const [officialReportsPassword,setOfficialReportsPassword]=useState('');
+  const [officialReportsPasswordBusy,setOfficialReportsPasswordBusy]=useState(false);
+  const [officialReportsError,setOfficialReportsError]=useState('');
+  const [officialReportsOpen,setOfficialReportsOpen]=useState(false);
+  const [officialReportsLoading,setOfficialReportsLoading]=useState(false);
+  const [officialReports,setOfficialReports]=useState<any[]>([]);
+  const [officialReportProfiles,setOfficialReportProfiles]=useState<Record<string,any>>({});
   const [forwardingMessage,setForwardingMessage]=useState<Message|null>(null);
   const [forwardPickerOpen,setForwardPickerOpen]=useState(false);
   const [forwardSearch,setForwardSearch]=useState('');
@@ -2662,19 +2670,35 @@ function GuftinApp() {
     setFolderModalVisible(false);setFolderTitle('');setFolderTargetChat(null);
   };
 
-  const reportMessage=async(item:Message,reason:'spam'|'scam'|'harassment'|'impersonation'|'suspicious_link'|'other')=>{
+  const reportMessage=async(
+    item:Message,
+    reason:'spam'|'scam'|'harassment'|'impersonation'|'suspicious_link'|'other',
+    evidenceSnapshot:any[]=[]
+  )=>{
     if(!session?.user?.id||!item.sender_id||item.mine)return;
-    const {error}=await supabase.from('kc_spam_reports').insert({
-      reporter_id:session.user.id,
-      target_user_id:item.sender_id,
-      message_id:item.id,
-      reason
+    const safeSnapshot=(Array.isArray(evidenceSnapshot)?evidenceSnapshot:[]).slice(-10).map((entry:any)=>({
+      id:String(entry.id||'').slice(0,80),
+      sender_id:typeof entry.sender_id==='string'?entry.sender_id:null,
+      body:typeof entry.body==='string'?(entry.body.startsWith(E2EE_PREFIX)?'Encrypted message (content unavailable on this device)':entry.body.slice(0,1600)):null,
+      message_type:String(entry.message_type||'text').slice(0,24),
+      created_at:entry.created_at||null,
+      mine:entry.mine===true
+    })).filter((entry:any)=>entry.id);
+    if(!safeSnapshot.some((entry:any)=>entry.id===item.id))safeSnapshot.push({
+      id:item.id,sender_id:item.sender_id,
+      body:typeof item.body==='string'?(item.body.startsWith(E2EE_PREFIX)?'Encrypted message (content unavailable on this device)':item.body.slice(0,1600)):null,
+      message_type:item.message_type||'text',created_at:item.created_at||null,mine:false
     });
-    if(error){
-      Alert.alert('Report not sent',error.message||'Please try again.');
-      return;
-    }
-    Alert.alert('Report submitted','Thank you. This message has been reported for review.');
+    Alert.alert('Submit report for review?','Your report will include the selected message and up to 9 recent messages from this chat. Only the Guftin Official review team can view this evidence.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Submit report',onPress:()=>void (async()=>{
+        const {error}=await supabase.from('kc_spam_reports').insert({
+          reporter_id:session.user.id,target_user_id:item.sender_id,message_id:item.id,reason,evidence_snapshot:safeSnapshot
+        });
+        if(error){Alert.alert('Report not sent',error.message||'Please try again.');return;}
+        Alert.alert('Report submitted','Your report and the selected chat context have been sent for review.');
+      })()}
+    ]);
   };
 
   const reportCurrentChat=async(chat:Chat)=>{
@@ -2687,17 +2711,99 @@ function GuftinApp() {
       if(error)throw error;
       const latest=(data||[])[0];
       if(!latest?.id||!latest.sender_id){Alert.alert('Nothing to report','There is no recent message from another participant to attach to this report.');return;}
+      const visibleMessages=messages[chat.id]||[];
+      const evidenceSnapshot=visibleMessages.slice(-10).map((entry:any)=>({
+        id:entry.id,sender_id:entry.sender_id,body:entry.body,message_type:entry.message_type,
+        created_at:entry.created_at,mine:entry.mine===true
+      }));
+      const visibleReportedMessage=visibleMessages.find((entry:any)=>entry.id===latest.id);
+      const reportTarget=(visibleReportedMessage||latest) as Message;
       const reasons:any[]=[
-        {text:'Spam',onPress:()=>void reportMessage({...latest,mine:false} as Message,'spam')},
-        {text:'Scam or fraud',onPress:()=>void reportMessage({...latest,mine:false} as Message,'scam')},
-        {text:'Harassment',onPress:()=>void reportMessage({...latest,mine:false} as Message,'harassment')},
-        {text:'Impersonation',onPress:()=>void reportMessage({...latest,mine:false} as Message,'impersonation')},
-        {text:'Suspicious link',onPress:()=>void reportMessage({...latest,mine:false} as Message,'suspicious_link')},
-        {text:'Other',onPress:()=>void reportMessage({...latest,mine:false} as Message,'other')},
+        {text:'Spam',onPress:()=>void reportMessage({...reportTarget,mine:false},'spam',evidenceSnapshot)},
+        {text:'Scam or fraud',onPress:()=>void reportMessage({...reportTarget,mine:false},'scam',evidenceSnapshot)},
+        {text:'Harassment',onPress:()=>void reportMessage({...reportTarget,mine:false},'harassment',evidenceSnapshot)},
+        {text:'Impersonation',onPress:()=>void reportMessage({...reportTarget,mine:false},'impersonation',evidenceSnapshot)},
+        {text:'Suspicious link',onPress:()=>void reportMessage({...reportTarget,mine:false},'suspicious_link',evidenceSnapshot)},
+        {text:'Other',onPress:()=>void reportMessage({...reportTarget,mine:false},'other',evidenceSnapshot)},
         {text:'Cancel',style:'cancel'}
       ];
-      Alert.alert('Report conversation','Choose a reason. Guftin will attach the latest message received in this chat for review.',reasons);
+      Alert.alert('Report conversation','Choose a reason. The selected message and recent chat context are sent only after you confirm.',reasons);
     }catch(error:any){Alert.alert('Report unavailable',error?.message||'Please try again.');}
+  };
+
+  const loadOfficialReports=async()=>{
+    if(!canManageOfficialBadges||!officialOwnerId||session?.user?.id!==officialOwnerId)return;
+    setOfficialReportsLoading(true);setOfficialReportsError('');
+    try{
+      const {data,error}=await supabase.from('kc_spam_reports')
+        .select('id,reporter_id,target_user_id,message_id,reason,details,status,evidence_snapshot,created_at')
+        .order('created_at',{ascending:false}).limit(100);
+      if(error)throw error;
+      const rows=(data||[]) as any[];
+      const profileIds=[...new Set(rows.flatMap((row:any)=>[
+        row.reporter_id,row.target_user_id,
+        ...(Array.isArray(row.evidence_snapshot)?row.evidence_snapshot.map((entry:any)=>entry?.sender_id):[])
+      ]).filter((id:any)=>typeof id==='string'))] as string[];
+      const profileResult=profileIds.length
+        ?await supabase.from('kc_profiles').select('id,display_name,username,avatar_url').in('id',profileIds)
+        :{data:[],error:null};
+      if(profileResult.error)throw profileResult.error;
+      const profileMap:Record<string,any>={};
+      (profileResult.data||[]).forEach((row:any)=>{profileMap[row.id]=row;});
+      setOfficialReportProfiles(profileMap);setOfficialReports(rows);
+    }catch(error:any){setOfficialReportsError(error?.message||'Could not load reports.');setOfficialReports([]);}
+    finally{setOfficialReportsLoading(false);}
+  };
+
+  const openOfficialReportsGate=()=>{
+    if(!canManageOfficialBadges||!officialOwnerId||session?.user?.id!==officialOwnerId){
+      Alert.alert('Official access only','Only the verified Guftin Official owner can open this report center.');return;
+    }
+    setOfficialReportsPassword('');setOfficialReportsError('');setOfficialReportsPasswordOpen(true);
+  };
+
+  const unlockOfficialReports=async()=>{
+    if(!canManageOfficialBadges||!officialOwnerId||session?.user?.id!==officialOwnerId){
+      setOfficialReportsError('This setting is only available to the verified Guftin Official owner.');return;
+    }
+    if(!officialReportsPassword){setOfficialReportsError('Enter the Guftin Official account password.');return;}
+    if(officialReportsPasswordBusy)return;
+    setOfficialReportsPasswordBusy(true);setOfficialReportsError('');
+    const isolatedAuth=createIsolatedAuthClient();
+    try{
+      const {data,error}=await isolatedAuth.auth.signInWithPassword({email:'guftinofficle@gmail.com',password:officialReportsPassword});
+      if(error||data?.user?.id!==session.user.id||!data?.session?.access_token)throw new Error('The Guftin Official account password did not match.');
+      try{await isolatedAuth.auth.signOut();}catch{}
+      setOfficialReportsPasswordOpen(false);setOfficialReportsPassword('');setOfficialReportsError('');
+      setOfficialReportsOpen(true);await loadOfficialReports();
+    }catch(error:any){setOfficialReportsError(error?.message||'Could not verify the Official account password.');}
+    finally{try{await isolatedAuth.auth.signOut();}catch{}setOfficialReportsPasswordBusy(false);}
+  };
+
+  const updateOfficialReportStatus=async(reportId:string,status:'reviewing'|'resolved'|'dismissed')=>{
+    if(!canManageOfficialBadges||!officialOwnerId||session?.user?.id!==officialOwnerId)return;
+    try{
+      const {error}=await supabase.from('kc_spam_reports').update({status}).eq('id',reportId);
+      if(error)throw error;
+      setOfficialReports(rows=>rows.map(row=>row.id===reportId?{...row,status}:row));
+    }catch(error:any){Alert.alert('Report status not saved',error?.message||'Please try again.');}
+  };
+
+  const shareOfficialReport=async(report:any)=>{
+    const reporter=officialReportProfiles[report.reporter_id],target=officialReportProfiles[report.target_user_id];
+    const evidence=Array.isArray(report.evidence_snapshot)?report.evidence_snapshot:[];
+    const lines=[
+      'GUFTIN OFFICIAL REPORT','Report: '+report.id,
+      'Reported by: '+(reporter?.username?'@'+reporter.username:report.reporter_id),
+      'Reported account: '+(target?.username?'@'+target.username:(report.target_user_id||'Unknown')),
+      'Reason: '+report.reason,'Status: '+report.status,
+      ...evidence.map((entry:any)=>{
+        const sender=officialReportProfiles[entry.sender_id];
+        return (sender?.username?'@'+sender.username:(entry.mine?'Reporter':'Chat participant'))+': '+(entry.body||'['+(entry.message_type||'message')+']');
+      })
+    ];
+    try{await Share.share({title:'Guftin report details',message:lines.join('\n')});}
+    catch(error:any){Alert.alert('Could not share report',error?.message||'Please try again.');}
   };
 
   const startEditMessage=(item:Message)=>{
@@ -7383,6 +7489,7 @@ function GuftinApp() {
               ...(canManageOfficialBadges?[{label:'Who can message me?',icon:'✉',run:()=>setOfficialMessageAccessOpen(true)}]:[])
             ]:chatOptionsMode==='more'?[
               ...((chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat)||chatOptionsChat?.kind==='group'?[{label:'Report',icon:'⚑',run:()=>chatOptionsChat&&void reportCurrentChat(chatOptionsChat)}]:[]),
+              ...(canManageOfficialBadges&&session?.user?.id===officialOwnerId?[{label:'Official Reports',icon:'🛡',run:()=>openOfficialReportsGate()}]:[]),
               ...(chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isOfficialDirect&&!chatOptionsChat?.isSelfChat?[{label:'Block',icon:'⊘',run:()=>chatOptionsChat&&Alert.alert('Block contact?',chatOptionsChat.name+' will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(chatOptionsChat)}])}]:[]),
               ...(['direct','group'].includes(chatOptionsChat?.kind||'')?[{label:'Clear chat',icon:'⌫',run:()=>chatOptionsChat&&Alert.alert('Clear chat?','This clears messages from your Guftin account on this device. Other participants keep their chat history.',[{text:'Cancel',style:'cancel'},{text:'Clear chat',style:'destructive',onPress:()=>void clearChatForMe(chatOptionsChat)}])}]:[]),
               ...(['direct','group'].includes(chatOptionsChat?.kind||'')?[{label:'Export chat',icon:'⇧',run:()=>chatOptionsChat&&void exportChatHistory(chatOptionsChat)}]:[]),
@@ -7420,6 +7527,7 @@ function GuftinApp() {
                 'Chat theme':'Personalize the look of this conversation',
                 'More':'More controls, scheduling and chat tools',
                 'Report':'Send the latest received message for Guftin review',
+                'Official Reports':'Private moderation inbox for the verified Guftin Official owner',
                 'Block':'Block this contact from messaging you',
                 'Clear chat':'Clear message history from this device only',
                 'Export chat':'Create a shareable text file of chat messages',
@@ -8694,6 +8802,83 @@ function GuftinApp() {
         </ScrollView>
       </SafeAreaView>
     </DismissibleModal>
+
+    <DismissibleModal visible={officialReportsPasswordOpen} transparent animationType="fade" onRequestClose={()=>{setOfficialReportsPasswordOpen(false);setOfficialReportsPassword('');setOfficialReportsError('');}}>
+      <View style={{flex:1,backgroundColor:'#071b1288',justifyContent:'center',padding:22}}>
+        <View style={{backgroundColor:C.white,borderRadius:24,padding:20,borderWidth:1,borderColor:'#cfe9d9'}}>
+          <View style={{width:54,height:54,borderRadius:18,backgroundColor:'#e4f5eb',alignItems:'center',justifyContent:'center',marginBottom:14}}><Text style={{fontSize:27,color:'#087d50'}}>▣</Text></View>
+          <Text style={{fontSize:21,fontWeight:'900',color:C.ink}}>Guftin Official</Text>
+          <Text style={{fontSize:13,fontWeight:'800',color:C.green,marginTop:3}}>Private Reports Center</Text>
+          <Text style={{fontSize:12,color:C.muted,lineHeight:18,marginTop:10}}>Enter the Guftin Official account password. Only the verified Official owner can unlock this area.</Text>
+          <TextInput value={officialReportsPassword} onChangeText={value=>{setOfficialReportsPassword(value);setOfficialReportsError('');}} placeholder="Guftin Official account password" placeholderTextColor="#8b9b91" secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="password" returnKeyType="go" onSubmitEditing={()=>void unlockOfficialReports()} style={{backgroundColor:'#f4faf6',borderRadius:14,borderWidth:1,borderColor:'#d5eadc',padding:14,color:C.ink,marginTop:16}}/>
+          {officialReportsError?<Text style={{fontSize:11,color:C.red,lineHeight:16,marginTop:9}}>{officialReportsError}</Text>:null}
+          <View style={{flexDirection:'row',justifyContent:'flex-end',alignItems:'center',gap:10,marginTop:16}}>
+            <Btn disabled={officialReportsPasswordBusy} onPress={()=>{setOfficialReportsPasswordOpen(false);setOfficialReportsPassword('');setOfficialReportsError('');}} style={{padding:12}}><Text style={{color:C.muted,fontWeight:'800'}}>Cancel</Text></Btn>
+            <Btn disabled={officialReportsPasswordBusy||!officialReportsPassword} onPress={()=>void unlockOfficialReports()} style={{backgroundColor:C.green,paddingHorizontal:17,paddingVertical:13,borderRadius:13}}>{officialReportsPasswordBusy?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontWeight:'900'}}>Unlock</Text>}</Btn>
+          </View>
+        </View>
+      </View>
+    </DismissibleModal>
+
+    <DismissibleModal visible={officialReportsOpen} animationType="slide" onRequestClose={()=>setOfficialReportsOpen(false)}>
+      <SafeAreaView style={{flex:1,backgroundColor:C.paper}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:17,paddingTop:12,paddingBottom:14,backgroundColor:C.white,borderBottomWidth:1,borderColor:C.line}}>
+          <View style={{flex:1,minWidth:0}}><Text style={{fontSize:21,fontWeight:'900',color:C.ink}}>Official Reports</Text><Text style={{fontSize:11,color:C.muted,marginTop:3}}>Private review inbox · Guftin Official</Text></View>
+          <Btn onPress={()=>void loadOfficialReports()} style={{width:40,height:40,borderRadius:14,backgroundColor:C.mint,alignItems:'center',justifyContent:'center',marginRight:8}}><Text style={{fontSize:19,color:C.green}}>↻</Text></Btn>
+          <Btn onPress={()=>setOfficialReportsOpen(false)} style={{width:40,height:40,borderRadius:14,backgroundColor:C.paper,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:22,color:C.ink}}>×</Text></Btn>
+        </View>
+        <ScrollView contentContainerStyle={{padding:15,paddingBottom:30,gap:12}}>
+          <View style={{backgroundColor:'#087d50',borderRadius:20,padding:17}}>
+            <Text style={{fontSize:10,color:'#c9efda',fontWeight:'900',letterSpacing:1.2}}>GUFTIN TRUST & SAFETY</Text>
+            <Text style={{fontSize:19,color:'#fff',fontWeight:'900',marginTop:5}}>Member reports</Text>
+            <Text style={{fontSize:11,color:'#e4f8eb',lineHeight:17,marginTop:4}}>Reports from regular Guftin members appear here with the reported account, reason and the chat evidence they chose to send.</Text>
+            <View style={{flexDirection:'row',gap:9,marginTop:15}}>
+              <View style={{flex:1,backgroundColor:'#ffffff1c',borderRadius:13,padding:11}}><Text style={{fontSize:10,color:'#d8f5e4'}}>TOTAL</Text><Text style={{fontSize:23,color:'#fff',fontWeight:'900',marginTop:3}}>{officialReports.length}</Text></View>
+              <View style={{flex:1,backgroundColor:'#ffffff1c',borderRadius:13,padding:11}}><Text style={{fontSize:10,color:'#d8f5e4'}}>PENDING</Text><Text style={{fontSize:23,color:'#fff',fontWeight:'900',marginTop:3}}>{officialReports.filter((row:any)=>row.status==='pending').length}</Text></View>
+              <View style={{flex:1,backgroundColor:'#ffffff1c',borderRadius:13,padding:11}}><Text style={{fontSize:10,color:'#d8f5e4'}}>REVIEWING</Text><Text style={{fontSize:23,color:'#fff',fontWeight:'900',marginTop:3}}>{officialReports.filter((row:any)=>row.status==='reviewing').length}</Text></View>
+            </View>
+          </View>
+          {officialReportsLoading?<GuftinLoader color={C.green} style={{marginTop:22}}/>:null}
+          {officialReportsError?<Text style={{fontSize:12,color:C.red,lineHeight:18}}>{officialReportsError}</Text>:null}
+          {!officialReportsLoading&&!officialReportsError&&officialReports.length===0?<View style={{backgroundColor:C.white,borderRadius:18,padding:23,alignItems:'center',borderWidth:1,borderColor:C.line}}><Text style={{fontSize:34,color:C.green}}>✓</Text><Text style={{fontSize:15,fontWeight:'900',color:C.ink,marginTop:7}}>No reports yet</Text><Text style={{fontSize:11,color:C.muted,textAlign:'center',lineHeight:17,marginTop:5}}>New member reports will appear here.</Text></View>:null}
+          {officialReports.map((report:any)=>{
+            const reporter=officialReportProfiles[report.reporter_id],target=officialReportProfiles[report.target_user_id];
+            const evidence=Array.isArray(report.evidence_snapshot)?report.evidence_snapshot:[];
+            return <View key={report.id} style={{backgroundColor:C.white,borderRadius:18,padding:15,borderWidth:1,borderColor:C.line}}>
+              <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+                <Text style={{fontSize:10,color:C.muted,fontWeight:'900'}}>REPORT · {String(report.id).slice(0,8).toUpperCase()}</Text>
+                <View style={{paddingHorizontal:9,paddingVertical:5,borderRadius:20,backgroundColor:report.status==='resolved'?'#e6f5eb':report.status==='dismissed'?'#f5eeee':'#fff3dc'}}><Text style={{fontSize:9,fontWeight:'900',color:report.status==='resolved'?C.green:report.status==='dismissed'?C.red:'#9b6a1d'}}>{String(report.status||'pending').toUpperCase()}</Text></View>
+              </View>
+              <Text style={{fontSize:13,color:C.ink,fontWeight:'900',marginTop:12}}>Reported by</Text>
+              <Text style={{fontSize:12,color:C.green,marginTop:3}}>{reporter?.display_name||'Guftin member'} {reporter?.username?'@'+reporter.username:''}</Text>
+              <Text style={{fontSize:13,color:C.ink,fontWeight:'900',marginTop:10}}>Reported account</Text>
+              <Text style={{fontSize:12,color:C.ink,marginTop:3}}>{target?.display_name||'Account unavailable'} {target?.username?'@'+target.username:''}</Text>
+              <View style={{backgroundColor:'#f2f8f4',borderRadius:12,padding:11,marginTop:12}}><Text style={{fontSize:9,color:C.muted,fontWeight:'900',letterSpacing:1}}>REASON</Text><Text style={{fontSize:13,color:C.ink,fontWeight:'900',marginTop:4}}>{String(report.reason||'other').replace(/_/g,' ').replace(/\b\w/g,(letter:string)=>letter.toUpperCase())}</Text></View>
+              <Text style={{fontSize:10,color:C.muted,marginTop:9}}>Received {report.created_at?new Date(report.created_at).toLocaleString():''}</Text>
+              <View style={{marginTop:13}}>
+                <Text style={{fontSize:12,color:C.ink,fontWeight:'900',marginBottom:7}}>Chat evidence · {evidence.length} messages</Text>
+                {evidence.length?evidence.map((entry:any,index:number)=>{
+                  const sender=officialReportProfiles[entry.sender_id];
+                  const senderName=sender?.username?'@'+sender.username:(entry.mine?'Reporter':'Chat participant');
+                  const preview=entry.body||'['+(entry.message_type||'message')+']';
+                  return <View key={String(entry.id||index)} style={{backgroundColor:entry.mine?'#edf8f1':'#f5f7f6',borderRadius:12,padding:10,marginBottom:6,borderWidth:1,borderColor:'#e4eee7'}}>
+                    <Text style={{fontSize:9,color:C.green,fontWeight:'900'}}>{senderName} · {entry.created_at?new Date(entry.created_at).toLocaleString():String(entry.message_type||'message')}</Text>
+                    <Text selectable style={{fontSize:11,color:C.ink,lineHeight:17,marginTop:4}}>{preview}</Text>
+                  </View>;
+                }):<Text style={{fontSize:11,color:C.muted,lineHeight:17}}>Older report. Message reference: {report.message_id||'not available'}.</Text>}
+              </View>
+              <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:12}}>
+                <Btn onPress={()=>void shareOfficialReport(report)} style={{backgroundColor:C.mint,paddingHorizontal:12,paddingVertical:10,borderRadius:11}}><Text style={{fontSize:10,color:C.green,fontWeight:'900'}}>Share / copy evidence</Text></Btn>
+                {report.status==='pending'?<Btn onPress={()=>void updateOfficialReportStatus(report.id,'reviewing')} style={{backgroundColor:'#fff3dc',paddingHorizontal:12,paddingVertical:10,borderRadius:11}}><Text style={{fontSize:10,color:'#94651b',fontWeight:'900'}}>Mark reviewing</Text></Btn>:null}
+                {report.status!=='resolved'?<Btn onPress={()=>void updateOfficialReportStatus(report.id,'resolved')} style={{backgroundColor:C.green,paddingHorizontal:12,paddingVertical:10,borderRadius:11}}><Text style={{fontSize:10,color:'#fff',fontWeight:'900'}}>Mark resolved</Text></Btn>:null}
+                {report.status!=='dismissed'?<Btn onPress={()=>void updateOfficialReportStatus(report.id,'dismissed')} style={{backgroundColor:'#f7eceb',paddingHorizontal:12,paddingVertical:10,borderRadius:11}}><Text style={{fontSize:10,color:C.red,fontWeight:'900'}}>Dismiss</Text></Btn>:null}
+              </View>
+            </View>;
+          })}
+        </ScrollView>
+      </SafeAreaView>
+    </DismissibleModal>
+
   </SafeAreaView>;
 }
 
