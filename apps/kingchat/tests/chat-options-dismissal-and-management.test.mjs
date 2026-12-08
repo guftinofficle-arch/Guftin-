@@ -24,7 +24,7 @@ describe('chat options dismissal and management', () => {
     assert.match(chatPopover, /onRequestClose=\{onClose\}/);
     assert.match(chatPopover, /accessibilityLabel="Close chat menu"/);
     assert.match(chatPopover, /onPress=\{onClose\}/);
-    assert.match(app, /onClose=\{\(\)=>\{setChatOptionsOpen\(false\);setChatOptionsTarget\(null\);setChatOptionsAnchor\(null\);\}\}/);
+    assert.match(app, /onClose=\{\(\)=>\{setChatOptionsOpen\(false\);setChatOptionsTarget\(null\);setChatOptionsAnchor\(null\);setChatOptionsMode\('full'\);\}\}/);
   });
 
   it('opens the same full chat options menu from the header and long-pressing a chat row', () => {
