@@ -67,7 +67,7 @@ describe('chat options dismissal and management', () => {
 
   it('exposes WhatsApp-style chat overflow actions with working navigation and persisted settings', () => {
     assert.match(app, /label:'New group'/);
-    assert.match(app, /label:'View contact'/);
+    assert.match(app, /label:chatOptionsChat\?\.kind==='group'\?'Group info':'View contact'/);
     assert.match(app, /label:'Search'/);
     assert.match(app, /label:'Media, links and docs'/);
     assert.match(app, /label:chatNotificationsMuted\?'Unmute notifications':'Mute notifications'/);
@@ -79,5 +79,18 @@ describe('chat options dismissal and management', () => {
     assert.match(app, /const saveDisappearingSettings=async\(\)=>/);
     assert.match(app, /const applyChatTheme=async\(key:keyof typeof CHAT_THEME_PRESETS\)=>/);
     assert.match(app, /initialSection=\{chatToolsInitialSection\}/);
+    assert.match(app, /chatOptionsMode==='more'\?\[/);
+    assert.match(app, /label:'Report'/);
+    assert.match(app, /label:'Block'/);
+    assert.match(app, /label:'Clear chat'/);
+    assert.match(app, /label:'Export chat'/);
+    assert.match(app, /label:chatShortcutIds\.includes\(chatOptionsChat\?\.id\|\|''\)\?'Remove shortcut':'Add shortcut'/);
+    assert.match(app, /label:'Add to list'/);
+    assert.match(app, /const reportCurrentChat=async\(chat:Chat\)=>/);
+    assert.match(app, /const exportChatHistory=async\(chat:Chat\)=>/);
+    assert.match(app, /const toggleChatShortcut=async\(chat:Chat\)=>/);
+    assert.match(app, /guftin-chat-shortcuts:/);
+    assert.match(app, /Quick shortcuts/);
+    assert.match(app, /chooseChatFolder\(chatOptionsChat\)/);
   });
 });
