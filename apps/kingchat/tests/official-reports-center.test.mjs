@@ -36,6 +36,17 @@ describe('Guftin Official private reports center', () => {
     assert.match(migration, /create policy kc_spam_reports_official_update[\s\S]*using \(private\.kc_is_guftin_official_owner\(\)\)[\s\S]*with check \(private\.kc_is_guftin_official_owner\(\)\)/i);
   });
 
+  it('loads only minimal reporter and target identity through an owner-gated RPC', () => {
+    assert.match(app, /supabase\.rpc\('kc_official_report_profiles',\{p_user_ids:profileIds\}\)/);
+    assert.match(migration, /create or replace function private\.kc_official_report_profiles\(p_user_ids uuid\[\]\)/i);
+    assert.match(migration, /private\.kc_is_guftin_official_owner\(\)/i);
+    assert.match(migration, /create or replace function public\.kc_official_report_profiles\(p_user_ids uuid\[\]\)[\s\S]*security invoker/i);
+    assert.match(migration, /returns table \([\s\S]*id uuid,[\s\S]*display_name text,[\s\S]*username text[\s\S]*\)/i);
+    assert.doesNotMatch(migration, /phone|about|email/i);
+    assert.match(migration, /revoke all on function private\.kc_official_report_profiles\(uuid\[\]\) from public, anon, authenticated/i);
+    assert.match(migration, /grant execute on function private\.kc_official_report_profiles\(uuid\[\]\) to authenticated/i);
+  });
+
   it('gates the Official Reports menu item to the verified owner account', () => {
     assert.match(app, /label:'Official Reports',[\s\S]{0,180}openOfficialReportsGate\(\)/);
     assert.match(app, /canManageOfficialBadges&&session\?\.user\?\.id===officialOwnerId/);
