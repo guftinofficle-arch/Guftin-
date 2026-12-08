@@ -2745,7 +2745,7 @@ function GuftinApp() {
         ...(Array.isArray(row.evidence_snapshot)?row.evidence_snapshot.map((entry:any)=>entry?.sender_id):[])
       ]).filter((id:any)=>typeof id==='string'))] as string[];
       const profileResult=profileIds.length
-        ?await supabase.from('kc_profiles').select('id,display_name,username,avatar_url').in('id',profileIds)
+        ?await supabase.rpc('kc_official_report_profiles',{p_user_ids:profileIds})
         :{data:[],error:null};
       if(profileResult.error)throw profileResult.error;
       const profileMap:Record<string,any>={};
