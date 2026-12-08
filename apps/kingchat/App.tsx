@@ -7387,7 +7387,17 @@ function GuftinApp() {
               ...(chatOptionsChat?.kind!=='community_hub'?[{label:'Clear chat',icon:'⌫',run:()=>chatOptionsChat&&Alert.alert('Clear chat?','This clears messages from your Guftin account on this device. Other participants keep their chat history.',[{text:'Cancel',style:'cancel'},{text:'Clear chat',style:'destructive',onPress:()=>void clearChatForMe(chatOptionsChat)}])}]:[]),
               {label:'Export chat',icon:'⇧',run:()=>chatOptionsChat&&void exportChatHistory(chatOptionsChat)},
               ...(chatOptionsChat?.kind!=='community_hub'?[{label:chatShortcutIds.includes(chatOptionsChat?.id||'')?'Remove shortcut':'Add shortcut',icon:'⌂',run:()=>chatOptionsChat&&void toggleChatShortcut(chatOptionsChat)}]:[]),
-              ...(chatOptionsChat?[{label:'Add to list',icon:'☷',run:()=>chooseChatFolder(chatOptionsChat)}]:[])
+              ...(chatOptionsChat?[{label:'Add to list',icon:'☷',run:()=>chooseChatFolder(chatOptionsChat)}]:[]),
+              {label:'Chat info',icon:'ⓘ',run:()=>chatOptionsChat?.kind==='community_hub'?void openChat(chatOptionsChat):void openChatDetails(chatOptionsChat||undefined)},
+              ...(chatOptionsChat?.kind!=='channel'&&!chatOptionsChat?.isOfficialDirect || (chatOptionsChat?.isOfficialDirect&&session?.user?.id===officialOwnerId&&chatOptionsChat?.officialApiEnabled)?[{label:'Schedule message',icon:'◷',run:()=>{setScheduleDraft(draft);const d=new Date(Date.now()+60*60*1000);const pad=(v:number)=>String(v).padStart(2,'0');setScheduleAtInput(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`);setScheduleComposerOpen(true);}}]:[]),
+              ...(chatOptionsChat?.isOfficialDirect&&(session?.user?.id!==officialOwnerId||!chatOptionsChat?.officialApiEnabled)?[]:[{label:'Chat tools',icon:'▦',run:()=>openChatToolsSection('Search')}]),
+              ...(chatOptionsChat?.kind==='group'?[{label:'Create group poll',icon:'☷',run:()=>{setPollQuestion('');setPollOptionsText('');setPollCreateVisible(true);}},{label:'Create group event',icon:'▦',run:()=>{setEventTitle('');setEventDetails('');setEventStartsAt('');setEventCreateVisible(true);}}]:[]),
+              ...(chatOptionsChat?.isOfficialDirect&&session?.user?.id===officialOwnerId?[{label:'Official Chat Replies · '+(chatOptionsChat.officialApiEnabled?'ON':'OFF'),icon:'✓',run:()=>void toggleOfficialApiCommunication(chatOptionsChat as Chat)}]:[]),
+              ...(chatOptionsChat?.kind!=='community_hub'?[
+                {label:'Chat Lock',icon:'▣',run:()=>openChatPinSettings(chatOptionsChat as Chat)},
+                ...(!chatOptionsChat?.isOfficial?[{label:'Delete Chat',icon:'▤',run:()=>Alert.alert('Delete this chat?','This hides the conversation from your chat list. The other participant keeps their chat history.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat as Chat)}])}]:[])
+              ]:[]),
+              ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[])
             ]:[
               {label:'New group',icon:'＋',run:()=>void openGroupCreator()},
               {label:chatOptionsChat?.kind==='group'?'Group info':'View contact',icon:'ⓘ',run:()=>chatOptionsChat?.kind==='community_hub'?void openChat(chatOptionsChat):void openChatDetails(chatOptionsChat||undefined)},
