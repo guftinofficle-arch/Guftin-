@@ -1294,6 +1294,17 @@ function GuftinApp() {
   const [folderModalVisible,setFolderModalVisible]=useState(false);
   const [folderTitle,setFolderTitle]=useState('');
   const [folderTargetChat,setFolderTargetChat]=useState<Chat|null>(null);
+  const [chatShortcutIds,setChatShortcutIds]=useState<string[]>([]);
+  useEffect(()=>{
+    let mounted=true;
+    if(!session?.user?.id){setChatShortcutIds([]);return ()=>{mounted=false;};}
+    void AsyncStorage.getItem('guftin-chat-shortcuts:'+session.user.id).then(raw=>{
+      if(!mounted)return;
+      try{const ids=raw?JSON.parse(raw):[];setChatShortcutIds(Array.isArray(ids)?ids.filter((id:any)=>typeof id==='string'):[]);}
+      catch{setChatShortcutIds([]);}
+    }).catch(()=>{if(mounted)setChatShortcutIds([]);});
+    return()=>{mounted=false;};
+  },[session?.user?.id]);
   const [accountEmailInput,setAccountEmailInput]=useState('');
   const [accountEmailPassword,setAccountEmailPassword]=useState('');
   const [accountEmailBusy,setAccountEmailBusy]=useState(false);
@@ -2628,6 +2639,16 @@ function GuftinApp() {
     Alert.alert('Add chat to folder',chat.name,choices);
   };
 
+  const toggleChatShortcut=async(chat:Chat)=>{
+    if(!session?.user?.id)return;
+    const existed=chatShortcutIds.includes(chat.id);
+    const next=existed?chatShortcutIds.filter(id=>id!==chat.id):[...chatShortcutIds,chat.id];
+    setChatShortcutIds(next);
+    try{await AsyncStorage.setItem('guftin-chat-shortcuts:'+session.user.id,JSON.stringify(next));}
+    catch(error:any){setChatShortcutIds(chatShortcutIds);Alert.alert('Shortcut not saved',error?.message||'Please try again.');return;}
+    Alert.alert(existed?'Shortcut removed':'Shortcut added',existed?'This chat was removed from Quick shortcuts.':'This chat is now available in Quick shortcuts at the top of your chat list.');
+  };
+
   const createChatFolder=async()=>{
     const title=folderTitle.trim();
     if(!session?.user?.id||!title)return;
@@ -2654,6 +2675,29 @@ function GuftinApp() {
       return;
     }
     Alert.alert('Report submitted','Thank you. This message has been reported for review.');
+  };
+
+  const reportCurrentChat=async(chat:Chat)=>{
+    if(!session?.user?.id||!isGuftinUuid(chat.id)){Alert.alert('Report unavailable','Open this conversation while connected to the internet, then try again.');return;}
+    try{
+      const {data,error}=await supabase.from('kc_messages')
+        .select('id,conversation_id,sender_id,body,message_type,attachment_url,created_at,edited_at,deleted_at')
+        .eq('conversation_id',chat.id).neq('sender_id',session.user.id).is('deleted_at',null)
+        .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1);
+      if(error)throw error;
+      const latest=(data||[])[0];
+      if(!latest?.id||!latest.sender_id){Alert.alert('Nothing to report','There is no recent message from another participant to attach to this report.');return;}
+      const reasons:any[]=[
+        {text:'Spam',onPress:()=>void reportMessage({...latest,mine:false} as Message,'spam')},
+        {text:'Scam or fraud',onPress:()=>void reportMessage({...latest,mine:false} as Message,'scam')},
+        {text:'Harassment',onPress:()=>void reportMessage({...latest,mine:false} as Message,'harassment')},
+        {text:'Impersonation',onPress:()=>void reportMessage({...latest,mine:false} as Message,'impersonation')},
+        {text:'Suspicious link',onPress:()=>void reportMessage({...latest,mine:false} as Message,'suspicious_link')},
+        {text:'Other',onPress:()=>void reportMessage({...latest,mine:false} as Message,'other')},
+        {text:'Cancel',style:'cancel'}
+      ];
+      Alert.alert('Report conversation','Choose a reason. Guftin will attach the latest message received in this chat for review.',reasons);
+    }catch(error:any){Alert.alert('Report unavailable',error?.message||'Please try again.');}
   };
 
   const startEditMessage=(item:Message)=>{
@@ -3877,6 +3921,59 @@ function GuftinApp() {
     }
     try{await Share.share({message});}
     catch(error:any){Alert.alert('Could not share chat link',error?.message||'Please try again.');}
+  };
+
+  const exportChatHistory=async(chat:Chat)=>{
+    if(!session?.user?.id)return;
+    try{
+      let rows:any[]=[];
+      if(isOnline&&isGuftinUuid(chat.id)){
+        for(let offset=0;;offset+=200){
+          const {data,error}=await supabase.from('kc_messages')
+            .select('id,conversation_id,sender_id,body,message_type,created_at,deleted_at,expires_at')
+            .eq('conversation_id',chat.id).order('created_at',{ascending:true}).order('id',{ascending:true})
+            .range(offset,offset+199);
+          if(error)throw error;
+          const page=data||[];rows.push(...page);if(page.length<200)break;
+        }
+        const {data:hiddenRows,error:hiddenError}=await supabase.from('kc_message_hidden')
+          .select('message_id').eq('user_id',session.user.id);
+        if(hiddenError)throw hiddenError;
+        const hidden=new Set((hiddenRows||[]).map((item:any)=>item.message_id));
+        rows=rows.filter((item:any)=>!hidden.has(item.id)&&!item.deleted_at&&(!item.expires_at||new Date(item.expires_at).getTime()>Date.now()));
+      }else{
+        rows=(messages[chat.id]||[]).filter((item:Message)=>!item.deleted_at&&!item.pending);
+      }
+      if(!rows.length){Alert.alert('Nothing to export','This chat has no available messages to export on this device.');return;}
+      const memberNames=new Map<string,string>();
+      const {data:memberRows}=await supabase.from('kc_conversation_members').select('user_id').eq('conversation_id',chat.id);
+      const ids=(memberRows||[]).map((item:any)=>item.user_id).filter(Boolean);
+      if(ids.length){
+        const {data:profiles}=await supabase.from('kc_profiles').select('id,display_name,username').in('id',ids);
+        (profiles||[]).forEach((profile:any)=>memberNames.set(profile.id,profile.display_name||profile.username||'Guftin member'));
+      }
+      const lines=[`Guftin chat export: ${chat.name}`,`Exported: ${new Date().toLocaleString()}`,`Messages: ${rows.length}`,''];
+      for(const row of rows){
+        let body=String(row.body||'');
+        if(body.startsWith(E2EE_PREFIX)){
+          try{body=deviceIdentity?decryptMessageForDevice(body,deviceIdentity):'[Encrypted message unavailable]';}
+          catch{body='[Encrypted message unavailable on this device]';}
+        }else if(body.startsWith(E2EE_MEDIA_V2_PREFIX)||body.startsWith(E2EE_MEDIA_PREFIX)){
+          try{const prefix=body.startsWith(E2EE_MEDIA_V2_PREFIX)?E2EE_MEDIA_V2_PREFIX:E2EE_MEDIA_PREFIX;const meta=JSON.parse(body.slice(prefix.length));body=String(meta.fileName||(row.message_type==='image'?'Photo':row.message_type==='video'?'Video':'Attachment'));}
+          catch{body=row.message_type==='image'?'Photo':row.message_type==='video'?'Video':'Attachment';}
+        }
+        if(!body)body=row.message_type==='image'?'Photo':row.message_type==='video'?'Video':row.message_type==='audio'?'Voice message':row.message_type==='file'?'Document':'Attachment';
+        const sender=row.sender_id===session.user.id?'You':memberNames.get(row.sender_id)||'Guftin member';
+        const stamp=row.created_at?new Date(row.created_at).toLocaleString():'';
+        lines.push(`[${stamp}] ${sender}: ${body}`);
+      }
+      const safeName=chat.name.replace(/[^a-z0-9-_]+/gi,'_').slice(0,48)||'chat';
+      const file=new File(Paths.cache,`guftin-chat-${safeName}-${Date.now()}.txt`);
+      if(file.exists)file.delete();file.create();await file.write(lines.join('\\n'));
+      const available=await Sharing.isAvailableAsync();
+      if(!available){Alert.alert('Export unavailable','The Android sharing service is not available on this device.');return;}
+      await Sharing.shareAsync(file.uri,{mimeType:'text/plain',dialogTitle:`Export ${chat.name}`});
+    }catch(error:any){Alert.alert('Could not export chat',error?.message||'Please try again.');}
   };
 
   const openChatToolsSection=(section:'Search'|'Library'|'Settings')=>{
@@ -7283,6 +7380,12 @@ function GuftinApp() {
               ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:(chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick')+' · Official',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[]),
               ...(canManageOfficialBadges?[{label:'Who can message me?',icon:'✉',run:()=>setOfficialMessageAccessOpen(true)}]:[])
             ]:chatOptionsMode==='more'?[
+              ...(chatOptionsChat?.kind==='direct'||chatOptionsChat?.kind==='group'?[{label:'Report',icon:'⚑',run:()=>chatOptionsChat&&void reportCurrentChat(chatOptionsChat)}]:[]),
+              ...(chatOptionsChat?.kind==='direct'?[{label:'Block',icon:'⊘',run:()=>chatOptionsChat&&Alert.alert('Block contact?',chatOptionsChat.name+' will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(chatOptionsChat)}])}]:[]),
+              ...(chatOptionsChat?.kind!=='community_hub'?[{label:'Clear chat',icon:'⌫',run:()=>chatOptionsChat&&Alert.alert('Clear chat?','This clears messages from your Guftin account on this device. Other participants keep their chat history.',[{text:'Cancel',style:'cancel'},{text:'Clear chat',style:'destructive',onPress:()=>void clearChatForMe(chatOptionsChat)}])}]:[]),
+              {label:'Export chat',icon:'⇧',run:()=>chatOptionsChat&&void exportChatHistory(chatOptionsChat)},
+              ...(chatOptionsChat?.kind!=='community_hub'?[{label:chatShortcutIds.includes(chatOptionsChat?.id||'')?'Remove shortcut':'Add shortcut',icon:'⌂',run:()=>chatOptionsChat&&void toggleChatShortcut(chatOptionsChat)}]:[]),
+              ...(chatOptionsChat?[{label:'Add to list',icon:'☷',run:()=>chooseChatFolder(chatOptionsChat)}]:[]),
               {label:'Chat info',icon:'ⓘ',run:()=>chatOptionsChat?.kind==='community_hub'?void openChat(chatOptionsChat):void openChatDetails(chatOptionsChat||undefined)},
               ...(chatOptionsChat?.kind!=='channel'&&!chatOptionsChat?.isOfficialDirect || (chatOptionsChat?.isOfficialDirect&&session?.user?.id===officialOwnerId&&chatOptionsChat?.officialApiEnabled)?[{label:'Schedule message',icon:'◷',run:()=>{setScheduleDraft(draft);const d=new Date(Date.now()+60*60*1000);const pad=(v:number)=>String(v).padStart(2,'0');setScheduleAtInput(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`);setScheduleComposerOpen(true);}}]:[]),
               ...(chatOptionsChat?.isOfficialDirect&&(session?.user?.id!==officialOwnerId||!chatOptionsChat?.officialApiEnabled)?[]:[{label:'Chat tools',icon:'▦',run:()=>openChatToolsSection('Search')}]),
@@ -7317,6 +7420,13 @@ function GuftinApp() {
                 'Disappearing messages':'Choose when new messages automatically expire',
                 'Chat theme':'Personalize the look of this conversation',
                 'More':'More controls, scheduling and chat tools',
+                'Report':'Send the latest received message for Guftin review',
+                'Block':'Block this contact from messaging you',
+                'Clear chat':'Clear message history from this device only',
+                'Export chat':'Create a shareable text file of chat messages',
+                'Add shortcut':'Pin this chat to Quick shortcuts in your Chats tab',
+                'Remove shortcut':'Remove this chat from Quick shortcuts',
+                'Add to list':'Add this conversation to a chat list or folder',
                 'Chat info':'Open conversation information',
                 'Schedule message':'Prepare a message to send later',
                 'Chat tools':'Open additional conversation tools',
