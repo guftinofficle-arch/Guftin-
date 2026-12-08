@@ -1229,7 +1229,6 @@ function GuftinApp() {
   const [disappearingChat,setDisappearingChat]=useState<Chat|null>(null);
   const [disappearingSeconds,setDisappearingSeconds]=useState(0);
   const [disappearingBusy,setDisappearingBusy]=useState(false);
-  const [disappearingLoading,setDisappearingLoading]=useState(false);
 
   useEffect(()=>{
     let live=true;
@@ -3905,7 +3904,6 @@ function GuftinApp() {
     if(!isGuftinUuid(chat.id)){Alert.alert('Disappearing messages','Open this conversation online before changing this setting.');return;}
     if(chat.kind==='channel'){Alert.alert('Not available','Disappearing messages are available in direct and group chats, not channels.');return;}
     setDisappearingChat(chat);
-    setDisappearingLoading(true);
     try{
       const {data,error}=await supabase.from('kc_conversation_settings')
         .select('disappearing_seconds').eq('conversation_id',chat.id).maybeSingle();
@@ -3914,7 +3912,7 @@ function GuftinApp() {
       setDisappearingSettingsOpen(true);
     }catch(error:any){
       Alert.alert('Disappearing messages unavailable',error?.message||'Please try again.');
-    }finally{setDisappearingLoading(false);}
+    }
   };
 
   const saveDisappearingSettings=async()=>{
