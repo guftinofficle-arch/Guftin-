@@ -6443,7 +6443,7 @@ function GuftinApp() {
       if(conversationError)throw conversationError;
       const isGuftinOfficialAnnouncements=target.kind==='group'
         &&conversation.created_by===officialOwnerId
-        &&/^guftin official\\s*[·•-]\\s*announcements$/i.test((conversation.title||'').trim());
+        &&/^guftin official\s*[·•-]\s*announcements$/i.test((conversation.title||'').trim());
       if(isGuftinOfficialAnnouncements)canViewGroupRoster=session.user.id===officialOwnerId;
       const {data:members,error:membersError}=canViewGroupRoster
         ?await supabase.from('kc_conversation_members').select('user_id,role,joined_at').eq('conversation_id',target.id)
@@ -7101,7 +7101,7 @@ function GuftinApp() {
         </View>
         {chatDetailsLoading?<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><GuftinLoader color={C.green}/><Text style={{color:C.muted,marginTop:10}}>Loading contact information…</Text></View>:chatDetails?<ScrollView contentContainerStyle={{padding:18,paddingBottom:34}}>
           <View style={{alignItems:'center',backgroundColor:C.white,borderRadius:22,padding:24,marginBottom:16}}>
-            {chatDetails.conversation.kind==='group'&&chatDetails.conversation.created_by===officialOwnerId&&/^guftin official\\s*[·•-]\\s*announcements$/i.test((chatDetails.conversation.title||'').trim())
+            {chatDetails.conversation.kind==='group'&&chatDetails.conversation.created_by===officialOwnerId&&/^guftin official\s*[·•-]\s*announcements$/i.test((chatDetails.conversation.title||'').trim())
               ?<Image source={require('./assets/guftin-official-logo.webp')} style={{width:112,height:112,borderRadius:56}} resizeMode="cover"/>
               :<Avatar label={initials(chatDetails.conversation.kind==='group'?chatDetails.conversation.title:(chatDetails.members.find((member:any)=>member.user_id!==session.user.id)?.display_name||active.name||'G'))}
                 color={C.green} size={112} uri={chatDetails.conversation.kind==='group'?(chatDetails.conversation.photo_signed_url||undefined):(chatDetails.members.find((member:any)=>member.user_id!==session.user.id)?.avatar_signed_url||undefined)}/>}
