@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard';
 import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
 import NetInfo from '@react-native-community/netinfo';
@@ -2789,10 +2790,10 @@ function GuftinApp() {
     }catch(error:any){Alert.alert('Report status not saved',error?.message||'Please try again.');}
   };
 
-  const shareOfficialReport=async(report:any)=>{
+  const formatOfficialReportText=(report:any)=>{
     const reporter=officialReportProfiles[report.reporter_id],target=officialReportProfiles[report.target_user_id];
     const evidence=Array.isArray(report.evidence_snapshot)?report.evidence_snapshot:[];
-    const lines=[
+    return [
       'GUFTIN OFFICIAL REPORT','Report: '+report.id,
       'Reported by: '+(reporter?.username?'@'+reporter.username:report.reporter_id),
       'Reported account: '+(target?.username?'@'+target.username:(report.target_user_id||'Unknown')),
@@ -2801,8 +2802,20 @@ function GuftinApp() {
         const sender=officialReportProfiles[entry.sender_id];
         return (sender?.username?'@'+sender.username:(entry.mine?'Reporter':'Chat participant'))+': '+(entry.body||'['+(entry.message_type||'message')+']');
       })
-    ];
-    try{await Share.share({title:'Guftin report details',message:lines.join('\n')});}
+    ].join('\n');
+  };
+
+  const copyOfficialReport=async(report:any)=>{
+    try{
+      await Clipboard.setStringAsync(formatOfficialReportText(report));
+      Alert.alert('Report copied','Report details and available chat evidence were copied to the clipboard.');
+    }catch(error:any){
+      Alert.alert('Could not copy report',error?.message||'Please try again.');
+    }
+  };
+
+  const shareOfficialReport=async(report:any)=>{
+    try{await Share.share({title:'Guftin report details',message:formatOfficialReportText(report)});}
     catch(error:any){Alert.alert('Could not share report',error?.message||'Please try again.');}
   };
 
@@ -8868,7 +8881,8 @@ function GuftinApp() {
                 }):<Text style={{fontSize:11,color:C.muted,lineHeight:17}}>Older report. Message reference: {report.message_id||'not available'}.</Text>}
               </View>
               <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:12}}>
-                <Btn onPress={()=>void shareOfficialReport(report)} style={{backgroundColor:C.mint,paddingHorizontal:12,paddingVertical:10,borderRadius:11}}><Text style={{fontSize:10,color:C.green,fontWeight:'900'}}>Share / copy evidence</Text></Btn>
+                <Btn onPress={()=>void copyOfficialReport(report)} style={{backgroundColor:C.mint,paddingHorizontal:12,paddingVertical:10,borderRadius:11}}><Text style={{fontSize:10,color:C.green,fontWeight:'900'}}>Copy evidence</Text></Btn>
+                <Btn onPress={()=>void shareOfficialReport(report)} style={{backgroundColor:'#edf4ff',paddingHorizontal:12,paddingVertical:10,borderRadius:11}}><Text style={{fontSize:10,color:'#3569ad',fontWeight:'900'}}>Share evidence</Text></Btn>
                 {report.status==='pending'?<Btn onPress={()=>void updateOfficialReportStatus(report.id,'reviewing')} style={{backgroundColor:'#fff3dc',paddingHorizontal:12,paddingVertical:10,borderRadius:11}}><Text style={{fontSize:10,color:'#94651b',fontWeight:'900'}}>Mark reviewing</Text></Btn>:null}
                 {report.status!=='resolved'?<Btn onPress={()=>void updateOfficialReportStatus(report.id,'resolved')} style={{backgroundColor:C.green,paddingHorizontal:12,paddingVertical:10,borderRadius:11}}><Text style={{fontSize:10,color:'#fff',fontWeight:'900'}}>Mark resolved</Text></Btn>:null}
                 {report.status!=='dismissed'?<Btn onPress={()=>void updateOfficialReportStatus(report.id,'dismissed')} style={{backgroundColor:'#f7eceb',paddingHorizontal:12,paddingVertical:10,borderRadius:11}}><Text style={{fontSize:10,color:C.red,fontWeight:'900'}}>Dismiss</Text></Btn>:null}

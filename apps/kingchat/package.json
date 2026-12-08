@@ -56,7 +56,8 @@
     "llama.rn": "0.13.0-rc.13",
     "expo-device": "~8.0.9",
     "expo-speech": "~14.0.8",
-    "expo-speech-recognition": "sdk-54"
+    "expo-speech-recognition": "sdk-54",
+    "expo-clipboard": "~8.0.8"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",

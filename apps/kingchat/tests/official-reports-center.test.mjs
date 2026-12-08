@@ -79,7 +79,10 @@ describe('Guftin Official private reports center', () => {
     assert.match(app, /Mark reviewing/);
     assert.match(app, /Mark resolved/);
     assert.match(app, /Dismiss/);
-    assert.match(app, /Share \/ copy evidence/);
+    assert.match(app, /import \* as Clipboard from 'expo-clipboard'/);
+    assert.match(app, /Clipboard\.setStringAsync\(formatOfficialReportText\(report\)\)/);
+    assert.match(app, /Copy evidence/);
+    assert.match(app, /Share evidence/);
   });
 
   it('preserves the existing chat-report reasons, including suspicious links', () => {
