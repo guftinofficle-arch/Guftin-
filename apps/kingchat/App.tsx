@@ -7178,7 +7178,7 @@ function GuftinApp() {
               ]:[]),
               ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[]),
               {label:'Add to folder',icon:'▣',run:()=>chatOptionsChat&&chooseChatFolder(chatOptionsChat)}
-            ]).map((item:any,index:number)=><Btn key={item.label} onPress={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);if(chatOptionsMode==='longPress')setChatOptionsMode('full');else if(chatOptionsChat&&chatOptionsChat.kind!=='community_hub')setActive(chatOptionsChat);item.run();}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,borderBottomWidth:index===0?1:0,borderColor:'#f0eee9'}}>
+            ]).map((item:any,index:number)=><Btn key={item.label} onPress={()=>{const openedFromChatList=chatOptionsMode==='longPress';setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);if(openedFromChatList){setChatOptionsMode('full');setActive(null);}else if(chatOptionsChat&&chatOptionsChat.kind!=='community_hub'&&item.label!=='Chat Lock')setActive(chatOptionsChat);item.run();}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,borderBottomWidth:index===0?1:0,borderColor:'#f0eee9'}}>
               <Text style={{fontSize:18,color:'#078c58',width:24,textAlign:'center'}}>{item.icon}</Text><Text style={{fontSize:13,color:'#203b32',fontWeight:'700'}}>{item.label}</Text>
             </Btn>)}
           </ScrollView>
