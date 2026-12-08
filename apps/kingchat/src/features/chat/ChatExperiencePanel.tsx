@@ -25,6 +25,7 @@ type StickerRow = { id: string; pack_name: string; sticker_name: string; object_
 type MemberRow = { user_id: string; role: string; display_name?: string; username?: string; avatar_url?: string | null };
 type Props = {
   visible: boolean;
+  initialSection?: 'Search'|'Library'|'Settings';
   conversationId: string;
   conversationTitle: string;
   conversationKind: string;
@@ -77,7 +78,7 @@ function AnimatedEffectBadge({ effect }: { effect: string }) {
 }
 
 export function ChatExperiencePanel({
-  visible, conversationId, conversationTitle, conversationKind, userId, messages,
+  visible, initialSection = 'Search', conversationId, conversationTitle, conversationKind, userId, messages,
   onClose, onSendSticker, onChooseEffect
 }: Props) {
   const [section, setSection] = useState('Search');
@@ -207,11 +208,11 @@ export function ChatExperiencePanel({
 
   useEffect(() => {
     if (visible) {
-      setSection('Search');
+      setSection(initialSection);
       setQuery('');
       void loadAll();
     }
-  }, [visible, conversationId, loadAll]);
+  }, [visible, conversationId, initialSection, loadAll]);
 
   const indexLibrary = async () => {
     const candidates = activeMessages.filter(item => item.message_type !== 'text' || urlPattern.test(String(item.body || '')));
