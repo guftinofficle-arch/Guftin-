@@ -9,8 +9,8 @@ describe('chat long-press menu and in-app forwarding', () => {
   it('opens the contextual menu from a chat long press without using the header menu mode', () => {
     assert.match(app, /const openChatActions=\(item:Chat,event\?:any\)=>\{/);
     assert.ok(app.includes('onLongPress={(event:any)=>openChatActions(item,event)}'));
-    assert.match(app, /label:'Chat Lock'/);
-    assert.match(app, /label:'Delete Chat'/);
+    assert.match(app, /chatOptionsMode==='longPress'/);
+    assert.match(app, /setChatOptionsAnchor\(\{/);
   });
 
   it('suppresses the normal onPress callback after a long press so the chat does not open too', () => {
@@ -20,22 +20,26 @@ describe('chat long-press menu and in-app forwarding', () => {
     assert.match(app, /onLongPress=\{\(event\)=>\{longPressTriggered\.current=true;onLongPress\?\.\(event\);\}\}/);
   });
 
-  it('shows Official Badge only to the authorized Guftin Official owner', () => {
+  it('shows Official Tick controls only to the authorized Guftin Official owner', () => {
     assert.match(app, /canManageOfficialBadges&&chatOptionsChat\?\.kind==='direct'/);
     assert.match(app, /Give Official Tick/);
     assert.match(app, /Remove Official Tick/);
     assert.match(app, /openOfficialBadgePage\(chatOptionsChat/);
   });
 
-  it('shows the Official chat reply permission toggle only on the owner official chat', () => {
-    assert.match(app, /chatOptionsChat\?\.isOfficialDirect&&session\?\.user\?\.id===officialOwnerId/);
-    assert.match(app, /Official Chat Replies · /);
-    assert.match(app, /toggleOfficialApiCommunication\(chatOptionsChat\)/);
+  it('opens the Official reply-permission manager rather than toggling one chat inline', () => {
+    assert.match(app, /label:'Who can message me\?'/);
+    assert.match(app, /setOfficialMessageAccessOpen\(true\)/);
+    assert.match(app, /Who can message Guftin Official\?/);
+    assert.match(app, /toggleOfficialApiCommunication\(item,true\)/);
+    assert.match(app, /Reply permission is OFF/);
   });
 
   it('shows the four requested actions on Guftin Official owner direct chats', () => {
-    assert.match(app, /label:'Chat Lock'/);
     assert.match(app, /label:'Delete Chat'/);
+    assert.match(app, /label:'Lock Chat'/);
+    assert.match(app, /\(chatOptionsChat\.isOfficialBadge\?'Remove Official Tick':'Give Official Tick'\)\+' · Official'/);
+    assert.match(app, /label:'Who can message me\?'/);
     assert.match(app, /canManageOfficialBadges&&chatOptionsChat\?\.kind==='direct'&&!chatOptionsChat\?\.isSelfChat&&chatOptionsChat\?\.peerId/);
   });
 
