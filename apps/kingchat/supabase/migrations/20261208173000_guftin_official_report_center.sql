@@ -24,7 +24,11 @@ alter table public.kc_spam_reports
 create index if not exists kc_spam_reports_pending_created_idx
   on public.kc_spam_reports(status, created_at desc);
 
-create or replace function public.kc_is_guftin_official_owner()
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+create or replace function private.kc_is_guftin_official_owner()
 returns boolean
 language sql
 stable
@@ -42,8 +46,8 @@ as $function$
   );
 $function$;
 
-revoke all on function public.kc_is_guftin_official_owner() from public, anon, authenticated;
-grant execute on function public.kc_is_guftin_official_owner() to authenticated;
+revoke all on function private.kc_is_guftin_official_owner() from public, anon, authenticated;
+grant execute on function private.kc_is_guftin_official_owner() to authenticated;
 
 drop policy if exists kc_spam_reports_reporter_read on public.kc_spam_reports;
 create policy kc_spam_reports_reporter_read
@@ -53,7 +57,7 @@ create policy kc_spam_reports_reporter_read
   using (
     reporter_id = (select auth.uid())
     or target_user_id = (select auth.uid())
-    or public.kc_is_guftin_official_owner()
+    or private.kc_is_guftin_official_owner()
   );
 
 drop policy if exists kc_spam_reports_official_update on public.kc_spam_reports;
@@ -61,5 +65,5 @@ create policy kc_spam_reports_official_update
   on public.kc_spam_reports
   for update
   to authenticated
-  using (public.kc_is_guftin_official_owner())
-  with check (public.kc_is_guftin_official_owner());
+  using (private.kc_is_guftin_official_owner())
+  with check (private.kc_is_guftin_official_owner());
