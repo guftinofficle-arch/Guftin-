@@ -270,6 +270,13 @@ const registerIncomingCallBackgroundTask=()=>{
 
 
 let C:any = { ink:'#17352d', muted:'#81918a', green:'#079b5b', mint:'#e5f7eb', paper:'#fbf5eb', white:'#fff', line:'#eee8df', red:'#b94e48' };
+const CHAT_THEME_PRESETS = {
+  classic:{label:'Classic',background:'#fbf5eb',incoming:'#ffffff',outgoing:'#d2f8bd',accent:'#079b5b'},
+  mint:{label:'Fresh mint',background:'#edf7f0',incoming:'#ffffff',outgoing:'#ccefd9',accent:'#0b9360'},
+  ocean:{label:'Ocean blue',background:'#edf5fb',incoming:'#ffffff',outgoing:'#d7ebff',accent:'#327ab5'},
+  lavender:{label:'Soft lavender',background:'#f4f0fa',incoming:'#ffffff',outgoing:'#e8dcfb',accent:'#8262b4'},
+  sunset:{label:'Warm sunset',background:'#fff2e9',incoming:'#ffffff',outgoing:'#ffe0cb',accent:'#c56b42'}
+} as const;
 const THEMES:any = {
   emerald:{ink:'#17352d',muted:'#81918a',green:'#079b5b',mint:'#e5f7eb',paper:'#fbf5eb',white:'#fff',line:'#eee8df',red:'#b94e48'},
   ocean:{ink:'#112b46',muted:'#71869e',green:'#2476d2',mint:'#e5f0ff',paper:'#f4f8ff',white:'#fff',line:'#e0e9f5',red:'#c94f68'},
@@ -278,7 +285,7 @@ const THEMES:any = {
   night:{ink:'#edf3ff',muted:'#9baac0',green:'#77b9ff',mint:'#223d5d',paper:'#101a2b',white:'#1a2940',line:'#2a3b54',red:'#ff8894'}
 };
 type Chat = { id:string; name:string; avatar:string; avatarUrl?:string; color:string; last:string; time:string; unread:number; online:boolean; kind:string; lastAt:number; peerId?:string; peerUsername?:string; isSelfChat?:boolean; isOfficialBadge?:boolean; isOfficialDirect?:boolean; officialApiEnabled?:boolean; communityId?:string; communityRole?:string; isCommunityAdmin?:boolean; isOfficial?:boolean; isVerified?:boolean; isChannelOwner?:boolean; inviteCode?:string; isPublic?:boolean; ownerId?:string; description?:string; hasConversationActivity?:boolean; hasCallActivity?:boolean; pendingContactId?:string; hasPendingActivity?:boolean };
-type Message = { id:string; conversation_id:string; sender_id:string|null; body:string|null; message_type:string; attachment_url?:string|null; created_at:string; edited_at?:string|null; mine:boolean; deleted_at?:string|null; pending?:boolean };
+type Message = { id:string; conversation_id:string; sender_id:string|null; body:string|null; message_type:string; attachment_url?:string|null; created_at:string; edited_at?:string|null; expires_at?:string|null; mine:boolean; deleted_at?:string|null; pending?:boolean };
 const sortInboxChats=(items:Chat[])=>items.slice().sort((a,b)=>(Number(!!b.isSelfChat)-Number(!!a.isSelfChat))||(Number(!!b.isOfficial)-Number(!!a.isOfficial))||((Number(b.lastAt)||0)-(Number(a.lastAt)||0)));
 const isGuftinUuid=(value:any):value is string=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 const normalizeGuftinPhone=(value:string):string|null=>{
@@ -1187,7 +1194,7 @@ function GuftinApp() {
   const [myOfficialBadgeApplication,setMyOfficialBadgeApplication]=useState<any|null>(null);
   const [chatOptionsOpen,setChatOptionsOpen]=useState(false);
   const [chatOptionsTarget,setChatOptionsTarget]=useState<Chat|null>(null);
-  const [chatOptionsMode,setChatOptionsMode]=useState<'full'|'longPress'>('full');
+  const [chatOptionsMode,setChatOptionsMode]=useState<'full'|'longPress'|'more'>('full');
   const [chatOptionsAnchor,setChatOptionsAnchor]=useState<{x:number;y:number}|null>(null);
   const [officialMessageAccessOpen,setOfficialMessageAccessOpen]=useState(false);
   const [forwardingMessage,setForwardingMessage]=useState<Message|null>(null);
@@ -1214,6 +1221,36 @@ function GuftinApp() {
     return ()=>{live=false;};
   },[session?.user?.id]);
   const [chatToolsOpen,setChatToolsOpen]=useState(false);
+  const [chatToolsInitialSection,setChatToolsInitialSection]=useState<'Search'|'Library'|'Settings'>('Search');
+  const [chatNotificationsMuted,setChatNotificationsMuted]=useState(false);
+  const [chatThemeKey,setChatThemeKey]=useState<keyof typeof CHAT_THEME_PRESETS>('classic');
+  const [chatThemeOpen,setChatThemeOpen]=useState(false);
+  const [disappearingSettingsOpen,setDisappearingSettingsOpen]=useState(false);
+  const [disappearingChat,setDisappearingChat]=useState<Chat|null>(null);
+  const [disappearingSeconds,setDisappearingSeconds]=useState(0);
+  const [disappearingBusy,setDisappearingBusy]=useState(false);
+  const [disappearingLoading,setDisappearingLoading]=useState(false);
+
+  useEffect(()=>{
+    let live=true;
+    setChatNotificationsMuted(false);
+    if(!active?.id||!session?.user?.id||!isGuftinUuid(active.id))return ()=>{live=false;};
+    void upgrade20.getChatPreferences(active.id).then((prefs:any)=>{
+      if(live)setChatNotificationsMuted(prefs?.notifications_enabled===false);
+    }).catch(()=>{if(live)setChatNotificationsMuted(false);});
+    return ()=>{live=false;};
+  },[active?.id,session?.user?.id]);
+
+  useEffect(()=>{
+    let live=true;
+    setChatThemeKey('classic');
+    if(!active?.id||!session?.user?.id)return ()=>{live=false;};
+    const key='guftin-chat-theme:'+session.user.id+':'+active.id;
+    void AsyncStorage.getItem(key).then(value=>{
+      if(live&&value&&Object.prototype.hasOwnProperty.call(CHAT_THEME_PRESETS,value))setChatThemeKey(value as keyof typeof CHAT_THEME_PRESETS);
+    }).catch(()=>{});
+    return ()=>{live=false;};
+  },[active?.id,session?.user?.id]);
   const [pendingMessageEffect,setPendingMessageEffect]=useState<'confetti'|'hearts'|'sparkle'|'fireworks'|'reveal'|null>(null);
   const [attachmentTrayOpen,setAttachmentTrayOpen]=useState(false);
   const [advancedCenterOpen,setAdvancedCenterOpen]=useState(false);
@@ -3283,7 +3320,7 @@ function GuftinApp() {
     let cachedMessages:Message[]=[];
     try{
       const cached=await AsyncStorage.getItem(messageCacheKey);
-      if(cached){const parsed=JSON.parse(cached);if(Array.isArray(parsed)){cachedMessages=parsed;if(!clearingConversationIds.current.has(conversationId)&&(clearGenerationByConversation.current.get(conversationId)||0)===loadGeneration)setMessages(prev=>({...prev,[conversationId]:parsed}));}}
+      if(cached){const parsed=JSON.parse(cached);if(Array.isArray(parsed)){cachedMessages=parsed.filter((item:any)=>!item.expires_at||new Date(item.expires_at).getTime()>Date.now());if(!clearingConversationIds.current.has(conversationId)&&(clearGenerationByConversation.current.get(conversationId)||0)===loadGeneration)setMessages(prev=>({...prev,[conversationId]:cachedMessages}));}}
     }catch{ /* Ignore a damaged message cache and continue with the server request. */ }
     // Restore text messages waiting for delivery, even if the app was restarted.
     let pendingTextItems:Message[]=[];
@@ -3358,7 +3395,7 @@ function GuftinApp() {
       let offset=0;
       while(true){
         const page=await supabase.from('kc_messages')
-          .select('id,conversation_id,sender_id,body,message_type,attachment_url,created_at,edited_at,deleted_at')
+          .select('id,conversation_id,sender_id,body,message_type,attachment_url,created_at,edited_at,deleted_at,expires_at')
           .eq('conversation_id',conversationId)
           .order('created_at',{ascending:true}).range(offset,offset+199);
         if(page.error){if(!isConnectivityFailure(page.error))Alert.alert('Channel history could not load',page.error.message);return;}
@@ -3378,7 +3415,7 @@ function GuftinApp() {
     }
     const {data:hiddenRows}=await supabase.from('kc_message_hidden').select('message_id').eq('user_id',session.user.id);
     const hidden=new Set((hiddenRows||[]).map((row:any)=>row.message_id));
-    const visibleRows=(data||[]).filter((message:any)=>!hidden.has(message.id));
+    const visibleRows=(data||[]).filter((message:any)=>!hidden.has(message.id)&&(!message.expires_at||new Date(message.expires_at).getTime()>Date.now()));
     const cachedById=new Map<string,Message>();
     [...cachedMessages,...(messages[conversationId]||[])].forEach(item=>cachedById.set(item.id,item));
     const resolved=await Promise.all(visibleRows.map(async(m:any)=>{
@@ -3841,6 +3878,74 @@ function GuftinApp() {
     }
     try{await Share.share({message});}
     catch(error:any){Alert.alert('Could not share chat link',error?.message||'Please try again.');}
+  };
+
+  const openChatToolsSection=(section:'Search'|'Library'|'Settings')=>{
+    setChatOptionsOpen(false);
+    setChatOptionsTarget(null);
+    setChatOptionsAnchor(null);
+    setChatToolsInitialSection(section);
+    setChatToolsOpen(true);
+  };
+
+  const toggleChatNotifications=async(chat:Chat)=>{
+    if(!isGuftinUuid(chat.id)){Alert.alert('Notifications','Open this conversation online before changing its notification settings.');return;}
+    try{
+      const nextEnabled=chatNotificationsMuted;
+      await upgrade20.saveChatPreferences(chat.id,{notifications_enabled:nextEnabled});
+      setChatNotificationsMuted(!nextEnabled);
+      Alert.alert(nextEnabled?'Notifications enabled':'Notifications muted',
+        nextEnabled?'You will receive new message notifications from this chat.':'New message push notifications from this chat are now muted.');
+    }catch(error:any){
+      Alert.alert('Notification setting not saved',error?.message||'Please try again.');
+    }
+  };
+
+  const openDisappearingSettings=async(chat:Chat)=>{
+    if(!isGuftinUuid(chat.id)){Alert.alert('Disappearing messages','Open this conversation online before changing this setting.');return;}
+    if(chat.kind==='channel'){Alert.alert('Not available','Disappearing messages are available in direct and group chats, not channels.');return;}
+    setDisappearingChat(chat);
+    setDisappearingLoading(true);
+    try{
+      const {data,error}=await supabase.from('kc_conversation_settings')
+        .select('disappearing_seconds').eq('conversation_id',chat.id).maybeSingle();
+      if(error)throw error;
+      setDisappearingSeconds(Number(data?.disappearing_seconds)||0);
+      setDisappearingSettingsOpen(true);
+    }catch(error:any){
+      Alert.alert('Disappearing messages unavailable',error?.message||'Please try again.');
+    }finally{setDisappearingLoading(false);}
+  };
+
+  const saveDisappearingSettings=async()=>{
+    if(!disappearingChat||!session?.user?.id||disappearingBusy)return;
+    setDisappearingBusy(true);
+    try{
+      const {error}=await supabase.from('kc_conversation_settings').upsert({
+        conversation_id:disappearingChat.id,
+        disappearing_seconds:disappearingSeconds,
+        updated_by:session.user.id,
+        updated_at:new Date().toISOString()
+      },{onConflict:'conversation_id'});
+      if(error)throw error;
+      setDisappearingSettingsOpen(false);
+      Alert.alert(
+        disappearingSeconds===0?'Disappearing messages off':'Disappearing messages updated',
+        disappearingSeconds===0
+          ?'New messages in this chat will remain until they are deleted normally.'
+          :'New messages will automatically expire for everyone in this conversation. Existing messages are not changed.'
+      );
+    }catch(error:any){
+      Alert.alert('Setting not saved',error?.message||'Please try again.');
+    }finally{setDisappearingBusy(false);}
+  };
+
+  const applyChatTheme=async(key:keyof typeof CHAT_THEME_PRESETS)=>{
+    if(!active||!session?.user?.id)return;
+    setChatThemeKey(key);
+    setChatThemeOpen(false);
+    try{await AsyncStorage.setItem('guftin-chat-theme:'+session.user.id+':'+active.id,key);}
+    catch(error:any){Alert.alert('Theme not saved',error?.message||'The theme is active until you leave this chat.');}
   };
 
   const openChatActions=(item:Chat,event?:any)=>{
@@ -6959,7 +7064,7 @@ function GuftinApp() {
     const officialReadOnly=!!active.isOfficialDirect&&session.user.id!==officialOwnerId&&!active.officialApiEnabled;
     const officialApiNeedsEnable=false;
     return <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={Platform.OS==='ios'?insets.top:0}>
-      <SafeAreaView edges={chatKeyboardVisible?['top','left','right']:['top','left','right','bottom']} style={{flex:1,backgroundColor:'#fbf5eb'}}>
+      <SafeAreaView edges={chatKeyboardVisible?['top','left','right']:['top','left','right','bottom']} style={{flex:1,backgroundColor:(CHAT_THEME_PRESETS[chatThemeKey]||CHAT_THEME_PRESETS.classic).background}}>
       <StatusBar barStyle="light-content" backgroundColor="#078b55"/>
       <View style={{minHeight:82,backgroundColor:'#079b5b',flexDirection:'row',alignItems:'center',gap:4,paddingHorizontal:8,paddingVertical:7,borderBottomLeftRadius:20,borderBottomRightRadius:20,elevation:8,shadowColor:'#075b3b',shadowOpacity:.22,shadowRadius:10,shadowOffset:{width:0,height:4}}}>
         {selectedMessage?<><Btn onPress={()=>setSelectedMessage(null)} style={{width:34,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:25,color:'#fff'}}>×</Text></Btn><Text style={{flex:1,color:'#fff',fontWeight:'900',fontSize:12}}>1 selected</Text><Btn onPress={()=>openForwardPicker(selectedMessage)} style={{paddingHorizontal:5,paddingVertical:7,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:'#fff'}}>➦</Text><Text style={{fontSize:8,color:'#fff',fontWeight:'900'}}>Forward</Text></Btn><Btn onPress={()=>{setSelectedMessage(null);void shareSelectedMessage('Share');}} style={{paddingHorizontal:5,paddingVertical:7,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:'#fff'}}>↗</Text><Text style={{fontSize:8,color:'#fff',fontWeight:'900'}}>Share</Text></Btn><Btn onPress={()=>{const target=selectedMessage;setSelectedMessage(null);void deleteMessage(target);}} style={{paddingHorizontal:5,paddingVertical:7,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:'#fff'}}>▤</Text><Text style={{fontSize:8,color:'#fff',fontWeight:'900'}}>Delete</Text></Btn></>:<>
@@ -7001,7 +7106,7 @@ function GuftinApp() {
       <FlatList ref={chatMessagesListRef} data={list} keyExtractor={m=>m.id} onContentSizeChange={()=>{if(chatInitialScrollPendingRef.current===active.id&&list.length){chatMessagesListRef.current?.scrollToEnd({animated:false});chatInitialScrollPendingRef.current=null;}}} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} style={{flex:1,backgroundColor:'transparent'}} contentContainerStyle={{padding:16,gap:13,flexGrow:1,justifyContent:list.length?'flex-end':'center'}}
         ListHeaderComponent={active.kind==='group'&&(groupPolls.length>0||groupEvents.length>0||groupCollabLoading)?<View style={{gap:10,marginBottom:10}}>{groupCollabLoading?<GuftinLoader color={C.green}/>:null}{groupPolls.map(poll=><View key={poll.id} style={{backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:15,padding:13}}><Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>{poll.question}</Text><Text style={{fontSize:10,color:C.muted,marginTop:3}}>{poll.allows_multiple?'Multiple choices allowed':'Choose one option'} · {poll.kc_poll_votes?.length||0} votes</Text>{poll.options.map((option:any)=><Btn key={option.id} disabled={!!poll.closed_at||poll.myVoteOptionIds.includes(option.id)||!!poll.myVoteOptionIds.length&&!poll.allows_multiple} onPress={()=>void voteInGroupPoll(poll.id,option.id)} style={{backgroundColor:poll.myVoteOptionIds.includes(option.id)?C.mint:C.paper,borderRadius:10,padding:10,marginTop:7,alignItems:'flex-start'}}><Text style={{color:C.ink,fontSize:12,fontWeight:'800'}}>{option.label}　·　{option.voteCount}</Text></Btn>)}{poll.closed_at?<Text style={{fontSize:10,color:C.muted,marginTop:7}}>Poll closed</Text>:poll.creator_id===session?.user?.id?<Btn onPress={()=>Alert.alert('Close this poll?','Members will no longer be able to vote.',[{text:'Keep open',style:'cancel'},{text:'Close poll',style:'destructive',onPress:()=>void (async()=>{try{await upgrade20.closePoll(poll.id);await loadGroupPolls(active.id);}catch(error:any){Alert.alert('Poll not closed',error?.message||'Please try again.');}})()}])} style={{alignSelf:'flex-end',padding:7,marginTop:7}}><Text style={{fontSize:10,color:C.red,fontWeight:'900'}}>Close poll</Text></Btn>:null}</View>)}{groupEvents.map(event=><View key={event.id} style={{backgroundColor:C.white,borderWidth:1,borderColor:C.line,borderRadius:15,padding:13}}><Text style={{fontSize:13,fontWeight:'900',color:C.ink}}>{event.title}</Text><Text style={{fontSize:10,color:C.muted,marginTop:4}}>{new Date(event.starts_at).toLocaleString()} · Reminder {event.reminder_minutes} min before</Text>{event.details?<Text style={{fontSize:12,color:C.ink,marginTop:7}}>{event.details}</Text>:null}<Text style={{fontSize:10,color:C.muted,marginTop:7}}>{(event.kc_group_event_rsvps||[]).filter((r:any)=>r.response==='going').length} going · {(event.kc_group_event_rsvps||[]).filter((r:any)=>r.response==='maybe').length} maybe</Text><View style={{flexDirection:'row',gap:6,marginTop:9}}>{(['going','maybe','not_going'] as const).map(response=><Btn key={response} onPress={()=>void respondToGroupEvent(event.id,response)} style={{flex:1,padding:8,borderRadius:9,backgroundColor:(event.kc_group_event_rsvps||[]).some((r:any)=>r.user_id===session?.user?.id&&r.response===response)?C.mint:C.paper,alignItems:'center'}}><Text style={{fontSize:10,color:C.green,fontWeight:'900'}}>{response==='going'?'Going':response==='maybe'?'Maybe':'No'}</Text></Btn>)}</View>{event.creator_id===session?.user?.id?<Btn onPress={()=>cancelGroupEvent(event.id)} style={{marginTop:7,padding:7,alignSelf:'flex-end'}}><Text style={{fontSize:10,color:C.red,fontWeight:'900'}}>Cancel event</Text></Btn>:null}</View>)}</View>:null}
         ListEmptyComponent={<Text style={{textAlign:'center',color:C.muted}}>No messages yet. Send the first message.</Text>}
-        renderItem={({item})=><TouchableOpacity activeOpacity={1} onLongPress={()=>{Keyboard.dismiss();setSelectedMessage(item);}} delayLongPress={420} style={{alignSelf:item.mine?'flex-end':'flex-start',maxWidth:'86%',backgroundColor:selectedMessage?.id===item.id?'#e4f7e9':item.mine?'#d2f8bd':'#fff',paddingHorizontal:16,paddingVertical:13,borderRadius:23,borderBottomRightRadius:item.mine?6:23,borderTopLeftRadius:item.mine?23:6,borderWidth:selectedMessage?.id===item.id?1.5:1,borderColor:selectedMessage?.id===item.id?'#16a45c':item.mine?'#b7e9a2':'#eeeae3',elevation:2,shadowColor:'#8c806c',shadowOpacity:.10,shadowRadius:4,shadowOffset:{width:0,height:2}}}>
+        renderItem={({item})=><TouchableOpacity activeOpacity={1} onLongPress={()=>{Keyboard.dismiss();setSelectedMessage(item);}} delayLongPress={420} style={{alignSelf:item.mine?'flex-end':'flex-start',maxWidth:'86%',backgroundColor:selectedMessage?.id===item.id?'#e4f7e9':item.mine?(CHAT_THEME_PRESETS[chatThemeKey]||CHAT_THEME_PRESETS.classic).outgoing:(CHAT_THEME_PRESETS[chatThemeKey]||CHAT_THEME_PRESETS.classic).incoming,paddingHorizontal:16,paddingVertical:13,borderRadius:23,borderBottomRightRadius:item.mine?6:23,borderTopLeftRadius:item.mine?23:6,borderWidth:selectedMessage?.id===item.id?1.5:1,borderColor:selectedMessage?.id===item.id?'#16a45c':item.mine?'#b7e9a2':'#eeeae3',elevation:2,shadowColor:'#8c806c',shadowOpacity:.10,shadowRadius:4,shadowOffset:{width:0,height:2}}}>
           {selectedMessage?.id===item.id&&!item.pending&&!item.deleted_at?<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-around',gap:4,marginBottom:10,paddingHorizontal:7,paddingVertical:6,borderRadius:20,backgroundColor:'#c9f2d5',borderWidth:1,borderColor:'#9bdfb2'}}>{MESSAGE_REACTION_CHOICES.map(emoji=><Btn key={emoji} onPress={()=>{void toggleMessageReaction(item,emoji).then(()=>setSelectedMessage(null));}} style={{width:32,height:32,borderRadius:16,backgroundColor:'#e8faed',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:19}}>{emoji}</Text></Btn>)}</View>:null}
           {item.deleted_at?<Text style={{fontSize:12,color:C.muted,fontStyle:'italic'}}>This message was deleted</Text>:parseMagicMomentCard(item.body)?<View style={{width:255,maxWidth:'100%',backgroundColor:'#073d2d',borderRadius:18,borderWidth:1.5,borderColor:'#e3bd57',padding:13,overflow:'hidden'}}>
              <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{fontSize:9,color:'#f8dfa0',fontWeight:'900',letterSpacing:1}}>✦ GUFTIN MAGIC MOMENT</Text><Text style={{fontSize:19}}>{parseMagicMomentCard(item.body).kind==='wedding_anniversary'?'💍':'🎂'}</Text></View>
@@ -7087,7 +7192,7 @@ function GuftinApp() {
                 </View>}
       </View>
       {attachmentTrayOpen&&active.kind!=='channel'&&active.kind!=='announcement'&&!officialReadOnly&&!officialApiNeedsEnable?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:13,paddingHorizontal:9}} style={{backgroundColor:'#fff',borderTopWidth:1,borderColor:'#f0eee9',borderBottomLeftRadius:24,borderBottomRightRadius:24}}>{[{label:'Gallery',icon:'▧',color:'#7650d8',action:()=>void sendPhotosVideos()},{label:'Camera',icon:'◉',color:'#1878d8',action:()=>void (async()=>{const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted){Alert.alert('Permission needed','Allow camera access to take a photo.');return;}const r=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.85});if(!r.canceled&&r.assets?.[0])await sendPhotosVideos(r.assets[0]);})()},{label:'Video',icon:'▶',color:'#dc4773',action:()=>void (async()=>{const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted){Alert.alert('Permission needed','Allow camera access to record video.');return;}const r=await ImagePicker.launchCameraAsync({mediaTypes:['videos'],videoMaxDuration:60});if(!r.canceled&&r.assets?.[0])await sendPhotosVideos(r.assets[0]);})()},{label:'Voice',icon:'♩',color:'#12936b',action:()=>{setAttachmentTrayOpen(false);setVoiceComposerModeSafe('locked');voiceStartedAtRef.current=Date.now();setVoiceElapsedMs(0);void startVoiceRecording();}},{label:'Stickers',icon:'☻',color:'#e88b16',action:()=>Alert.alert('Stickers','Choose an emoji sticker to send.',[{text:'😊',onPress:()=>{setDraft(v=>v+'😊');setAttachmentTrayOpen(false);}},{text:'❤️',onPress:()=>{setDraft(v=>v+'❤️');setAttachmentTrayOpen(false);}},{text:'😂',onPress:()=>{setDraft(v=>v+'😂');setAttachmentTrayOpen(false);}},{text:'Cancel',style:'cancel'}])},{label:'Magic Moments',icon:'✦',color:'#087e55',action:()=>setTab('Magic')}].map(item=><Btn key={item.label} onPress={()=>{setAttachmentTrayOpen(false);item.action();}} style={{alignItems:'center',minWidth:item.label==='Magic Moments'?66:55}}><View style={{width:48,height:48,borderRadius:17,backgroundColor:item.color+'18',alignItems:'center',justifyContent:'center',marginBottom:5}}><Text style={{fontSize:23,color:item.color}}>{item.icon}</Text></View><Text numberOfLines={2} style={{fontSize:item.label==='Magic Moments'?9:11,color:C.ink,fontWeight:'700',textAlign:'center',maxWidth:67}}>{item.label}</Text></Btn>)}</ScrollView>:null}
-    <ChatExperiencePanel visible={chatToolsOpen&&!officialReadOnly&&!officialApiNeedsEnable} conversationId={active?.id||''} conversationTitle={active?.name||''} conversationKind={active?.kind||'direct'} userId={session?.user?.id||''} messages={active?(messages[active.id]||[]):[]} onClose={()=>setChatToolsOpen(false)} onChooseEffect={effect=>setPendingMessageEffect(effect)} onSendSticker={sticker=>{
+    <ChatExperiencePanel visible={chatToolsOpen&&!officialReadOnly&&!officialApiNeedsEnable} initialSection={chatToolsInitialSection} conversationId={active?.id||''} conversationTitle={active?.name||''} conversationKind={active?.kind||'direct'} userId={session?.user?.id||''} messages={active?(messages[active.id]||[]):[]} onClose={()=>setChatToolsOpen(false)} onChooseEffect={effect=>setPendingMessageEffect(effect)} onSendSticker={sticker=>{
       if(sticker.emoji){setDraft(value=>value+sticker.emoji);setChatToolsOpen(false);return;}
       if(!sticker.url)return;
       void (async()=>{try{const response=await fetch(sticker.url!);if(!response.ok)throw new Error('Sticker download failed.');const bytes=new Uint8Array(await response.arrayBuffer());const file=new File(Paths.document,'guftin-sticker-'+ExpoCrypto.randomUUID()+'.png');if(!file.exists)file.create();await file.write(bytes);bytes.fill(0);await sendPhotosVideos({uri:file.uri,type:'image',mimeType:'image/png',fileName:sticker.name+'.png'} as any);setChatToolsOpen(false);}catch(error:any){Alert.alert('Sticker not sent',error?.message||'Please try again.');}})();
@@ -7157,33 +7262,111 @@ function GuftinApp() {
     </View>:null}
 
       <ChatOptionsPopover visible={chatOptionsOpen} onClose={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);}} topInset={insets.top} anchor={chatOptionsAnchor}>
-        <View style={{width:270,maxWidth:'88%',maxHeight:'78%',backgroundColor:'#fffdf8',borderRadius:21,padding:9,borderWidth:1,borderColor:'#e6f2e9',elevation:22,shadowColor:'#064b32',shadowOpacity:.25,shadowRadius:20,shadowOffset:{width:0,height:9}}}>
+        <View style={{width:304,maxWidth:'90%',maxHeight:'82%',backgroundColor:'#fffdf8',borderRadius:22,padding:10,borderWidth:1,borderColor:'#d8eee1',elevation:24,shadowColor:'#064b32',shadowOpacity:.27,shadowRadius:22,shadowOffset:{width:0,height:10}}}>
+          <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:5,paddingTop:3,paddingBottom:10,borderBottomWidth:1,borderColor:'#edf2ed',marginBottom:5}}>
+            {chatOptionsMode==='more'?<Btn onPress={()=>setChatOptionsMode('full')} style={{width:34,height:34,borderRadius:12,backgroundColor:'#eaf7ef',alignItems:'center',justifyContent:'center',marginRight:8}}><Text style={{fontSize:20,color:'#078c58'}}>‹</Text></Btn>:null}
+            <View style={{flex:1}}>
+              <Text style={{fontSize:16,fontWeight:'900',color:'#17352d'}}>{chatOptionsMode==='more'?'More options':chatOptionsMode==='longPress'?'Chat management':'Chat options'}</Text>
+              <Text numberOfLines={1} style={{fontSize:10,color:'#81918a',marginTop:2}}>{chatOptionsChat?.name||'Guftin conversation'}</Text>
+            </View>
+            <Btn onPress={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);setChatOptionsMode('full');}} style={{width:32,height:32,borderRadius:11,backgroundColor:'#f2f6f2',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,color:'#708078'}}>×</Text></Btn>
+          </View>
           <ScrollView showsVerticalScrollIndicator={false}>
             {(chatOptionsMode==='longPress'?[
               ...(!chatOptionsChat?.isOfficial&&chatOptionsChat?.kind!=='community_hub'?[{label:'Delete Chat',icon:'▤',run:()=>chatOptionsChat&&Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat)}])}]:[]),
               ...(chatOptionsChat?.kind!=='community_hub'?[{label:'Lock Chat',icon:'▣',run:()=>chatOptionsChat&&openChatPinSettings(chatOptionsChat)}]:[]),
               ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:(chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick')+' · Official',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[]),
               ...(canManageOfficialBadges?[{label:'Who can message me?',icon:'✉',run:()=>setOfficialMessageAccessOpen(true)}]:[])
-            ]:[
+            ]:chatOptionsMode==='more'?[
               {label:'Chat info',icon:'ⓘ',run:()=>chatOptionsChat?.kind==='community_hub'?void openChat(chatOptionsChat):void openChatDetails(chatOptionsChat||undefined)},
               ...(chatOptionsChat?.kind!=='channel'&&!chatOptionsChat?.isOfficialDirect || (chatOptionsChat?.isOfficialDirect&&session?.user?.id===officialOwnerId&&chatOptionsChat?.officialApiEnabled)?[{label:'Schedule message',icon:'◷',run:()=>{setScheduleDraft(draft);const d=new Date(Date.now()+60*60*1000);const pad=(v:number)=>String(v).padStart(2,'0');setScheduleAtInput(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`);setScheduleComposerOpen(true);}}]:[]),
-              ...(chatOptionsChat?.isOfficialDirect&&(session?.user?.id!==officialOwnerId||!chatOptionsChat?.officialApiEnabled)?[]:[{label:'Chat tools',icon:'▦',run:()=>setChatToolsOpen(true)}]),
+              ...(chatOptionsChat?.isOfficialDirect&&(session?.user?.id!==officialOwnerId||!chatOptionsChat?.officialApiEnabled)?[]:[{label:'Chat tools',icon:'▦',run:()=>openChatToolsSection('Search')}]),
               ...(chatOptionsChat?.kind==='group'?[{label:'Create group poll',icon:'☷',run:()=>{setPollQuestion('');setPollOptionsText('');setPollCreateVisible(true);}},{label:'Create group event',icon:'▦',run:()=>{setEventTitle('');setEventDetails('');setEventStartsAt('');setEventCreateVisible(true);}}]:[]),
               ...(chatOptionsChat?.isOfficialDirect&&session?.user?.id===officialOwnerId?[{label:'Official Chat Replies · '+(chatOptionsChat.officialApiEnabled?'ON':'OFF'),icon:'✓',run:()=>void toggleOfficialApiCommunication(chatOptionsChat as Chat)}]:[]),
               ...(chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isOfficialDirect?[{label:'Block contact',icon:'⊘',run:()=>Alert.alert('Block this contact?','They will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(chatOptionsChat as Chat)}])}]:[]),
               ...(chatOptionsChat?.kind!=='community_hub'?[
                 {label:'Chat Lock',icon:'▣',run:()=>openChatPinSettings(chatOptionsChat as Chat)},
                 {label:'Clear Chat',icon:'⌫',run:()=>Alert.alert('Clear this chat?','This removes the messages from your Guftin account on this phone. The other participant keeps their chat history.',[{text:'Cancel',style:'cancel'},{text:'Clear Chat',style:'destructive',onPress:()=>void clearChatForMe(chatOptionsChat as Chat)}])},
-                ...(!chatOptionsChat?.isOfficial?[{label:'Delete Chat',icon:'▤',run:()=>Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat as Chat)}])}]:[])
+                ...(!chatOptionsChat?.isOfficial?[{label:'Delete Chat',icon:'▤',run:()=>Alert.alert('Delete this chat?','This hides the conversation from your chat list. The other participant keeps their chat history.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat as Chat)}])}]:[])
               ]:[]),
               ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[]),
               {label:'Add to folder',icon:'▣',run:()=>chatOptionsChat&&chooseChatFolder(chatOptionsChat)}
-            ]).map((item:any,index:number)=><Btn key={item.label} onPress={()=>{const openedFromChatList=chatOptionsMode==='longPress';setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);if(openedFromChatList){setChatOptionsMode('full');setActive(null);}else if(chatOptionsChat&&chatOptionsChat.kind!=='community_hub'&&item.label!=='Chat Lock')setActive(chatOptionsChat);item.run();}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,borderBottomWidth:index===0?1:0,borderColor:'#f0eee9'}}>
-              <Text style={{fontSize:18,color:'#078c58',width:24,textAlign:'center'}}>{item.icon}</Text><Text style={{fontSize:13,color:'#203b32',fontWeight:'700'}}>{item.label}</Text>
+            ]:[
+              {label:'New group',icon:'＋',keepOpen:false,run:()=>void openGroupCreator()},
+              {label:chatOptionsChat?.kind==='group'?'Group info':'View contact',icon:'ⓘ',run:()=>chatOptionsChat?.kind==='community_hub'?void openChat(chatOptionsChat):void openChatDetails(chatOptionsChat||undefined)},
+              {label:'Search',icon:'⌕',run:()=>openChatToolsSection('Search')},
+              {label:'Media, links and docs',icon:'▧',run:()=>openChatToolsSection('Library')},
+              {label:chatNotificationsMuted?'Unmute notifications':'Mute notifications',icon:chatNotificationsMuted?'🔔':'◌',run:()=>void toggleChatNotifications(chatOptionsChat as Chat)},
+              {label:'Disappearing messages',icon:'◷',run:()=>void openDisappearingSettings(chatOptionsChat as Chat)},
+              {label:'Chat theme',icon:'◐',run:()=>setChatThemeOpen(true)},
+              {label:'More',icon:'›',keepOpen:true,run:()=>setChatOptionsMode('more')}
+            ]).map((item:any,index:number)=><Btn key={item.label} onPress={()=>{
+              const target=chatOptionsChat;
+              if(item.keepOpen){item.run();return;}
+              setChatOptionsOpen(false);
+              setChatOptionsTarget(null);
+              setChatOptionsAnchor(null);
+              if(chatOptionsMode==='longPress'){
+                setChatOptionsMode('full');
+                setActive(null);
+              }else if(target&&target.kind!=='community_hub'&&item.label!=='Chat Lock'){
+                setActive(target);
+              }
+              item.run();
+            }} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,borderBottomWidth:index===0?1:0,borderColor:'#f0eee9'}}>
+              <View style={{width:31,height:31,borderRadius:11,backgroundColor:'#eaf7ef',alignItems:'center',justifyContent:'center'}}>
+                <Text style={{fontSize:17,color:'#078c58',fontWeight:'900'}}>{item.icon}</Text>
+              </View>
+              <Text style={{fontSize:13,color:'#203b32',fontWeight:'700',flex:1}}>{item.label}</Text>
+              {item.label==='More'?<Text style={{fontSize:20,color:'#789087'}}>›</Text>:null}
             </Btn>)}
+</Btn>)}
           </ScrollView>
         </View>
       </ChatOptionsPopover>
+      <DismissibleModal visible={chatThemeOpen} transparent animationType="fade" onRequestClose={()=>setChatThemeOpen(false)}>
+        <View style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:20}}>
+          <TouchableOpacity activeOpacity={1} onPress={()=>setChatThemeOpen(false)} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>
+          <View style={{backgroundColor:'#fffdf8',borderRadius:24,padding:18,borderWidth:1,borderColor:'#d9eee2'}}>
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:5}}>
+              <Text style={{fontSize:19,fontWeight:'900',color:C.ink}}>Chat theme</Text>
+              <Btn onPress={()=>setChatThemeOpen(false)} style={{padding:6}}><Text style={{fontSize:23,color:C.muted}}>×</Text></Btn>
+            </View>
+            <Text style={{fontSize:11,color:C.muted,marginBottom:13}}>Choose a look for this conversation. Your theme is saved on this device.</Text>
+            {Object.entries(CHAT_THEME_PRESETS).map(([key,theme])=><Btn key={key} onPress={()=>void applyChatTheme(key as keyof typeof CHAT_THEME_PRESETS)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:10,borderRadius:14,backgroundColor:chatThemeKey===key?'#e8f7ee':'#f7f8f5',borderWidth:chatThemeKey===key?1.5:1,borderColor:chatThemeKey===key?C.green:C.line,marginBottom:8}}>
+              <View style={{width:55,height:42,borderRadius:11,backgroundColor:theme.background,padding:5,justifyContent:'space-between'}}>
+                <View style={{width:24,height:8,borderRadius:6,backgroundColor:theme.incoming}}/>
+                <View style={{width:27,height:8,borderRadius:6,backgroundColor:theme.outgoing,alignSelf:'flex-end'}}/>
+              </View>
+              <Text style={{flex:1,color:C.ink,fontWeight:'800'}}>{theme.label}</Text>
+              <Text style={{fontSize:16,color:chatThemeKey===key?C.green:C.muted,fontWeight:'900'}}>{chatThemeKey===key?'✓':'›'}</Text>
+            </Btn>)}
+          </View>
+        </View>
+      </DismissibleModal>
+      <DismissibleModal visible={disappearingSettingsOpen} transparent animationType="fade" onRequestClose={()=>setDisappearingSettingsOpen(false)}>
+        <View style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:20}}>
+          <TouchableOpacity activeOpacity={1} onPress={()=>setDisappearingSettingsOpen(false)} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>
+          <View style={{backgroundColor:'#fffdf8',borderRadius:24,padding:19,borderWidth:1,borderColor:'#d9eee2'}}>
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:5}}>
+              <Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Disappearing messages</Text>
+              <Btn onPress={()=>setDisappearingSettingsOpen(false)} style={{padding:6}}><Text style={{fontSize:23,color:C.muted}}>×</Text></Btn>
+            </View>
+            <Text style={{fontSize:11,color:C.muted,lineHeight:17,marginBottom:13}}>Choose when new messages should disappear for everyone in {disappearingChat?.name||'this chat'}. Existing messages will not be changed.</Text>
+            {([{label:'Off',value:0,detail:'Messages stay in the chat'},{label:'24 hours',value:86400,detail:'Delete after one day'},{label:'7 days',value:604800,detail:'Delete after one week'},{label:'90 days',value:7776000,detail:'Delete after three months'}] as const).map(option=><Btn key={option.value} onPress={()=>setDisappearingSeconds(option.value)} style={{flexDirection:'row',alignItems:'center',padding:12,borderRadius:13,backgroundColor:disappearingSeconds===option.value?'#e8f7ee':'#f7f8f5',borderWidth:disappearingSeconds===option.value?1.5:1,borderColor:disappearingSeconds===option.value?C.green:C.line,marginBottom:8}}>
+              <View style={{flex:1}}><Text style={{fontWeight:'900',color:C.ink,fontSize:13}}>{option.label}</Text><Text style={{color:C.muted,fontSize:10,marginTop:3}}>{option.detail}</Text></View>
+              <Text style={{color:disappearingSeconds===option.value?C.green:C.muted,fontWeight:'900',fontSize:17}}>{disappearingSeconds===option.value?'●':'○'}</Text>
+            </Btn>)}
+            <Text style={{fontSize:10,color:C.muted,lineHeight:15,marginTop:3,marginBottom:11}}>The database applies the timer when a new message is sent, then removes expired messages automatically for all participants.</Text>
+            <View style={{flexDirection:'row',justifyContent:'flex-end',gap:9}}>
+              <Btn disabled={disappearingBusy} onPress={()=>setDisappearingSettingsOpen(false)} style={{padding:12}}><Text style={{color:C.muted,fontWeight:'800'}}>Cancel</Text></Btn>
+              <Btn disabled={disappearingBusy} onPress={()=>void saveDisappearingSettings()} style={{backgroundColor:C.green,paddingHorizontal:17,paddingVertical:12,borderRadius:12}}>
+                {disappearingBusy?<GuftinLoader color="#fff"/>:<Text style={{color:'#fff',fontWeight:'900'}}>Save</Text>}
+              </Btn>
+            </View>
+          </View>
+        </View>
+      </DismissibleModal>
       <DismissibleModal visible={officialMessageAccessOpen} transparent animationType="fade" onRequestClose={()=>setOfficialMessageAccessOpen(false)}>
         <View style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:18}}>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close Official message permissions" activeOpacity={1} onPress={()=>setOfficialMessageAccessOpen(false)} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>
