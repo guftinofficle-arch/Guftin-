@@ -53,3 +53,10 @@ Set the Supabase Auth Site URL and allowed redirect URLs to the deployed Guftin 
 5. In the existing Supabase project's Authentication URL configuration, set the deployed website URL as the Site URL and add it to the allowed redirect URLs. Keep the existing project and mail provider settings.
 
 Do not upload the Android project or Gradle files to Cloudflare Pages. The Cloudflare package includes only the static browser site.
+
+
+## Dedicated website pages
+- `/` — Guftin Official introduction and navigation menu.
+- `/chat.html` — browser chat portal.
+- `/about.html` — founder and project information.
+- `/download.html` — Android and iOS release information.
