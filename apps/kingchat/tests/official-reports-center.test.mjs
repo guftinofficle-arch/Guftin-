@@ -9,6 +9,14 @@ const migration = readFileSync(
   path.join(root, 'supabase', 'migrations', '20261208173000_guftin_official_report_center.sql'),
   'utf8'
 );
+const profileLookupMigration = readFileSync(
+  path.join(root, 'supabase', 'migrations', '20261208190000_guftin_official_report_profile_lookup.sql'),
+  'utf8'
+);
+const reportPrivacyMigration = readFileSync(
+  path.join(root, 'supabase', 'migrations', '20261208191000_guftin_report_target_privacy.sql'),
+  'utf8'
+);
 
 describe('Guftin Official private reports center', () => {
   it('stores a bounded chat evidence snapshot with every new report', () => {
@@ -30,21 +38,21 @@ describe('Guftin Official private reports center', () => {
   });
 
   it('keeps report reads private and grants Official-owner-only moderation', () => {
-    assert.match(migration, /reporter_id = \(select auth\.uid\(\)\)/i);
-    assert.match(migration, /or target_user_id = \(select auth\.uid\(\)\)/i);
-    assert.match(migration, /or private\.kc_is_guftin_official_owner\(\)/i);
+    assert.match(reportPrivacyMigration, /reporter_id = \(select auth\.uid\(\)\)/i);
+    assert.doesNotMatch(reportPrivacyMigration, /target_user_id = \(select auth\.uid\(\)\)/i);
+    assert.match(reportPrivacyMigration, /or private\.kc_is_guftin_official_owner\(\)/i);
     assert.match(migration, /create policy kc_spam_reports_official_update[\s\S]*using \(private\.kc_is_guftin_official_owner\(\)\)[\s\S]*with check \(private\.kc_is_guftin_official_owner\(\)\)/i);
   });
 
   it('loads only minimal reporter and target identity through an owner-gated RPC', () => {
     assert.match(app, /supabase\.rpc\('kc_official_report_profiles',\{p_user_ids:profileIds\}\)/);
-    assert.match(migration, /create or replace function private\.kc_official_report_profiles\(p_user_ids uuid\[\]\)/i);
-    assert.match(migration, /private\.kc_is_guftin_official_owner\(\)/i);
-    assert.match(migration, /create or replace function public\.kc_official_report_profiles\(p_user_ids uuid\[\]\)[\s\S]*security invoker/i);
-    assert.match(migration, /returns table \([\s\S]*id uuid,[\s\S]*display_name text,[\s\S]*username text[\s\S]*\)/i);
-    assert.doesNotMatch(migration, /phone|about|email/i);
-    assert.match(migration, /revoke all on function private\.kc_official_report_profiles\(uuid\[\]\) from public, anon, authenticated/i);
-    assert.match(migration, /grant execute on function private\.kc_official_report_profiles\(uuid\[\]\) to authenticated/i);
+    assert.match(profileLookupMigration, /create or replace function private\.kc_official_report_profiles\(p_user_ids uuid\[\]\)/i);
+    assert.match(profileLookupMigration, /private\.kc_is_guftin_official_owner\(\)/i);
+    assert.match(profileLookupMigration, /create or replace function public\.kc_official_report_profiles\(p_user_ids uuid\[\]\)[\s\S]*security invoker/i);
+    assert.match(profileLookupMigration, /returns table \([\s\S]*id uuid,[\s\S]*display_name text,[\s\S]*username text[\s\S]*\)/i);
+    assert.doesNotMatch(profileLookupMigration, /phone|about|email/i);
+    assert.match(profileLookupMigration, /revoke all on function private\.kc_official_report_profiles\(uuid\[\]\) from public, anon, authenticated/i);
+    assert.match(profileLookupMigration, /grant execute on function private\.kc_official_report_profiles\(uuid\[\]\) to authenticated/i);
   });
 
   it('gates the Official Reports menu item to the verified owner account', () => {
