@@ -36,8 +36,8 @@ describe('chat options dismissal and management', () => {
   it('restores Chat info, Chat Lock, Block, Delete Chat and Clear Chat actions in the full menu', () => {
     assert.match(app, /label:'Chat info'/);
     assert.match(app, /label:'Chat Lock'/);
-    assert.match(app, /label:'Block contact'/);
-    assert.match(app, /label:'Clear Chat'/);
+    assert.match(app, /label:'Block'/);
+    assert.match(app, /label:'Clear chat'/);
     assert.match(app, /label:'Delete Chat'/);
     assert.match(app, /const openChatPinSettings=\(chat:Chat\)=>/);
     assert.match(app, /const blockCurrentContact=async\(chat:Chat\)=>/);
