@@ -1,0 +1,36 @@
+name: Guftin Chat and Memories Checks
+
+on:
+  push:
+    branches:
+      - feature/guftin-chat-memories-2026-11-28
+      - feature/guftin-official-permissions-store-hub-2026-12-05
+      - feature/guftin-press-hold-voice-composer-2026-12-06
+    paths:
+      - "apps/kingchat/**"
+      - ".github/workflows/guftin-chat-memories-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/kingchat
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Feature tests
+        run: npm run test:features
+      - name: TypeScript validation
+        run: npm run typecheck

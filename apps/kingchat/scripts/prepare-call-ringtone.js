@@ -4,46 +4,44 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const sampleRate = 22050;
+const sampleRate = 44100;
 const durationSeconds = 18;
 const sampleCount = sampleRate * durationSeconds;
 const pcm = Buffer.alloc(sampleCount * 2);
 
-// Five natural double-tone ring bursts, separated by short silences.
-// The pattern is intentionally original and contains no third-party audio.
-const burstStarts = [0, 0.62, 1.24];
+// Original Guftin call signature: three ascending, rounded chime pulses.
+// The sound is intentionally distinct from third-party messenger ringtones.
+// Android plays this on the device's ringtone channel; the foreground app
+// loops the same bundled sound until the call is answered or declined.
+const burstStarts = [0, 0.56, 1.12];
+const pulseLength = 0.40;
 const cycleLength = 3.6;
 const cycles = 5;
+const notes = [587.33, 739.99, 880.0];
 
 for (let index = 0; index < sampleCount; index += 1) {
   const time = index / sampleRate;
   const cyclePosition = time % cycleLength;
   const cycleNumber = Math.floor(time / cycleLength);
-  let active = false;
-  let burstTime = 0;
+  let value = 0;
 
   if (cycleNumber < cycles) {
-    for (const start of burstStarts) {
-      if (cyclePosition >= start && cyclePosition < start + 0.42) {
-        active = true;
-        burstTime = cyclePosition - start;
-        break;
-      }
+    for (let noteIndex = 0; noteIndex < burstStarts.length; noteIndex += 1) {
+      const start = burstStarts[noteIndex];
+      if (cyclePosition < start || cyclePosition >= start + pulseLength) continue;
+      const pulseTime = cyclePosition - start;
+      const fade = 0.014;
+      const envelope = Math.max(0, Math.min(1, pulseTime / fade, (pulseLength - pulseTime) / fade));
+      const frequency = notes[noteIndex];
+      const fundamental = Math.sin(2 * Math.PI * frequency * time);
+      const harmonic = Math.sin(2 * Math.PI * frequency * 2 * time) * 0.18;
+      const warmth = Math.sin(2 * Math.PI * frequency * 0.5 * time) * 0.08;
+      value = (fundamental + harmonic + warmth) * envelope * 0.76;
+      break;
     }
   }
 
-  let value = 0;
-  if (active) {
-    const fadeSeconds = 0.012;
-    const fadeIn = Math.min(1, burstTime / fadeSeconds);
-    const fadeOut = Math.min(1, (0.42 - burstTime) / fadeSeconds);
-    const envelope = Math.max(0, Math.min(fadeIn, fadeOut));
-    const tone = (Math.sin(2 * Math.PI * 480 * time) +
-      Math.sin(2 * Math.PI * 620 * time)) / 2;
-    value = tone * envelope * 0.34;
-  }
-
-  pcm.writeInt16LE(Math.max(-1, Math.min(1, value)) * 32767, index * 2);
+  pcm.writeInt16LE(Math.round(Math.max(-1, Math.min(1, value)) * 32767), index * 2);
 }
 
 const wav = Buffer.alloc(44 + pcm.length);
@@ -65,4 +63,4 @@ pcm.copy(wav, 44);
 const output = path.join(__dirname, '..', 'assets', 'guftin_call_ringtone.wav');
 fs.mkdirSync(path.dirname(output), { recursive: true });
 fs.writeFileSync(output, wav);
-process.stderr.write('Generated Guftin incoming-call ringtone: ' + output + '\\n');
+process.stderr.write('Generated original Guftin incoming-call ringtone: ' + output + '\\n');

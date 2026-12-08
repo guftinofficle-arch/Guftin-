@@ -1,6 +1,6 @@
 {
   "name": "guftin-mobile",
-  "version": "1.6.2",
+  "version": "1.6.4",
   "private": true,
   "main": "expo/AppEntry",
   "scripts": {
@@ -10,8 +10,10 @@
     "typecheck": "tsc --noEmit",
     "prepare:assets": "node scripts/prepare-assets.js",
     "patch:callkeep": "node scripts/patch-callkeep-android.js",
-    "eas-build-post-install": "npm run prepare:assets && npm run patch:callkeep && npm run patch:expo-fullscreen",
-    "patch:expo-fullscreen": "node scripts/patch-expo-fullscreen.js"
+    "eas-build-post-install": "npm run prepare:assets && npm run patch:callkeep && npm run patch:expo-fullscreen && npm run patch:gradle-mirror",
+    "patch:expo-fullscreen": "node scripts/patch-expo-fullscreen.js",
+    "test:features": "node --test tests/*.test.mjs",
+    "patch:gradle-mirror": "node scripts/patch-gradle-maven-mirror.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -49,7 +51,12 @@
     "expo-task-manager": "~14.0.9",
     "expo-document-picker": "~14.0.8",
     "expo-sharing": "~14.0.8",
-    "expo-intent-launcher": "~13.0.8"
+    "expo-intent-launcher": "~13.0.8",
+    "expo-local-authentication": "~17.0.9",
+    "llama.rn": "0.13.0-rc.13",
+    "expo-device": "~8.0.9",
+    "expo-speech": "~14.0.8",
+    "expo-speech-recognition": "sdk-54"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",

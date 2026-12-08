@@ -7,6 +7,12 @@ const svgIcon = path.join(assetsDirectory, "guftin-icon.svg");
 const pngIcon = path.join(assetsDirectory, "guftin-icon.png");
 const callRingtoneScript = path.join(__dirname, "scripts", "prepare-call-ringtone.js");
 const callRingtoneAsset = path.join(assetsDirectory, "guftin_call_ringtone.wav");
+const chatNotificationSoundsScript = path.join(__dirname, "scripts", "prepare-chat-notification-sounds.js");
+const chatNotificationSoundAssets = [
+  "guftin_chat_soft.wav",
+  "guftin_chat_bright.wav",
+  "guftin_chat_chime.wav"
+].map(filename => path.join(assetsDirectory, filename));
 
 // Build a short, original ring-cycle WAV into Android/iOS notification resources.
 // The source generator is committed; the binary is recreated during EAS config.
@@ -19,6 +25,19 @@ if (ringtoneNeedsBuild) {
   });
   if (generatedRingtone.status !== 0 || !fs.existsSync(callRingtoneAsset)) {
     throw new Error("Guftin incoming-call ringtone generation failed.");
+  }
+}
+
+const chatSoundsNeedBuild = chatNotificationSoundAssets.some(asset =>
+  !fs.existsSync(asset) || fs.statSync(chatNotificationSoundsScript).mtimeMs > fs.statSync(asset).mtimeMs
+);
+if (chatSoundsNeedBuild) {
+  const generatedChatSounds = spawnSync(process.execPath, [chatNotificationSoundsScript], {
+    cwd: __dirname,
+    stdio: ["ignore", "ignore", "inherit"]
+  });
+  if (generatedChatSounds.status !== 0 || chatNotificationSoundAssets.some(asset => !fs.existsSync(asset))) {
+    throw new Error("Guftin chat notification sound generation failed.");
   }
 }
 
@@ -50,7 +69,7 @@ module.exports = ({ config }) => ({
   },
   name: "Guftin",
   slug: "guftin-",
-  version: "1.6.2",
+  version: "1.6.4",
   description: "Guftin is a messaging and channel app. For complaints, feedback, feature requests or support, contact Guftin Official at guftinofficle@gmail.com.",
   orientation: "portrait",
   userInterfaceStyle: "light",
@@ -60,7 +79,7 @@ module.exports = ({ config }) => ({
   android: {
     ...config.android,
     package: "com.guftin.app",
-    versionCode: 48,
+    versionCode: 50,
     softwareKeyboardLayoutMode: "resize",
     // Google Mobile Ads 16.0.3 requires the New Architecture; CallKeep overloads are patched during CI install.
     newArchEnabled: true,
@@ -91,6 +110,26 @@ module.exports = ({ config }) => ({
         autoVerify: false,
         data: [{ scheme: "kingchat", host: "channel" }],
         category: ["BROWSABLE", "DEFAULT"]
+      },
+      {
+        action: "VIEW",
+        autoVerify: true,
+        data: [
+          { scheme: "https", host: "guftin-official.pages.dev", pathPrefix: "/community" },
+          { scheme: "https", host: "guftin-official.pages.dev", pathPrefix: "/business" },
+          { scheme: "https", host: "guftin-official.pages.dev", pathPrefix: "/store" }
+        ],
+        category: ["BROWSABLE", "DEFAULT"]
+      },
+      {
+        action: "VIEW",
+        autoVerify: false,
+        data: [
+          { scheme: "kingchat", host: "community" },
+          { scheme: "kingchat", host: "business" },
+          { scheme: "kingchat", host: "store" }
+        ],
+        category: ["BROWSABLE", "DEFAULT"]
       }
     ],
     adaptiveIcon: {
@@ -108,7 +147,6 @@ module.exports = ({ config }) => ({
       "android.permission.RECORD_AUDIO",
       "android.permission.VIBRATE",
       "android.permission.POST_NOTIFICATIONS",
-      "android.permission.USE_FULL_SCREEN_INTENT",
       "android.permission.FOREGROUND_SERVICE",
       "android.permission.FOREGROUND_SERVICE_PHONE_CALL",
       "android.permission.FOREGROUND_SERVICE_MICROPHONE"
@@ -120,6 +158,7 @@ module.exports = ({ config }) => ({
     buildNumber: "18",
     icon: "./assets/guftin-icon.png",
     supportsTablet: true,
+    associatedDomains: ["applinks:guftin-official.pages.dev"],
     infoPlist: {
       ...config.ios?.infoPlist,
       NSCameraUsageDescription: "Guftin uses the camera for photos and video calls.",
@@ -145,11 +184,28 @@ module.exports = ({ config }) => ({
       }
     ],
     [
+      "expo-speech-recognition",
+      {
+        microphonePermission: "Allow Guftin to use the microphone for Karaboz voice questions.",
+        speechRecognitionPermission: "Allow Guftin to recognize your voice locally for Karaboz.",
+        androidSpeechServicePackages: ["com.google.android.as", "com.google.android.googlequicksearchbox"]
+      }
+    ],
+    [
+      "llama.rn",
+      { enableEntitlements: true, entitlementsProfile: "production", forceCxx20: true, enableOpenCL: true }
+    ],
+    [
       "expo-notifications",
       {
         color: "#087e6c",
         defaultChannel: "messages",
-        sounds: ["./assets/guftin_call_ringtone.wav"],
+        sounds: [
+          "./assets/guftin_call_ringtone.wav",
+          "./assets/guftin_chat_soft.wav",
+          "./assets/guftin_chat_bright.wav",
+          "./assets/guftin_chat_chime.wav"
+        ],
         enableBackgroundRemoteNotifications: true
       }
     ],

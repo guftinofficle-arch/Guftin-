@@ -65,6 +65,17 @@ Deno.serve(async (req: Request) => {
       .select("user_id").eq("conversation_id", row.conversation_id).neq("user_id", actor.id);
     if (membershipError) return json({ error: "Could not load conversation recipients." }, 500);
     recipientIds = (memberships || []).map((item: any) => item.user_id).filter(Boolean);
+    if (recipientIds.length) {
+      const { data: preferences, error: preferenceError } = await admin.from("kc_chat_preferences")
+        .select("user_id,notifications_enabled")
+        .eq("conversation_id", row.conversation_id)
+        .in("user_id", recipientIds);
+      if (preferenceError) return json({ error: "Could not load chat notification preferences." }, 500);
+      const mutedUsers = new Set((preferences || [])
+        .filter((preference: any) => preference.notifications_enabled === false)
+        .map((preference: any) => preference.user_id));
+      recipientIds = recipientIds.filter((userId) => !mutedUsers.has(userId));
+    }
     title = actorName;
     message = row.message_type === "image" ? "sent you a photo." :
       row.message_type === "video" ? "sent you a video." :
