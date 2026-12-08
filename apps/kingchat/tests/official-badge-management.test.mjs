@@ -26,9 +26,13 @@ describe('Guftin Official badge application and owner controls', () => {
   });
 
   it('checks email OTP and password in a separate non-persistent Auth session without sending the password to the Edge Function', () => {
-    const otpAt = app.indexOf('isolatedAuth.auth.verifyOtp');
-    const passwordAt = app.indexOf('isolatedAuth.auth.signInWithPassword');
-    const completeAt = app.indexOf("action:'complete'");
+    const verificationStart = app.indexOf('const completeOfficialBadgeVerification=async()=>{');
+    const nextFunction = app.indexOf('\n  const ', verificationStart + 10);
+    assert.ok(verificationStart >= 0 && nextFunction > verificationStart);
+    const verificationFlow = app.slice(verificationStart, nextFunction);
+    const otpAt = verificationFlow.indexOf('isolatedAuth.auth.verifyOtp');
+    const passwordAt = verificationFlow.indexOf('isolatedAuth.auth.signInWithPassword');
+    const completeAt = verificationFlow.indexOf("action:'complete'");
     assert.ok(otpAt >= 0 && passwordAt > otpAt && completeAt > passwordAt);
     assert.match(authClient, /persistSession:false,autoRefreshToken:false,detectSessionInUrl:false/);
     assert.match(app, /createIsolatedAuthClient\(\)/);
