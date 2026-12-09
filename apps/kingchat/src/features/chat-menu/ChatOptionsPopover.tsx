@@ -14,7 +14,7 @@ export function ChatOptionsPopover({ visible, onClose, topInset, anchor, childre
   const { width, height } = useWindowDimensions();
   const menuWidth = Math.min(264, width - 10);
   const menuHeight = Math.min(height * 0.9, 540);
-  const preferredLeft = anchor ? (anchor.x > width / 2 ? anchor.x - menuWidth - 8 : anchor.x + 8) : width - menuWidth - 8;
+  const preferredLeft = anchor ? (anchor.x > width / 2 ? anchor.x - menuWidth - 10 : anchor.x + 10) : width - menuWidth - 8;
   const left = Math.max(6, Math.min(preferredLeft, width - menuWidth - 6));
   const top = anchor ? Math.max(topInset + 6, Math.min(anchor.y - 16, height - menuHeight - 6)) : topInset + 54;
 
