@@ -11,12 +11,13 @@ const popover = readFileSync(
 );
 
 describe('compact anchored chat menu', () => {
-  it('uses a compact title strip instead of the oversized three-dot header', () => {
-    assert.match(app, /height:36,flexDirection:'row'/);
+  it('keeps the contextual menu headerless and compact', () => {
     assert.match(app, /width:264,maxWidth:'94%'/);
     assert.doesNotMatch(app, /CONVERSATION SHORTCUTS/);
     const menu = app.slice(app.indexOf('<ChatOptionsPopover'), app.indexOf('</ChatOptionsPopover>'));
+    assert.ok(menu.length > 0, 'chat options popover markup must exist');
     assert.doesNotMatch(menu, /height:36,flexDirection:'row'/);
+    assert.match(menu, /paddingHorizontal:6,paddingVertical:6/);
   });
 
   it('fits menu actions in compact single-line rows without an inner scroll view', () => {
