@@ -7487,6 +7487,7 @@ function GuftinApp() {
               ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:(chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick')+' · Official',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[]),
               ...(canManageOfficialBadges?[{label:'Who can message me?',icon:'✉',run:()=>setOfficialMessageAccessOpen(true)}]:[])
             ]:chatOptionsMode==='more'?[
+              {label:'Back to chat menu',icon:'‹',keepOpen:true,run:()=>setChatOptionsMode('full')},
               ...((chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat)||chatOptionsChat?.kind==='group'?[{label:'Report',icon:'⚑',run:()=>chatOptionsChat&&void reportCurrentChat(chatOptionsChat)}]:[]),
               ...(canManageOfficialBadges&&session?.user?.id===officialOwnerId?[{label:'Official Reports',icon:'🛡',run:()=>openOfficialReportsGate()}]:[]),
               ...(chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isOfficialDirect&&!chatOptionsChat?.isSelfChat?[{label:'Block',icon:'⊘',run:()=>chatOptionsChat&&Alert.alert('Block contact?',chatOptionsChat.name+' will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(chatOptionsChat)}])}]:[]),
@@ -7525,6 +7526,7 @@ function GuftinApp() {
                 'Disappearing messages':'Choose when new messages automatically expire',
                 'Chat theme':'Personalize the look of this conversation',
                 'More':'More controls, scheduling and chat tools',
+                'Back to chat menu':'Return to the main chat menu',
                 'Report':'Send the latest received message for Guftin review',
                 'Official Reports':'Private moderation inbox for the verified Guftin Official owner',
                 'Block':'Block this contact from messaging you',
