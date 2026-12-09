@@ -55,7 +55,7 @@ describe('chat options dismissal and management', () => {
     assert.match(app, /\+' · Official'/);
     assert.match(app, /label:'Who can message me\?'/);
     assert.match(chatPopover, /anchor\?: \{ x:number; y:number \} \| null/);
-    assert.match(chatPopover, /anchor\.x - menuWidth - 8/);
+    assert.match(chatPopover, /anchor\.x - menuWidth - 10/);
     assert.match(chatPopover, /anchor\.y - 16/);
   });
 
