@@ -7479,22 +7479,15 @@ function GuftinApp() {
     </View>:null}
 
       <ChatOptionsPopover visible={chatOptionsOpen} onClose={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);setChatOptionsMode('full');}} topInset={insets.top} anchor={chatOptionsAnchor}>
-        <View style={{width:342,maxWidth:'92%',maxHeight:'86%',backgroundColor:'#fbfdfb',borderRadius:26,overflow:'hidden',borderWidth:1,borderColor:'#cfe9d9',elevation:26,shadowColor:'#064b32',shadowOpacity:.30,shadowRadius:24,shadowOffset:{width:0,height:11}}}>
-          <View style={{backgroundColor:'#087d50',paddingHorizontal:17,paddingTop:16,paddingBottom:15}}>
-            <View style={{flexDirection:'row',alignItems:'center'}}>
-              <View style={{width:43,height:43,borderRadius:15,backgroundColor:'#ffffff20',borderWidth:1,borderColor:'#ffffff40',alignItems:'center',justifyContent:'center',marginRight:11}}>
-                <Text style={{fontSize:22,color:'#fff',fontWeight:'900'}}>⋮</Text>
-              </View>
-              <View style={{flex:1,minWidth:0}}>
-                <Text style={{fontSize:16,fontWeight:'900',color:'#fff'}}>{chatOptionsMode==='more'?'More chat tools':chatOptionsMode==='longPress'?'Chat management':'Chat menu'}</Text>
-                <Text numberOfLines={1} style={{fontSize:11,color:'#d7f5e4',marginTop:3}}>{chatOptionsChat?.name||'Guftin conversation'}</Text>
-              </View>
-              {chatOptionsMode==='more'?<Btn onPress={()=>setChatOptionsMode('full')} style={{width:34,height:34,borderRadius:12,backgroundColor:'#ffffff20',alignItems:'center',justifyContent:'center',marginRight:7}}><Text style={{fontSize:22,color:'#fff'}}>‹</Text></Btn>:null}
-              <Btn onPress={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);setChatOptionsMode('full');}} style={{width:34,height:34,borderRadius:12,backgroundColor:'#ffffff20',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:21,color:'#fff'}}>×</Text></Btn>
+        <View style={{width:286,maxWidth:'94%',backgroundColor:'#fbfdfb',borderRadius:19,overflow:'hidden',borderWidth:1,borderColor:'#cfe9d9',elevation:26,shadowColor:'#064b32',shadowOpacity:.28,shadowRadius:18,shadowOffset:{width:0,height:8}}}>
+          <View style={{height:36,flexDirection:'row',alignItems:'center',paddingHorizontal:11,backgroundColor:'#087d50'}}>
+            <View style={{flex:1,minWidth:0}}>
+              <Text numberOfLines={1} style={{fontSize:12,fontWeight:'900',color:'#fff'}}>{chatOptionsMode==='more'?'More chat tools':chatOptionsMode==='longPress'?'Chat actions':'Chat menu'}</Text>
             </View>
-            <Text style={{fontSize:9,color:'#c4eed7',fontWeight:'900',letterSpacing:1.4,marginTop:13}}>CONVERSATION SHORTCUTS</Text>
+            {chatOptionsMode==='more'?<Btn onPress={()=>setChatOptionsMode('full')} style={{width:27,height:27,borderRadius:9,backgroundColor:'#ffffff20',alignItems:'center',justifyContent:'center',marginRight:5}}><Text style={{fontSize:18,color:'#fff'}}>‹</Text></Btn>:null}
+            <Btn onPress={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);setChatOptionsMode('full');}} style={{width:27,height:27,borderRadius:9,backgroundColor:'#ffffff20',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:'#fff'}}>×</Text></Btn>
           </View>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{padding:10,paddingBottom:13}}>
+          <View style={{paddingHorizontal:7,paddingVertical:7}}>
             {(chatOptionsMode==='longPress'?[
               ...(!chatOptionsChat?.isOfficial&&chatOptionsChat?.kind!=='community_hub'?[{label:'Delete Chat',icon:'▤',run:()=>chatOptionsChat&&Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat)}])}]:[]),
               ...(chatOptionsChat?.kind!=='community_hub'?[{label:'Lock Chat',icon:'▣',run:()=>chatOptionsChat&&openChatPinSettings(chatOptionsChat)}]:[]),
@@ -7562,21 +7555,22 @@ function GuftinApp() {
                 const target=chatOptionsChat;
                 if(item.keepOpen){item.run();return;}
                 setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);
-                if(chatOptionsMode==='longPress'){setChatOptionsMode('full');setActive(null);}
-                else if(target&&target.kind!=='community_hub'&&item.label!=='Chat Lock')setActive(target);
+                // A chat-list long-press is a contextual action only: do not change the active
+                // conversation or navigate into it before executing the selected action.
+                if(chatOptionsMode!=='longPress'&&target&&target.kind!=='community_hub'&&item.label!=='Chat Lock')setActive(target);
+                setChatOptionsMode('full');
                 item.run();
-              }} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:10,paddingVertical:11,borderRadius:15,backgroundColor:index%2===0?'#f2f8f4':'#ffffff',marginBottom:5,borderWidth:1,borderColor:'#e8f1eb'}}>
-                <View style={{width:40,height:40,borderRadius:14,backgroundColor:'#e0f3e7',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#cce8d6'}}>
-                  <Text style={{fontSize:20,color:'#087d50',fontWeight:'900'}}>{item.icon}</Text>
+              }} style={{minHeight:32,flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:8,paddingVertical:4,borderRadius:11,backgroundColor:index%2===0?'#f2f8f4':'#ffffff',marginBottom:3,borderWidth:1,borderColor:'#e8f1eb'}}>
+                <View style={{width:26,height:26,borderRadius:9,backgroundColor:'#e0f3e7',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#cce8d6'}}>
+                  <Text style={{fontSize:15,color:'#087d50',fontWeight:'900'}}>{item.icon}</Text>
                 </View>
                 <View style={{flex:1,minWidth:0}}>
-                  <Text style={{fontSize:13,color:'#17392d',fontWeight:'800'}}>{item.label}</Text>
-                  <Text numberOfLines={2} style={{fontSize:10,color:'#7b8e83',marginTop:3,lineHeight:14}}>{descriptions[item.label]||'Manage this conversation setting'}</Text>
+                  <Text numberOfLines={1} style={{fontSize:12,color:'#17392d',fontWeight:'800'}}>{item.label}</Text>
                 </View>
-                {item.label==='More'?<Text style={{fontSize:23,color:'#16865a',fontWeight:'700'}}>›</Text>:null}
+                {item.label==='More'?<Text style={{fontSize:18,color:'#16865a',fontWeight:'700'}}>›</Text>:null}
               </Btn>;
             })}
-          </ScrollView>
+          </View>
         </View>
       </ChatOptionsPopover>
       <DismissibleModal visible={chatThemeOpen} transparent animationType="fade" onRequestClose={()=>setChatThemeOpen(false)}>
