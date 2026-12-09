@@ -13,14 +13,15 @@ const popover = readFileSync(
 describe('compact anchored chat menu', () => {
   it('uses a compact title strip instead of the oversized three-dot header', () => {
     assert.match(app, /height:36,flexDirection:'row'/);
-    assert.match(app, /width:286,maxWidth:'94%'/);
+    assert.match(app, /width:264,maxWidth:'94%'/);
     assert.doesNotMatch(app, /CONVERSATION SHORTCUTS/);
-    assert.doesNotMatch(app, /width:43,height:43,borderRadius:15/);
+    const menu = app.slice(app.indexOf('<ChatOptionsPopover'), app.indexOf('</ChatOptionsPopover>'));
+    assert.doesNotMatch(menu, /height:36,flexDirection:'row'/);
   });
 
   it('fits menu actions in compact single-line rows without an inner scroll view', () => {
-    assert.match(app, /minHeight:32,flexDirection:'row'/);
-    assert.match(app, /fontSize:12,color:'#17392d'/);
+    assert.match(app, /minHeight:30,flexDirection:'row'/);
+    assert.match(app, /fontSize:11,color:'#17392d'/);
     assert.doesNotMatch(app, /<ScrollView showsVerticalScrollIndicator=\{false\} contentContainerStyle=\{\{padding:10,paddingBottom:13\}\}>/);
   });
 
