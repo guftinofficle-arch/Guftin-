@@ -2,12 +2,6 @@ name: Guftin Android Production-Signed APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/guftin-20-feature-upgrade
-    paths:
-      - "apps/kingchat/**"
-      - ".github/workflows/guftin-android-production.yml"
 
 permissions:
   contents: read
@@ -46,7 +40,7 @@ jobs:
           java-version: "17"
 
       - name: Install Android SDK tools
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install dependencies and validate release
         working-directory: apps/kingchat
@@ -61,13 +55,13 @@ jobs:
           const fs = require('node:fs');
           const pkg = require('./package.json');
           const cfg = fs.readFileSync('./app.config.js', 'utf8');
-          if (pkg.version !== '1.6.4' ||
+          if (pkg.version !== '1.6.5' ||
               !/version:\s*"1\.6\.4"/.test(cfg) ||
               !/versionCode:\s*50/.test(cfg) ||
               !/package:\s*"com\.guftin\.app"/.test(cfg)) {
-            throw new Error('Unexpected Guftin release identity/version. Expected com.guftin.app 1.6.4 (versionCode 50).');
+            throw new Error('Unexpected Guftin release identity/version. Expected com.guftin.app 1.6.5 (versionCode 51).');
           }
-          console.log('Release identity verified: com.guftin.app / 1.6.4 / 50');
+          console.log('Release identity verified: com.guftin.app / 1.6.5 / 50');
           NODE
 
       - name: Build using the EAS production profile and stored Android signing credentials
