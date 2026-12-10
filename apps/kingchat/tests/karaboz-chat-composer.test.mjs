@@ -38,7 +38,7 @@ describe('Karaboz chat layout and conversation', () => {
 
   it('keeps default chat replies concise without changing the local model runtime', () => {
     assert.match(runtime, /Keep the usual answer to 1–3 short sentences/);
-    assert.match(runtime, /n_predict:192/);
+    assert.match(runtime, /n_predict:256/);
     assert.match(runtime, /initLlama/);
     assert.match(runtime, /chooseTier/);
   });
