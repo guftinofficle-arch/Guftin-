@@ -7479,8 +7479,8 @@ function GuftinApp() {
     </View>:null}
 
       <ChatOptionsPopover visible={chatOptionsOpen} onClose={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);setChatOptionsMode('full');}} topInset={insets.top} anchor={chatOptionsAnchor}>
-        <View style={{width:264,maxWidth:'94%',backgroundColor:'#fbfdfb',borderRadius:16,overflow:'hidden',borderWidth:1,borderColor:'#cfe9d9',elevation:26,shadowColor:'#064b32',shadowOpacity:.28,shadowRadius:18,shadowOffset:{width:0,height:8}}}>
-          <View style={{paddingHorizontal:6,paddingVertical:6}}>
+        <View style={{width:280,maxWidth:'94%',backgroundColor:'#fbfdfb',borderRadius:16,overflow:'hidden',borderWidth:1,borderColor:'#cfe9d9',elevation:26,shadowColor:'#064b32',shadowOpacity:.28,shadowRadius:18,shadowOffset:{width:0,height:8}}}>
+          <View style={{paddingHorizontal:8,paddingVertical:8}}>
             {(chatOptionsMode==='longPress'?[
               ...(!chatOptionsChat?.isOfficial&&chatOptionsChat?.kind!=='community_hub'?[{label:'Delete Chat',icon:'▤',run:()=>chatOptionsChat&&Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat)}])}]:[]),
               ...(chatOptionsChat?.kind!=='community_hub'?[{label:'Lock Chat',icon:'▣',run:()=>chatOptionsChat&&openChatPinSettings(chatOptionsChat)}]:[]),
@@ -7506,13 +7506,9 @@ function GuftinApp() {
               ]:[]),
               ...(canManageOfficialBadges&&chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat&&chatOptionsChat?.peerId?[{label:chatOptionsChat.isOfficialBadge?'Remove Official Tick':'Give Official Tick',icon:'✓',run:()=>openOfficialBadgePage(chatOptionsChat,chatOptionsChat.isOfficialBadge?'revoke':'grant')}]:[])
             ]:[
-              {label:'New group',icon:'＋',run:()=>void openGroupCreator()},
               {label:chatOptionsChat?.kind==='group'?'Group info':'View contact',icon:'ⓘ',run:()=>chatOptionsChat?.kind==='community_hub'?void openChat(chatOptionsChat):void openChatDetails(chatOptionsChat||undefined)},
               {label:'Search',icon:'⌕',run:()=>openChatToolsSection('Search')},
               {label:'Media, links and docs',icon:'▧',run:()=>openChatToolsSection('Library')},
-              {label:chatNotificationsMuted?'Unmute notifications':'Mute notifications',icon:chatNotificationsMuted?'🔔':'◌',run:()=>void toggleChatNotifications(chatOptionsChat as Chat)},
-              {label:'Disappearing messages',icon:'◷',run:()=>void openDisappearingSettings(chatOptionsChat as Chat)},
-              {label:'Chat theme',icon:'◐',run:()=>setChatThemeOpen(true)},
               {label:'More',icon:'›',keepOpen:true,run:()=>setChatOptionsMode('more')}
             ]).map((item:any,index:number)=>{
               const descriptions:any={
@@ -7555,12 +7551,12 @@ function GuftinApp() {
                 if(chatOptionsMode!=='longPress'&&target&&target.kind!=='community_hub'&&item.label!=='Chat Lock')setActive(target);
                 setChatOptionsMode('full');
                 item.run();
-              }} style={{minHeight:30,flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:7,paddingVertical:3,borderRadius:9,backgroundColor:index%2===0?'#f2f8f4':'#ffffff',marginBottom:3,borderWidth:1,borderColor:'#e8f1eb'}}>
-                <View style={{width:23,height:23,borderRadius:8,backgroundColor:'#e0f3e7',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#cce8d6'}}>
-                  <Text style={{fontSize:13,color:'#087d50',fontWeight:'900'}}>{item.icon}</Text>
+              }} style={{minHeight:46,flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:10,paddingVertical:7,borderRadius:11,backgroundColor:index%2===0?'#f2f8f4':'#ffffff',marginBottom:5,borderWidth:1,borderColor:'#e8f1eb'}}>
+                <View style={{width:30,height:30,borderRadius:9,backgroundColor:'#e0f3e7',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#cce8d6'}}>
+                  <Text style={{fontSize:17,color:'#087d50',fontWeight:'900'}}>{item.icon}</Text>
                 </View>
                 <View style={{flex:1,minWidth:0}}>
-                  <Text numberOfLines={1} style={{fontSize:11,color:'#17392d',fontWeight:'800'}}>{item.label}</Text>
+                  <Text numberOfLines={1} style={{fontSize:14,color:'#17392d',fontWeight:'800'}}>{item.label}</Text>
                 </View>
                 {item.label==='More'?<Text style={{fontSize:18,color:'#16865a',fontWeight:'700'}}>›</Text>:null}
               </Btn>;
