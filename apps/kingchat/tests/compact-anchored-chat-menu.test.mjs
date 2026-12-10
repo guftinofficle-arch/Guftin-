@@ -17,13 +17,14 @@ describe('compact anchored chat menu', () => {
     const menu = app.slice(app.indexOf('<ChatOptionsPopover'), app.indexOf('</ChatOptionsPopover>'));
     assert.ok(menu.length > 0, 'chat options popover markup must exist');
     assert.doesNotMatch(menu, /height:36,flexDirection:'row'/);
-    assert.match(menu, /paddingHorizontal:6,paddingVertical:6/);
+    assert.match(menu, /paddingHorizontal:8,paddingVertical:8/);
   });
 
   it('uses readable menu rows and reserves scrolling for the More submenu', () => {
     assert.match(app, /minHeight:46,flexDirection:'row'/);
     assert.match(app, /fontSize:14,color:'#17392d'/);
-    assert.doesNotMatch(app, /<ScrollView showsVerticalScrollIndicator=\{false\} contentContainerStyle=\{\{padding:10,paddingBottom:13\}\}>/);
+    assert.match(app, /<ScrollView style=\{\{maxHeight:chatOptionsMode==='more'?500:260\}\}/);
+    assert.match(app, /showsVerticalScrollIndicator=\{chatOptionsMode==='more'\}/);
   });
 
   it('positions the menu beside the touched chat row and within the screen bounds', () => {
