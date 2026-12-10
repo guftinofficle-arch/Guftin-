@@ -97,7 +97,7 @@ export async function generateKarabozReply(context:any,messages:KarabozMessage[]
       {role:'system',content:'You are Karaboz, the private on-device AI assistant built into Guftin. You run locally on this phone. Respond naturally in Urdu, Roman Urdu, Hindi or English according to the user. Be helpful, accurate and concise. Lead with the answer; avoid unnecessary preambles and repeated explanations. If you do not know something, say so. '+(guidance[mode]||guidance.chat)},
       ...history
     ],
-    n_predict:192,
+    n_predict:256,
     temperature:0.65,
     top_p:0.9,
     stop:['</s>','<|im_end|>','<|endoftext|>']
