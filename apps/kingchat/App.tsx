@@ -7488,6 +7488,9 @@ function GuftinApp() {
               ...(canManageOfficialBadges?[{label:'Who can message me?',icon:'✉',run:()=>setOfficialMessageAccessOpen(true)}]:[])
             ]:chatOptionsMode==='more'?[
               {label:'Back to chat menu',icon:'‹',keepOpen:true,run:()=>setChatOptionsMode('full')},
+              {label:chatNotificationsMuted?'Unmute notifications':'Mute notifications',icon:'◖',run:()=>chatOptionsChat&&void toggleChatNotifications(chatOptionsChat)},
+              ...(chatOptionsChat?.kind!=='channel'?[{label:'Disappearing messages',icon:'◷',run:()=>chatOptionsChat&&void openDisappearingSettings(chatOptionsChat)}]:[]),
+              {label:'Chat theme',icon:'◐',run:()=>setChatThemeOpen(true)},
               ...((chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isSelfChat)||chatOptionsChat?.kind==='group'?[{label:'Report',icon:'⚑',run:()=>chatOptionsChat&&void reportCurrentChat(chatOptionsChat)}]:[]),
               ...(canManageOfficialBadges&&session?.user?.id===officialOwnerId?[{label:'Official Reports',icon:'🛡',run:()=>openOfficialReportsGate()}]:[]),
               ...(chatOptionsChat?.kind==='direct'&&!chatOptionsChat?.isOfficialDirect&&!chatOptionsChat?.isSelfChat?[{label:'Block',icon:'⊘',run:()=>chatOptionsChat&&Alert.alert('Block contact?',chatOptionsChat.name+' will be added to your blocked users. Existing chat history will remain.',[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:()=>void blockCurrentContact(chatOptionsChat)}])}]:[]),
