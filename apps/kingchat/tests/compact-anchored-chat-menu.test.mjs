@@ -11,8 +11,8 @@ const popover = readFileSync(
 );
 
 describe('compact anchored chat menu', () => {
-  it('keeps the contextual menu headerless and compact', () => {
-    assert.match(app, /width:264,maxWidth:'94%'/);
+  it('keeps the contextual menu headerless with the updated readable width', () => {
+    assert.match(app, /width:280,maxWidth:'94%'/);
     assert.doesNotMatch(app, /CONVERSATION SHORTCUTS/);
     const menu = app.slice(app.indexOf('<ChatOptionsPopover'), app.indexOf('</ChatOptionsPopover>'));
     assert.ok(menu.length > 0, 'chat options popover markup must exist');
@@ -20,9 +20,9 @@ describe('compact anchored chat menu', () => {
     assert.match(menu, /paddingHorizontal:6,paddingVertical:6/);
   });
 
-  it('fits menu actions in compact single-line rows without an inner scroll view', () => {
-    assert.match(app, /minHeight:30,flexDirection:'row'/);
-    assert.match(app, /fontSize:11,color:'#17392d'/);
+  it('uses readable menu rows and reserves scrolling for the More submenu', () => {
+    assert.match(app, /minHeight:46,flexDirection:'row'/);
+    assert.match(app, /fontSize:14,color:'#17392d'/);
     assert.doesNotMatch(app, /<ScrollView showsVerticalScrollIndicator=\{false\} contentContainerStyle=\{\{padding:10,paddingBottom:13\}\}>/);
   });
 
