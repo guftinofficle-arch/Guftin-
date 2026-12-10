@@ -85,7 +85,7 @@ export async function ensureKarabozModel(onProgress?:(status:RuntimeStatus,progr
 }
 export async function generateKarabozReply(context:any,messages:KarabozMessage[],mode:string):Promise<string>{
   const guidance:Record<string,string>={
-    chat:'Answer questions clearly and honestly. Match the user language, especially Urdu, Roman Urdu, Hindi or English. Do not claim to know current facts without a source.',
+    chat:'Answer directly in the user language, especially Urdu, Roman Urdu, Hindi or English. Keep the usual answer to 1–3 short sentences. Do not repeat the question, add long introductions or over-explain. Give more detail only when the user asks. Be accurate and do not claim to know current facts without a source.',
     write:'Help draft or improve text. Preserve the user’s intended meaning and requested tone.',
     translate:'Translate the user’s text accurately. If target language is unclear, ask briefly.',
     summarize:'Summarize only the supplied content. Do not invent missing information.',
@@ -94,10 +94,10 @@ export async function generateKarabozReply(context:any,messages:KarabozMessage[]
   const history=messages.slice(-12).map(item=>({role:item.role,content:item.content}));
   const result=await context.completion({
     messages:[
-      {role:'system',content:'You are Karaboz, the private on-device AI assistant built into Guftin. You run locally on this phone. Respond naturally in Urdu, Roman Urdu, Hindi or English according to the user. Be helpful, accurate and concise. If you do not know something, say so. '+(guidance[mode]||guidance.chat)},
+      {role:'system',content:'You are Karaboz, the private on-device AI assistant built into Guftin. You run locally on this phone. Respond naturally in Urdu, Roman Urdu, Hindi or English according to the user. Be helpful, accurate and concise. Lead with the answer; avoid unnecessary preambles and repeated explanations. If you do not know something, say so. '+(guidance[mode]||guidance.chat)},
       ...history
     ],
-    n_predict:256,
+    n_predict:192,
     temperature:0.65,
     top_p:0.9,
     stop:['</s>','<|im_end|>','<|endoftext|>']
