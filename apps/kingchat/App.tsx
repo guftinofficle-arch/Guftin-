@@ -7488,6 +7488,7 @@ function GuftinApp() {
               ...(canManageOfficialBadges?[{label:'Who can message me?',icon:'✉',run:()=>setOfficialMessageAccessOpen(true)}]:[])
             ]:chatOptionsMode==='more'?[
               {label:'Back to chat menu',icon:'‹',keepOpen:true,run:()=>setChatOptionsMode('full')},
+              {label:'New group',icon:'＋',run:()=>void openGroupCreator()},
               {label:chatNotificationsMuted?'Unmute notifications':'Mute notifications',icon:'◖',run:()=>chatOptionsChat&&void toggleChatNotifications(chatOptionsChat)},
               ...(chatOptionsChat?.kind!=='channel'?[{label:'Disappearing messages',icon:'◷',run:()=>chatOptionsChat&&void openDisappearingSettings(chatOptionsChat)}]:[]),
               {label:'Chat theme',icon:'◐',run:()=>setChatThemeOpen(true)},
