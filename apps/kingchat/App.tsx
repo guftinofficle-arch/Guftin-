@@ -7480,7 +7480,7 @@ function GuftinApp() {
 
       <ChatOptionsPopover visible={chatOptionsOpen} onClose={()=>{setChatOptionsOpen(false);setChatOptionsTarget(null);setChatOptionsAnchor(null);setChatOptionsMode('full');}} topInset={insets.top} anchor={chatOptionsAnchor}>
         <View style={{width:280,maxWidth:'94%',backgroundColor:'#fbfdfb',borderRadius:16,overflow:'hidden',borderWidth:1,borderColor:'#cfe9d9',elevation:26,shadowColor:'#064b32',shadowOpacity:.28,shadowRadius:18,shadowOffset:{width:0,height:8}}}>
-          <View style={{paddingHorizontal:8,paddingVertical:8}}>
+          <ScrollView style={{maxHeight:chatOptionsMode==='more'?500:260}} contentContainerStyle={{paddingHorizontal:8,paddingVertical:8}} showsVerticalScrollIndicator={chatOptionsMode==='more'} keyboardShouldPersistTaps="handled">
             {(chatOptionsMode==='longPress'?[
               ...(!chatOptionsChat?.isOfficial&&chatOptionsChat?.kind!=='community_hub'?[{label:'Delete Chat',icon:'▤',run:()=>chatOptionsChat&&Alert.alert('Delete this chat?','This hides the conversation from your chat list. It does not delete the other participant’s copy.',[{text:'Cancel',style:'cancel'},{text:'Delete Chat',style:'destructive',onPress:()=>void hideChat(chatOptionsChat)}])}]:[]),
               ...(chatOptionsChat?.kind!=='community_hub'?[{label:'Lock Chat',icon:'▣',run:()=>chatOptionsChat&&openChatPinSettings(chatOptionsChat)}]:[]),
@@ -7561,7 +7561,7 @@ function GuftinApp() {
                 {item.label==='More'?<Text style={{fontSize:18,color:'#16865a',fontWeight:'700'}}>›</Text>:null}
               </Btn>;
             })}
-          </View>
+          </ScrollView>
         </View>
       </ChatOptionsPopover>
       <DismissibleModal visible={chatThemeOpen} transparent animationType="fade" onRequestClose={()=>setChatThemeOpen(false)}>
