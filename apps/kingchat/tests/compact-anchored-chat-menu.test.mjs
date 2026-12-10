@@ -23,8 +23,8 @@ describe('compact anchored chat menu', () => {
   it('uses readable menu rows and reserves scrolling for the More submenu', () => {
     assert.match(app, /minHeight:46,flexDirection:'row'/);
     assert.match(app, /fontSize:14,color:'#17392d'/);
-    assert.match(app, /<ScrollView style=\{\{maxHeight:chatOptionsMode==='more'?500:260\}\}/);
-    assert.match(app, /showsVerticalScrollIndicator=\{chatOptionsMode==='more'\}/);
+    assert.ok(app.includes("<ScrollView style={{maxHeight:chatOptionsMode==='more'?500:260}}"));
+    assert.ok(app.includes("showsVerticalScrollIndicator={chatOptionsMode==='more'}"));
   });
 
   it('positions the menu beside the touched chat row and within the screen bounds', () => {
