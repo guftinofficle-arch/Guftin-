@@ -10,7 +10,7 @@ const screen = readFileSync(path.join(root, 'src', 'features', 'magic-moments', 
 describe('Magic Moments full-screen Guftin layout', () => {
   it('hides the duplicate global header and bottom tab bar while Magic is open', () => {
     assert.match(app, /tab!=='Magic'\?\<View style=\{\{backgroundColor:tab==='Chats'/);
-    assert.match(app, /tab!=='Magic'\?\<View style=\{\{marginHorizontal:7/);
+    assert.match(app, /tab!=='Magic'&&!\(tab==='AI'&&aiKeyboardVisible\)\?\<View style=\{\{marginHorizontal:7/);
     assert.match(app, /tab==='Magic'\?\['top','left','right','bottom'\]/);
   });
 
