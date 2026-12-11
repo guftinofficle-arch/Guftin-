@@ -1133,7 +1133,24 @@ function GuftinApp() {
   const [aiListening,setAiListening]=useState(false);
   const [aiRuntimeStatus,setAiRuntimeStatus]=useState<'idle'|'downloading'|'loading'|'ready'|'error'>('idle');
   const [aiDownloadProgress,setAiDownloadProgress]=useState(0);
+  const [aiKeyboardVisible,setAiKeyboardVisible]=useState(false);
+  const aiMessagesScrollRef=useRef<ScrollView|null>(null);
   const aiSpeechListenersRef=useRef<any[]>([]);
+  useEffect(()=>{
+    const showEvent=Platform.OS==='ios'?'keyboardWillShow':'keyboardDidShow';
+    const hideEvent=Platform.OS==='ios'?'keyboardWillHide':'keyboardDidHide';
+    const showSub=Keyboard.addListener(showEvent,(event:any)=>{
+      if(tab==='AI'){
+        setAiKeyboardVisible(true);
+        Keyboard.scheduleLayoutAnimation(event);
+      }
+    });
+    const hideSub=Keyboard.addListener(hideEvent,(event:any)=>{
+      setAiKeyboardVisible(false);
+      Keyboard.scheduleLayoutAnimation(event);
+    });
+    return ()=>{showSub.remove();hideSub.remove();};
+  },[tab]);
   const [search,setSearch]=useState('');
   const [searching,setSearching]=useState(false);
   const [loading,setLoading]=useState(true);
@@ -7945,28 +7962,39 @@ function GuftinApp() {
       </LiveKitRoom>:null}
     </DismissibleModal>
     {tab==='Magic'?<MagicMomentsScreen userId={session.user.id} chats={chats} getDeviceIdentity={ensureDeviceIdentity} initialMomentId={pendingMagicMomentId} onInitialMomentHandled={()=>setPendingMagicMomentId(null)} onSendInvitationMessage={sendMagicMomentInviteMessage} onBack={()=>setTab('Chats')} onOpenProfile={()=>setTab('You')} onOpenChat={(chat:any)=>openChat(chat)}/>:null}
-    {tab==='AI'?<View style={{flex:1,paddingHorizontal:14,paddingTop:14,paddingBottom:10}}>
-      <View style={{backgroundColor:C.mint,borderRadius:18,padding:15,marginBottom:10}}>
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-          <View style={{flex:1}}>
-            <Text style={{fontSize:18,fontWeight:'900',color:C.green}}>✦ Karaboz AI</Text>
-            <Text style={{fontSize:11,color:C.ink,marginTop:4}}>Local AI · Urdu, Hindi and English · No cloud AI requests</Text>
+    {tab==='AI'?<KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={Platform.OS==='ios'?insets.top:0}><View style={{flex:1,paddingHorizontal:14,paddingTop:12,paddingBottom:aiKeyboardVisible?8:10}}>
+      <View style={{backgroundColor:C.mint,borderRadius:20,padding:13,marginBottom:10,borderWidth:1,borderColor:'#d2ead9'}}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:11}}>
+          <View style={{width:44,height:44,borderRadius:15,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}>
+            <Text style={{fontSize:25,color:'#fff',fontWeight:'900'}}>✦</Text>
           </View>
-          <Btn onPress={()=>setAiVoiceEnabled(value=>!value)} style={{backgroundColor:C.white,paddingHorizontal:10,paddingVertical:9,borderRadius:12}}><Text style={{color:C.green,fontWeight:'900'}}>{aiVoiceEnabled?'🔊 Voice on':'🔇 Voice off'}</Text></Btn>
-          <Btn onPress={startNewAIChat} style={{backgroundColor:C.white,paddingHorizontal:12,paddingVertical:9,borderRadius:12,marginLeft:6}}><Text style={{color:C.green,fontWeight:'900'}}>＋ New</Text></Btn>
-          <Btn onPress={()=>void loadAIChats()} style={{backgroundColor:C.white,paddingHorizontal:12,paddingVertical:9,borderRadius:12,marginLeft:6}}><Text style={{color:C.green,fontWeight:'900'}}>History</Text></Btn>
+          <View style={{flex:1,minWidth:0}}>
+            <Text style={{fontSize:18,fontWeight:'900',color:C.green}}>Karaboz</Text>
+            <Text numberOfLines={1} style={{fontSize:11,color:C.ink,marginTop:3}}>Private on-device AI · Urdu, Hindi & English</Text>
+          </View>
+        </View>
+        <View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:11}}>
+          <Btn onPress={()=>setAiVoiceEnabled(value=>!value)} style={{flex:1,minWidth:0,backgroundColor:C.white,paddingHorizontal:10,paddingVertical:10,borderRadius:12,alignItems:'center'}}>
+            <Text numberOfLines={1} style={{color:C.green,fontWeight:'900',fontSize:11}}>{aiVoiceEnabled?'🔊 Voice on':'🔇 Voice off'}</Text>
+          </Btn>
+          <Btn onPress={startNewAIChat} style={{backgroundColor:C.white,paddingHorizontal:13,paddingVertical:10,borderRadius:12}}>
+            <Text style={{color:C.green,fontWeight:'900',fontSize:11}}>＋ New</Text>
+          </Btn>
+          <Btn onPress={()=>void loadAIChats()} style={{backgroundColor:C.white,paddingHorizontal:13,paddingVertical:10,borderRadius:12}}>
+            <Text style={{color:C.green,fontWeight:'900',fontSize:11}}>History</Text>
+          </Btn>
         </View>
       </View>
-      <View style={{flexDirection:'row',flexWrap:'wrap',gap:7,marginBottom:10}}>
-        {([['chat','Ask AI'],['write','Write'],['translate','Translate'],['summarize','Summarize'],['reply','Suggest reply']] as Array<[typeof aiMode,string]>).map(([mode,label])=><Btn key={mode} onPress={()=>setAiMode(mode)} style={{paddingHorizontal:12,paddingVertical:8,borderRadius:18,backgroundColor:aiMode===mode?C.green:C.white,borderWidth:1,borderColor:aiMode===mode?C.green:C.line}}><Text style={{fontSize:11,fontWeight:'900',color:aiMode===mode?'#fff':C.ink}}>{label}</Text></Btn>)}
-      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,marginBottom:9}} contentContainerStyle={{gap:7,paddingRight:4}}>
+        {([['chat','Ask AI'],['write','Write'],['translate','Translate'],['summarize','Summarize'],['reply','Suggest reply']] as Array<[typeof aiMode,string]>).map(([mode,label])=><Btn key={mode} onPress={()=>setAiMode(mode)} style={{paddingHorizontal:13,paddingVertical:9,borderRadius:18,backgroundColor:aiMode===mode?C.green:C.white,borderWidth:1,borderColor:aiMode===mode?C.green:C.line}}><Text style={{fontSize:11,fontWeight:'900',color:aiMode===mode?'#fff':C.ink}}>{label}</Text></Btn>)}
+      </ScrollView>
       {aiHistoryOpen?<View style={{backgroundColor:C.white,borderRadius:15,padding:10,marginBottom:10,maxHeight:160}}>
         <Text style={{fontWeight:'900',color:C.ink,marginBottom:7}}>Recent AI chats</Text>
         <ScrollView>
           {aiChats.length?aiChats.map((chat:any)=><Btn key={chat.id} onPress={()=>void openAIChat(chat.id)} style={{paddingVertical:9,borderBottomWidth:1,borderColor:C.line,alignItems:'flex-start'}}><Text numberOfLines={1} style={{color:C.ink,fontWeight:'700'}}>{chat.title||'New chat'}</Text><Text style={{fontSize:10,color:C.muted}}>{chat.message_count||0} messages</Text></Btn>):<Text style={{color:C.muted,fontSize:11,padding:8}}>No saved AI chats yet.</Text>}
         </ScrollView>
       </View>:null}
-      <ScrollView style={{flex:1}} contentContainerStyle={{paddingBottom:12,gap:10}}>
+      <ScrollView ref={aiMessagesScrollRef} style={{flex:1,minHeight:0}} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>aiMessagesScrollRef.current?.scrollToEnd({animated:true})} contentContainerStyle={{paddingBottom:12,gap:10}}>
         {aiMessages.length===0?<View style={{alignItems:'center',paddingHorizontal:18,paddingVertical:34}}>
           <View style={{width:66,height:66,borderRadius:23,backgroundColor:C.mint,alignItems:'center',justifyContent:'center',marginBottom:14}}><Text style={{fontSize:32,color:C.green}}>✦</Text></View>
           <Text style={{fontSize:20,fontWeight:'900',color:C.ink}}>How can I help?</Text>
@@ -7981,13 +8009,28 @@ function GuftinApp() {
         {aiBusy?<View style={{alignSelf:'flex-start',backgroundColor:C.white,borderRadius:14,padding:12}}><Text style={{fontSize:12,color:C.muted}}>Karaboz AI is thinking…</Text></View>:null}
       </ScrollView>
       {aiRuntimeStatus==='downloading'||aiRuntimeStatus==='loading'?<View style={{paddingHorizontal:4,paddingBottom:8}}><Text style={{fontSize:10,color:C.green,fontWeight:'800'}}>{aiRuntimeStatus==='downloading'?'Downloading the on-device AI model':'Preparing the local AI model'} · {Math.round(aiDownloadProgress)}%</Text><View style={{height:5,backgroundColor:C.line,borderRadius:4,overflow:'hidden',marginTop:5}}><View style={{height:5,width:(Math.max(2,Math.min(100,aiDownloadProgress))+'%') as any,backgroundColor:C.green}}/></View></View>:null}
-      <View style={{backgroundColor:C.white,borderRadius:18,padding:9,borderWidth:1,borderColor:C.line,flexDirection:'row',alignItems:'flex-end',gap:8}}>
-        <Btn onPress={()=>void startKarabozVoiceInput()} disabled={aiBusy} style={{width:43,height:43,borderRadius:14,backgroundColor:aiListening?'#b94e48':C.mint,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:aiListening?'#fff':C.green,fontWeight:'900'}}>{aiListening?'■':'🎙'}</Text></Btn>
-        <TextInput value={aiDraft} onChangeText={setAiDraft} placeholder={aiListening?'سن رہا ہوں…':aiMode==='translate'?'Text to translate…':aiMode==='write'?'What message should I write?':aiMode==='reply'?'Paste a message to get reply ideas…':'Message Karaboz AI…'} multiline maxLength={4000} style={{flex:1,minHeight:44,maxHeight:120,paddingHorizontal:9,paddingVertical:8,color:C.ink,textAlignVertical:'center'}}/>
-        <Btn disabled={aiBusy||!aiDraft.trim()} onPress={()=>void sendAIMessage()} style={{width:43,height:43,borderRadius:14,backgroundColor:aiBusy||!aiDraft.trim()?C.line:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:'#fff',fontWeight:'900'}}>➤</Text></Btn>
+      <View style={{backgroundColor:C.white,borderRadius:25,padding:7,borderWidth:1.5,borderColor:'#b8dfc9',flexDirection:'row',alignItems:'center',gap:8,minHeight:62,elevation:3,shadowColor:'#123d2d',shadowOpacity:.07,shadowRadius:8,shadowOffset:{width:0,height:2}}}>
+        <Btn accessibilityLabel={aiListening?'Stop voice input':'Start voice input'} onPress={()=>void startKarabozVoiceInput()} disabled={aiBusy} style={{width:44,height:44,flexShrink:0,borderRadius:22,backgroundColor:aiListening?'#b94e48':C.mint,alignItems:'center',justifyContent:'center'}}>
+          <Text style={{fontSize:19,color:aiListening?'#fff':C.green,fontWeight:'900'}}>{aiListening?'■':'🎙'}</Text>
+        </Btn>
+        <TextInput
+          value={aiDraft}
+          onChangeText={setAiDraft}
+          placeholder={aiListening?'سن رہا ہوں…':aiMode==='translate'?'Text to translate…':aiMode==='write'?'What should I write for you?':aiMode==='reply'?'Paste a message to get reply ideas…':'Message Karaboz…'}
+          multiline
+          scrollEnabled
+          blurOnSubmit={false}
+          maxLength={4000}
+          textAlignVertical="center"
+          underlineColorAndroid="transparent"
+          style={{flex:1,minWidth:0,minHeight:44,maxHeight:116,alignSelf:'center',paddingHorizontal:8,paddingTop:10,paddingBottom:10,color:C.ink,fontSize:15,lineHeight:21,includeFontPadding:false}}
+        />
+        <Btn accessibilityLabel="Send message to Karaboz" disabled={aiBusy||!aiDraft.trim()} onPress={()=>void sendAIMessage()} style={{width:46,height:46,flexShrink:0,borderRadius:23,backgroundColor:aiBusy||!aiDraft.trim()?C.line:C.green,alignItems:'center',justifyContent:'center'}}>
+          <Text style={{fontSize:23,lineHeight:27,color:'#fff',fontWeight:'900'}}>↑</Text>
+        </Btn>
       </View>
-      <Text style={{fontSize:9,color:C.muted,textAlign:'center',marginTop:6}}>Your questions are processed on this phone. Offline voice input requires a downloaded system language model. AI can make mistakes.</Text>
-    </View>:null}
+      <Text style={{fontSize:9,color:C.muted,textAlign:'center',marginTop:6}}>Your questions stay on this phone. Offline voice input needs a supported system language model. AI can make mistakes.</Text>
+    </View></KeyboardAvoidingView>:null}
     {tab==='Calls'?<ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
       <View style={{backgroundColor:C.paper,borderRadius:18,padding:16,marginBottom:16}}>
         <Text style={{fontSize:18,fontWeight:'900',color:C.ink}}>Call history</Text>
@@ -8065,7 +8108,7 @@ function GuftinApp() {
     </ScrollView>:null}
     {tab==='Chats'?<Btn onPress={()=>setAddOpen(true)} accessibilityLabel="Add Contact" style={{position:'absolute',right:14,bottom:Math.max(insets.bottom,5)+224,minWidth:122,height:48,paddingHorizontal:13,borderRadius:24,backgroundColor:C.white,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,borderWidth:1.5,borderColor:'#bdebd0',elevation:10,shadowColor:'#064b31',shadowOpacity:.18,shadowRadius:8,shadowOffset:{width:0,height:3}}}><View style={{width:25,height:25,borderRadius:13,backgroundColor:C.green,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,lineHeight:23,color:'#fff',fontWeight:'900'}}>＋</Text></View><Text style={{fontSize:12,color:C.green,fontWeight:'900'}}>Add Contact</Text></Btn>:null}
     {tab==='Chats'?<Btn onPress={openKarabozAI} style={{position:'absolute',right:18,bottom:Math.max(insets.bottom,5)+158,width:58,height:58,borderRadius:29,backgroundColor:C.green,alignItems:'center',justifyContent:'center',elevation:12,shadowColor:'#064b31',shadowOpacity:.28,shadowRadius:9,shadowOffset:{width:0,height:4},borderWidth:3,borderColor:'#d8f8e5'}}><Text style={{fontSize:29,color:'#fff',fontWeight:'900'}}>✦</Text></Btn>:null}
-    {adsReady&&tab!=='You'&&tab!=='Magic'?<View style={{alignItems:'center',justifyContent:'center',backgroundColor:C.white,minHeight:50,paddingTop:4}}>
+    {adsReady&&tab!=='You'&&tab!=='Magic'&&!(tab==='AI'&&aiKeyboardVisible)?<View style={{alignItems:'center',justifyContent:'center',backgroundColor:C.white,minHeight:50,paddingTop:4}}>
       <BannerAd
         unitId={__DEV__?TestIds.BANNER:(process.env.EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID||'ca-app-pub-3116820002792089/9054692427')}
         size={BannerAdSize.BANNER}
@@ -8073,7 +8116,7 @@ function GuftinApp() {
         onAdFailedToLoad={error=>console.warn('AdMob banner failed:',error?.message||error)}
       />
     </View>:null}
-    {tab!=='Magic'?<View style={{marginHorizontal:7,marginBottom:Math.max(insets.bottom,5),height:66,paddingTop:5,paddingBottom:5,borderRadius:27,borderWidth:1,borderColor:C.line,flexDirection:'row',alignItems:'center',justifyContent:'space-around',backgroundColor:C.white,elevation:10,shadowColor:'#123d2d',shadowOpacity:.09,shadowRadius:12,shadowOffset:{width:0,height:4}}}>
+    {tab!=='Magic'&&!(tab==='AI'&&aiKeyboardVisible)?<View style={{marginHorizontal:7,marginBottom:Math.max(insets.bottom,5),height:66,paddingTop:5,paddingBottom:5,borderRadius:27,borderWidth:1,borderColor:C.line,flexDirection:'row',alignItems:'center',justifyContent:'space-around',backgroundColor:C.white,elevation:10,shadowColor:'#123d2d',shadowOpacity:.09,shadowRadius:12,shadowOffset:{width:0,height:4}}}>
       {([['Chats','▤'],['Updates','◉'],['Magic','✧'],['Hub','🛍'],['Calls','☎']] as string[][]).map(([t,icon])=><Btn key={t} onPress={()=>setTab(t)} style={{flex:1,minWidth:0,alignItems:'center',justifyContent:'center',paddingHorizontal:0,paddingVertical:4}}>
         {t==='Calls'?<PremiumCallIcon type="voice" size={24}/>:<Text style={{fontSize:20,color:tab===t?C.green:C.muted,fontWeight:'900'}}>{icon}</Text>}
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{fontSize:9,fontWeight:tab===t?'900':'600',color:tab===t?(t==='Calls'?'#c91738':C.green):C.muted,marginTop:3,textAlign:'center'}}>{t==='Chats'?'Chat':t==='Magic'?'Magic Movement':t==='Hub'?'Shopping Store':t==='Calls'?'Call History':'Updates'}</Text>
