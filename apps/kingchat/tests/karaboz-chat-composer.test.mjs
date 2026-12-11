@@ -43,3 +43,9 @@ describe('Karaboz chat layout and conversation', () => {
     assert.match(runtime, /chooseTier/);
   });
 });
+
+
+  it('hides bottom navigation and the ad slot while the user is typing', () => {
+    assert.match(app, /adsReady&&tab!=='You'&&tab!=='Magic'&&!\(tab==='AI'&&aiKeyboardVisible\)/);
+    assert.match(app, /tab!=='Magic'&&!\(tab==='AI'&&aiKeyboardVisible\)/);
+  });
