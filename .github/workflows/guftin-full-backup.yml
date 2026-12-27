@@ -41,6 +41,13 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - name: Include Guftin source snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/guftin-backup/source"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/guftin-backup/source"
+
       - uses: supabase/setup-cli@v1
         with:
           version: latest
