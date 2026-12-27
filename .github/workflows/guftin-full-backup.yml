@@ -1,0 +1,135 @@
+name: Guftin Full Backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 1 * * *"
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: guftin-full-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SUPABASE_PROJECT_REF: oyjemlbsmffvofefgxvd
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_DB_URL SUPABASE_ACCESS_TOKEN SUPABASE_SERVICE_ROLE_KEY BACKUP_PASSPHRASE; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          if [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then
+            echo "::error::BACKUP_PASSPHRASE must be at least 20 characters."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Prepare backup workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/guftin-backup/database" "$RUNNER_TEMP/guftin-backup/supabase"
+          python -m pip install --disable-pip-version-check pyzipper
+          supabase init --workdir "$RUNNER_TEMP/guftin-backup/supabase"
+
+      - name: Dump database roles, schema, and data
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/guftin-backup/database"
+          supabase db dump --remote="$SUPABASE_DB_URL" -f "$OUT/roles.sql" --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" -f "$OUT/schema.sql"
+          supabase db dump --remote="$SUPABASE_DB_URL" -f "$OUT/data.sql" --data-only --use-copy -x "storage.buckets_vectors" -x "storage.vector_indexes"
+          test -s "$OUT/roles.sql"
+          test -s "$OUT/schema.sql"
+          test -s "$OUT/data.sql"
+
+      - name: Download all Edge Function source
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase functions download --remote="$SUPABASE_PROJECT_REF" --use-api --workdir "$RUNNER_TEMP/guftin-backup/supabase"
+          find "$RUNNER_TEMP/guftin-backup/supabase" -maxdepth 4 -type f -print
+
+      - name: Export Auth user records and every Storage bucket/object
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/backup_supabase_rest.py "$RUNNER_TEMP/guftin-backup"
+
+      - name: Write backup manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/guftin-backup/BACKUP-MANIFEST.txt" <<'EOF'
+          Guftin Supabase backup
+          Project ref: oyjemlbsmffvofefgxvd
+          Contains:
+          - PostgreSQL roles, user schema, and user-schema data dumps
+          - Supabase Edge Function source downloaded from the project
+          - Auth Admin API user records (tokens removed; password hashes and live sessions are not exported)
+          - Storage bucket configuration, object index, and downloaded object files
+          - Export timestamps and counts in REST export metadata
+          
+          Not included / requires separate secure handling:
+          - Supabase project-level secrets and third-party API credentials (secret values cannot be exported)
+          - JWT signing/encryption root keys, SMTP/OAuth provider private credentials, and other platform-managed settings
+          - Active Auth sessions, refresh tokens, one-time tokens, and password hashes
+          - External provider data (for example LiveKit, Cloudflare, email/SMS providers)
+          - Supabase-managed internal schemas that are not part of the supported logical dump
+          
+          This archive is encrypted with AES-256. Keep BACKUP_PASSPHRASE private and store it separately.
+          EOF
+
+      - name: Create AES-256 encrypted ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          import pyzipper
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "guftin-backup"
+          out = Path(os.environ["RUNNER_TEMP"]) / "Guftin-Full-Backup.zip"
+          password = os.environ["BACKUP_PASSPHRASE"].encode("utf-8")
+          with pyzipper.AESZipFile(out, "w", compression=pyzipper.ZIP_DEFLATED, encryption=pyzipper.WZ_AES) as zf:
+              zf.setpassword(password)
+              for path in root.rglob("*"):
+                  if path.is_file():
+                      zf.write(path, path.relative_to(root.parent))
+          with pyzipper.AESZipFile(out) as zf:
+              zf.setpassword(password)
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP integrity check failed: {bad}")
+          print(f"Encrypted ZIP created; size={out.stat().st_size} bytes")
+          PY
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Guftin-Full-Backup
+          path: ${{ runner.temp }}/Guftin-Full-Backup.zip
+          if-no-files-found: error
+          retention-days: 30
