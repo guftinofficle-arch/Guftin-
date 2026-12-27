@@ -1,0 +1,919 @@
+{
+  "exported_at": "2026-12-27",
+  "project_ref": "oyjemlbsmffvofefgxvd",
+  "public_table_count": 89,
+  "migration_count": 116,
+  "tables": [
+    {
+      "name": "public.chats",
+      "rls_enabled": true,
+      "rows": 4
+    },
+    {
+      "name": "public.messages",
+      "rls_enabled": true,
+      "rows": 2
+    },
+    {
+      "name": "public.kc_profiles",
+      "rls_enabled": true,
+      "rows": 14
+    },
+    {
+      "name": "public.kc_conversations",
+      "rls_enabled": true,
+      "rows": 23
+    },
+    {
+      "name": "public.kc_conversation_members",
+      "rls_enabled": true,
+      "rows": 70
+    },
+    {
+      "name": "public.kc_messages",
+      "rls_enabled": true,
+      "rows": 201
+    },
+    {
+      "name": "public.kc_reactions",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_status_updates",
+      "rls_enabled": true,
+      "rows": 15
+    },
+    {
+      "name": "public.kc_status_views",
+      "rls_enabled": true,
+      "rows": 6
+    },
+    {
+      "name": "public.kc_call_logs",
+      "rls_enabled": true,
+      "rows": 78
+    },
+    {
+      "name": "public.kc_device_tokens",
+      "rls_enabled": true,
+      "rows": 31
+    },
+    {
+      "name": "public.kc_contacts",
+      "rls_enabled": true,
+      "rows": 10
+    },
+    {
+      "name": "public.kc_e2ee_devices",
+      "rls_enabled": true,
+      "rows": 77
+    },
+    {
+      "name": "public.kc_message_hidden",
+      "rls_enabled": true,
+      "rows": 71
+    },
+    {
+      "name": "public.kc_message_receipts",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_status_likes",
+      "rls_enabled": true,
+      "rows": 3
+    },
+    {
+      "name": "public.kc_call_participants",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_call_recordings",
+      "rls_enabled": true,
+      "rows": 4
+    },
+    {
+      "name": "public.kc_call_recording_consents",
+      "rls_enabled": true,
+      "rows": 8
+    },
+    {
+      "name": "public.kc_channels",
+      "rls_enabled": true,
+      "rows": 2
+    },
+    {
+      "name": "public.kc_channel_members",
+      "rls_enabled": true,
+      "rows": 16
+    },
+    {
+      "name": "public.guftin_site_settings",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.guftin_support_requests",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_web_conversations",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.kc_web_conversation_members",
+      "rls_enabled": true,
+      "rows": 2
+    },
+    {
+      "name": "public.kc_web_devices",
+      "rls_enabled": true,
+      "rows": 3
+    },
+    {
+      "name": "public.kc_web_messages",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_user_privacy_settings",
+      "rls_enabled": true,
+      "rows": 3
+    },
+    {
+      "name": "public.kc_privacy_exceptions",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_feature_preferences",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_encrypted_backups",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_message_edit_history",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.kc_scheduled_messages",
+      "rls_enabled": true,
+      "rows": 2
+    },
+    {
+      "name": "public.kc_saved_items",
+      "rls_enabled": true,
+      "rows": 5
+    },
+    {
+      "name": "public.kc_chat_folders",
+      "rls_enabled": true,
+      "rows": 57
+    },
+    {
+      "name": "public.kc_chat_folder_items",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.kc_polls",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_poll_options",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_poll_votes",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_group_events",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_group_event_rsvps",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_communities",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.kc_community_members",
+      "rls_enabled": true,
+      "rows": 14
+    },
+    {
+      "name": "public.kc_community_groups",
+      "rls_enabled": true,
+      "rows": 2
+    },
+    {
+      "name": "public.kc_business_profiles",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.kc_business_products",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_business_quick_replies",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_channel_analytics_events",
+      "rls_enabled": true,
+      "rows": 15
+    },
+    {
+      "name": "public.kc_user_blocks",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_spam_reports",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.kc_spam_appeals",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_message_transcriptions",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_message_translations",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.liveverse_spaces",
+      "rls_enabled": true,
+      "rows": 6
+    },
+    {
+      "name": "public.liveverse_members",
+      "rls_enabled": true,
+      "rows": 6
+    },
+    {
+      "name": "public.liveverse_notes",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.liveverse_tasks",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.liveverse_canvas",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.liveverse_media",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.liveverse_events",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.liveverse_voice_rooms",
+      "rls_enabled": true,
+      "rows": 6
+    },
+    {
+      "name": "public.holospace_rooms",
+      "rls_enabled": true,
+      "rows": 2
+    },
+    {
+      "name": "public.holospace_members",
+      "rls_enabled": true,
+      "rows": 2
+    },
+    {
+      "name": "public.holospace_memories",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.holospace_gallery",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.holospace_avatars",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.holospace_themes",
+      "rls_enabled": true,
+      "rows": 2
+    },
+    {
+      "name": "public.holospace_events",
+      "rls_enabled": true,
+      "rows": 2
+    },
+    {
+      "name": "public.holospace_activity",
+      "rls_enabled": true,
+      "rows": 10
+    },
+    {
+      "name": "public.magic_moments",
+      "rls_enabled": true,
+      "rows": 3
+    },
+    {
+      "name": "public.magic_moment_members",
+      "rls_enabled": true,
+      "rows": 6
+    },
+    {
+      "name": "public.magic_moment_items",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.magic_moment_comments",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.magic_moment_reactions",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.magic_moment_notifications",
+      "rls_enabled": true,
+      "rows": 3
+    },
+    {
+      "name": "public.kc_community_invites",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.kc_community_announcements",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.kc_chat_library_items",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_custom_stickers",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_message_effects",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.liveverse_reactions",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_chat_preferences",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.karaboz_lessons",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_official_badges",
+      "rls_enabled": true,
+      "rows": 2
+    },
+    {
+      "name": "public.kc_official_badge_challenges",
+      "rls_enabled": true,
+      "rows": 16
+    },
+    {
+      "name": "public.kc_official_badge_applications",
+      "rls_enabled": true,
+      "rows": 4
+    },
+    {
+      "name": "public.kc_business_orders",
+      "rls_enabled": true,
+      "rows": 0
+    },
+    {
+      "name": "public.kc_message_reactions",
+      "rls_enabled": true,
+      "rows": 1
+    },
+    {
+      "name": "public.kc_conversation_settings",
+      "rls_enabled": true,
+      "rows": 0
+    }
+  ],
+  "migrations": [
+    {
+      "version": "20261011065456",
+      "name": "king_ai_schema"
+    },
+    {
+      "version": "20261031062852",
+      "name": "kingchat_core"
+    },
+    {
+      "version": "20261031063119",
+      "name": "kingchat_real_contacts"
+    },
+    {
+      "version": "20261031124719",
+      "name": "kc_realtime_inbox"
+    },
+    {
+      "version": "20261031125014",
+      "name": "kc_private_auth_functions"
+    },
+    {
+      "version": "20261031130835",
+      "name": "kingchat_username_accounts"
+    },
+    {
+      "version": "20261031131107",
+      "name": "kingchat_email_google_profile_sync"
+    },
+    {
+      "version": "20261031131146",
+      "name": "kingchat_profile_privacy_email_auth"
+    },
+    {
+      "version": "20261031131752",
+      "name": "kingchat_restrict_profile_rpc_access"
+    },
+    {
+      "version": "20261101075954",
+      "name": "kingchat_status_privacy_and_conversation_media"
+    },
+    {
+      "version": "20261101080832",
+      "name": "kingchat_e2ee_device_registry"
+    },
+    {
+      "version": "20261101081326",
+      "name": "kingchat_encrypted_media_bucket"
+    },
+    {
+      "version": "20261101081809",
+      "name": "kingchat_call_signaling"
+    },
+    {
+      "version": "20261101131615",
+      "name": "guftin_read_receipts"
+    },
+    {
+      "version": "20261101131649",
+      "name": "guftin_read_receipt_realtime"
+    },
+    {
+      "version": "20261101131814",
+      "name": "guftin_read_receipts_invoker_hardening"
+    },
+    {
+      "version": "20261101133258",
+      "name": "guftin_shared_profile_status_media"
+    },
+    {
+      "version": "20261101133324",
+      "name": "guftin_encrypted_media_mime"
+    },
+    {
+      "version": "20261102161421",
+      "name": "guftin_realtime_status_updates"
+    },
+    {
+      "version": "20261102165934",
+      "name": "guftin_group_chat_and_profile_realtime"
+    },
+    {
+      "version": "20261105085704",
+      "name": "lock_guftin_usernames"
+    },
+    {
+      "version": "20261105121706",
+      "name": "fix_profile_avatar_save_rpc"
+    },
+    {
+      "version": "20261107094850",
+      "name": "add_call_e2ee_key_envelopes"
+    },
+    {
+      "version": "20261107111715",
+      "name": "kc_device_token_user_id_index"
+    },
+    {
+      "version": "20261109044758",
+      "name": "guftin_foreign_key_and_rls_performance_hardening"
+    },
+    {
+      "version": "20261109044814",
+      "name": "guftin_security_definer_search_path_hardening"
+    },
+    {
+      "version": "20261110104730",
+      "name": "guftin_group_call_participants"
+    },
+    {
+      "version": "20261110105029",
+      "name": "harden_group_call_key_roster"
+    },
+    {
+      "version": "20261110105212",
+      "name": "validate_group_call_envelopes_and_index_participants"
+    },
+    {
+      "version": "20261110105443",
+      "name": "allow_encrypted_office_document_mime_types"
+    },
+    {
+      "version": "20261110110222",
+      "name": "harden_group_call_membership_and_call_log_rls"
+    },
+    {
+      "version": "20261110110401",
+      "name": "remove_legacy_group_call_log_read_policy"
+    },
+    {
+      "version": "20261110110442",
+      "name": "avoid_duplicate_group_call_accept_events"
+    },
+    {
+      "version": "20261114070518",
+      "name": "guftin_channels_and_official_broadcast"
+    },
+    {
+      "version": "20261114070647",
+      "name": "guftin_channels_public_titles"
+    },
+    {
+      "version": "20261114070822",
+      "name": "guftin_channel_create_title"
+    },
+    {
+      "version": "20261114070908",
+      "name": "guftin_official_status_visibility"
+    },
+    {
+      "version": "20261114083623",
+      "name": "guftin_lazy_direct_conversations"
+    },
+    {
+      "version": "20261114083726",
+      "name": "guftin_contact_rpc_compatibility"
+    },
+    {
+      "version": "20261114104225",
+      "name": "guftin_channel_owner_branding"
+    },
+    {
+      "version": "20261116110427",
+      "name": "guftin_web_portal_settings"
+    },
+    {
+      "version": "20261116111149",
+      "name": "guftin_web_portal_content_controls"
+    },
+    {
+      "version": "20261116111152",
+      "name": "guftin_owner_email_allowlist"
+    },
+    {
+      "version": "20261116111259",
+      "name": "guftin_web_admin_email_allowlist"
+    },
+    {
+      "version": "20261116111537",
+      "name": "guftin_public_settings_column_grants"
+    },
+    {
+      "version": "20261116111633",
+      "name": "guftin_revoke_public_write_settings"
+    },
+    {
+      "version": "20261117080707",
+      "name": "guftin_website_support_requests"
+    },
+    {
+      "version": "20261117093312",
+      "name": "add_secure_web_direct_messaging"
+    },
+    {
+      "version": "20261117093349",
+      "name": "harden_web_message_function_grants"
+    },
+    {
+      "version": "20261117093848",
+      "name": "require_verified_accounts_for_web_chat"
+    },
+    {
+      "version": "20261117094208",
+      "name": "fix_web_direct_conversation_rpc_conflict"
+    },
+    {
+      "version": "20261117094437",
+      "name": "validate_web_message_device_roster"
+    },
+    {
+      "version": "20261117094755",
+      "name": "enable_web_inbox_realtime"
+    },
+    {
+      "version": "20261117094813",
+      "name": "limit_web_messages_to_immutable_delivery"
+    },
+    {
+      "version": "20261117094859",
+      "name": "tighten_web_crypto_key_format_checks"
+    },
+    {
+      "version": "20261117095520",
+      "name": "keep_browser_direct_chats_out_of_native_inbox"
+    },
+    {
+      "version": "20261117095833",
+      "name": "remove_exposed_web_membership_helper"
+    },
+    {
+      "version": "20261117100138",
+      "name": "make_web_device_revocation_permanent"
+    },
+    {
+      "version": "20261121101159",
+      "name": "guftin_username_availability_check"
+    },
+    {
+      "version": "20261124083129",
+      "name": "guftin_phone_contact_discovery"
+    },
+    {
+      "version": "20261124083448",
+      "name": "fix_guftin_phone_lookup_pattern"
+    },
+    {
+      "version": "20261124085645",
+      "name": "guftin_email_contact_lookup"
+    },
+    {
+      "version": "20261124090125",
+      "name": "guftin_keep_phone_private"
+    },
+    {
+      "version": "20261124091602",
+      "name": "fix_phone_contact_lookup_e164_regex"
+    },
+    {
+      "version": "20261124104352",
+      "name": "optional_unverified_phone_numbers"
+    },
+    {
+      "version": "20261124104912",
+      "name": "google_oauth_auto_username_once_change"
+    },
+    {
+      "version": "20261124114804",
+      "name": "guftin_message_delete_and_group_admin_controls"
+    },
+    {
+      "version": "20261124114856",
+      "name": "fix_guftin_group_ownership_transfer"
+    },
+    {
+      "version": "20261124121711",
+      "name": "20261124123000_guftin_advanced_platform_features"
+    },
+    {
+      "version": "20261124122135",
+      "name": "20261124124500_guftin_community_owner_membership"
+    },
+    {
+      "version": "20261124125104",
+      "name": "guftin_scale_foreign_key_indexes_20261124"
+    },
+    {
+      "version": "20261124125330",
+      "name": "guftin_web_rls_auth_initplan_optimization"
+    },
+    {
+      "version": "20261124160559",
+      "name": "guftin_block_enforcement_rpc"
+    },
+    {
+      "version": "20261124163423",
+      "name": "guftin_secure_message_edit"
+    },
+    {
+      "version": "20261124163538",
+      "name": "harden_guftin_message_edit"
+    },
+    {
+      "version": "20261124164916",
+      "name": "guftin_scheduled_message_dispatcher"
+    },
+    {
+      "version": "20261126132316",
+      "name": "guftin_liveverse_foundation"
+    },
+    {
+      "version": "20261126132419",
+      "name": "guftin_liveverse_block_anonymous_access"
+    },
+    {
+      "version": "20261126133931",
+      "name": "guftin_liveverse_voice_rooms"
+    },
+    {
+      "version": "20261126134348",
+      "name": "guftin_holospace_foundation"
+    },
+    {
+      "version": "20261126134540",
+      "name": "guftin_holospace_activity_tracking"
+    },
+    {
+      "version": "20261126135344",
+      "name": "guftin_magic_moments_foundation"
+    },
+    {
+      "version": "20261126135457",
+      "name": "guftin_magic_moments_production_activation"
+    },
+    {
+      "version": "20261126140004",
+      "name": "guftin_magic_anniversary_reminders"
+    },
+    {
+      "version": "20261127010704",
+      "name": "guftin_magic_moment_member_notifications"
+    },
+    {
+      "version": "20261128083921",
+      "name": "community_invites_and_official_membership"
+    },
+    {
+      "version": "20261128083949",
+      "name": "community_directory_and_public_stores"
+    },
+    {
+      "version": "20261128092641",
+      "name": "official_owner_aggregate_user_metrics"
+    },
+    {
+      "version": "20261128093709",
+      "name": "add_community_invite_preview"
+    },
+    {
+      "version": "20261128113847",
+      "name": "guftin_business_store_media_and_contact"
+    },
+    {
+      "version": "20261128114157",
+      "name": "guftin_create_community_group_chat"
+    },
+    {
+      "version": "20261128114226",
+      "name": "harden_community_group_creation_invoker"
+    },
+    {
+      "version": "20261128132235",
+      "name": "guftin_community_announcements"
+    },
+    {
+      "version": "20261128132955",
+      "name": "guftin_store_contact_username"
+    },
+    {
+      "version": "20261129010841",
+      "name": "guftin_chat_libraries_and_defaults"
+    },
+    {
+      "version": "20261129011252",
+      "name": "guftin_per_chat_notification_preferences"
+    },
+    {
+      "version": "20261129043755",
+      "name": "guftin_community_communication_privacy_and_controls"
+    },
+    {
+      "version": "20261129104916",
+      "name": "karaboz_personal_teaching"
+    },
+    {
+      "version": "20261129154457",
+      "name": "guftin_message_fast_device_roster_and_receipt_realtime"
+    },
+    {
+      "version": "20261130125808",
+      "name": "add_missing_foreign_key_indexes"
+    },
+    {
+      "version": "20261202011944",
+      "name": "guftin_community_roster_official_and_logo_rls"
+    },
+    {
+      "version": "20261202122107",
+      "name": "guftin_community_roster_owner_only_and_group_photo_path"
+    },
+    {
+      "version": "20261202122318",
+      "name": "guftin_community_members_self_membership_read"
+    },
+    {
+      "version": "20261202124352",
+      "name": "kc_official_badges_with_owner_reauth"
+    },
+    {
+      "version": "20261202131152",
+      "name": "guftin_official_badge_applications"
+    },
+    {
+      "version": "20261202131328",
+      "name": "grant_official_badge_revocation_marker_for_profile_lock"
+    },
+    {
+      "version": "20261205090946",
+      "name": "guftin_self_chat_and_official_owner_badge"
+    },
+    {
+      "version": "20261205113630",
+      "name": "guftin_official_api_communication"
+    },
+    {
+      "version": "20261205113817",
+      "name": "harden_guftin_official_chat_guards"
+    },
+    {
+      "version": "20261205131542",
+      "name": "guftin_official_reply_permissions_and_business_orders"
+    },
+    {
+      "version": "20261206065326",
+      "name": "guftin_store_seller_chat_by_user_id"
+    },
+    {
+      "version": "20261206065552",
+      "name": "restrict_seller_contact_to_published_products"
+    },
+    {
+      "version": "20261208160539",
+      "name": "guftin_chat_disappearing_messages"
+    },
+    {
+      "version": "20261208163155",
+      "name": "guftin_official_report_center"
+    },
+    {
+      "version": "20261208163522",
+      "name": "guftin_official_report_profile_lookup"
+    },
+    {
+      "version": "20261208163700",
+      "name": "guftin_report_target_privacy"
+    }
+  ]
+}
