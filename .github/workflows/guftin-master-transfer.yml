@@ -57,17 +57,18 @@ jobs:
           OUT="$RUNNER_TEMP/guftin-master-transfer"
           mkdir -p "$OUT/source" "$OUT/supabase/database" "$OUT/supabase/functions" "$OUT/expo" "$OUT/cloudflare" "$OUT/livekit" "$OUT/restore" "$OUT/private"
           python -m pip install --disable-pip-version-check pyzipper
+          git fetch --no-tags origin feature/guftin-20-feature-upgrade:refs/remotes/origin/feature/guftin-20-feature-upgrade
           git bundle create "$OUT/source/Guftin-all-branches.bundle" --all
-          git archive HEAD | tar -x -C "$OUT/source"
-          cp apps/kingchat/app.config.js apps/kingchat/app.json apps/kingchat/eas.json "$OUT/expo/"
-          cp apps/kingchat/.env.example "$OUT/expo/env.example"
+          git archive origin/feature/guftin-20-feature-upgrade | tar -x -C "$OUT/source"
+          cp "$OUT/source/apps/kingchat/app.config.js" "$OUT/source/apps/kingchat/app.json" "$OUT/source/apps/kingchat/eas.json" "$OUT/expo/"
+          cp "$OUT/source/apps/kingchat/.env.example" "$OUT/expo/env.example"
           cp -R handover/supabase-live-functions "$OUT/supabase/functions/live-snapshot"
           cp handover/service-inventory.json "$OUT/SERVICE-INVENTORY.json"
           cp handover/MASTER-TRANSFER-README.md "$OUT/README-FIRST.md"
           cp handover/RESTORE-CHECKLIST.md "$OUT/restore/RESTORE-CHECKLIST.md"
           cp handover/TRANSFER-SECRETS-TEMPLATE.json "$OUT/private/TRANSFER-SECRETS-TEMPLATE.json"
-          cp README_WEB.md "$OUT/cloudflare/README_WEB.md" 2>/dev/null || true
-          cp .github/workflows/package-cloudflare-zip.yml "$OUT/cloudflare/" 2>/dev/null || true
+          cp "$OUT/source/README_WEB.md" "$OUT/cloudflare/README_WEB.md" 2>/dev/null || true
+          cp "$OUT/source/.github/workflows/package-cloudflare-zip.yml" "$OUT/cloudflare/" 2>/dev/null || true
 
       - name: Export Supabase roles and schema
         shell: bash
