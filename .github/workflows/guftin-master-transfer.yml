@@ -64,6 +64,7 @@ jobs:
           cp "$OUT/source/apps/kingchat/.env.example" "$OUT/expo/env.example"
           cp -R handover/supabase-live-functions "$OUT/supabase/functions/live-snapshot"
           cp handover/service-inventory.json "$OUT/SERVICE-INVENTORY.json"
+          cp handover/live-database-inventory.json "$OUT/supabase/LIVE-DATABASE-INVENTORY.json"
           cp handover/MASTER-TRANSFER-README.md "$OUT/README-FIRST.md"
           cp handover/RESTORE-CHECKLIST.md "$OUT/restore/RESTORE-CHECKLIST.md"
           cp handover/TRANSFER-SECRETS-TEMPLATE.json "$OUT/private/TRANSFER-SECRETS-TEMPLATE.json"
