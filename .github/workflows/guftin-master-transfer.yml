@@ -43,7 +43,7 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          ref: feature/guftin-20-feature-upgrade
+          ref: backup/guftin-master-transfer-2026-12-27
           fetch-depth: 0
 
       - uses: supabase/setup-cli@v1
@@ -145,7 +145,7 @@ jobs:
           The ZIP is encrypted with AES-256. The passphrase is NOT stored in this archive.
           Keep the passphrase separate and deliver it through a secure channel.
           EOF
-          find "$RUNNER_TEMP/guftin-master-transfer" -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/guftin-master-transfer/SHA256SUMS.txt"
+          find "$RUNNER_TEMP/guftin-master-transfer" -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/guftin-master-transfer/SHA256SUMS.txt"
 
       - name: Create and verify AES-256 encrypted master ZIP
         shell: bash
