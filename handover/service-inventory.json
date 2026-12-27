@@ -1,0 +1,96 @@
+{
+  "generated_on": "2026-12-27",
+  "app": {
+    "name": "Guftin",
+    "android_package": "com.guftin.app",
+    "ios_bundle_identifier": "com.guftin.app",
+    "expo_slug": "guftin-",
+    "expo_project_id": "814cd723-8bea-4288-84b5-d489fdb37269",
+    "app_config_version": "1.6.5",
+    "android_version_code": 51,
+    "ios_build_number": "18",
+    "scheme": "kingchat"
+  },
+  "github": {
+    "repository": "https://github.com/guftinofficle-arch/Guftin-",
+    "source_branch": "feature/guftin-20-feature-upgrade",
+    "default_branch": "main",
+    "note": "Git bundle captures available refs and history; repository Actions secrets and GitHub account ownership are not exportable."
+  },
+  "supabase": {
+    "project_name": "King2",
+    "project_ref": "oyjemlbsmffvofefgxvd",
+    "region": "ap-northeast-1",
+    "database_engine": "PostgreSQL 17",
+    "public_table_count": 89,
+    "migration_count": 116,
+    "active_edge_function_count": 12,
+    "edge_functions": [
+      "invite-magic-moment-member",
+      "official-badge-control",
+      "karaboz-ai",
+      "livekit-token",
+      "guftin-config-check",
+      "guftin-call-recording",
+      "guftin-privacy-policy",
+      "guftin-push",
+      "reveal-secret-surprise",
+      "ai-chat",
+      "liveverse-livekit-token",
+      "holospace-livekit-token"
+    ],
+    "note": "Database project settings, secret values, password hashes, sessions and platform-managed keys are not included by logical export."
+  },
+  "livekit": {
+    "usage": "LiveKit SDK is in the Expo app; Supabase functions issue tokens for calls, HoloSpace and LIVEVERSE.",
+    "functions": [
+      "livekit-token",
+      "holospace-livekit-token",
+      "liveverse-livekit-token"
+    ],
+    "required_secret_names": [
+      "LIVEKIT_URL",
+      "LIVEKIT_API_KEY",
+      "LIVEKIT_API_SECRET"
+    ],
+    "note": "LiveKit account/project, rooms, recordings and API credentials must be transferred through provider ownership or recreated. Edge Function source is included separately."
+  },
+  "expo_eas": {
+    "profiles": [
+      "development",
+      "preview",
+      "production",
+      "ios-simulator-qa",
+      "play-store"
+    ],
+    "note": "EAS project config is included. Expo account ownership, EAS secrets and managed Android/iOS signing credentials are not automatically downloadable through this package workflow."
+  },
+  "cloudflare_pages": {
+    "site": "https://guftin-official.pages.dev",
+    "note": "Repository source and deployment workflow/config present in Git are included. Cloudflare account, DNS registrar ownership and tokens must be transferred or recreated separately."
+  },
+  "google_services": {
+    "observed": "The app config supports google-services.json and Google OAuth client ID environment values; the repository snapshot contains any committed configuration files.",
+    "required_environment_names": [
+      "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID",
+      "EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME"
+    ],
+    "note": "Google/Firebase account ownership and private service-account keys must be transferred/recreated separately."
+  },
+  "ads": {
+    "provider": "Google Mobile Ads / AdMob package is present.",
+    "note": "Source .env example indicates TEST IDs by default. Publisher account and live ad IDs are not included."
+  },
+  "email_support": {
+    "support_email": "guftinofficle@gmail.com",
+    "note": "Mailbox ownership and SMTP credentials are not part of repository/database exports."
+  },
+  "package_scope": {
+    "single_archive": "Guftin-Master-Transfer.zip",
+    "encryption": "AES-256 encrypted ZIP",
+    "passphrase_stored_in_archive": false,
+    "artifact_retention_days": 30,
+    "live_user_data_default": false,
+    "warning": "Live chat and profile data are personal information. Include them only with proper authority and user consent."
+  }
+}
