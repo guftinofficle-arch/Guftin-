@@ -55,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/guftin-master-transfer"
-          mkdir -p "$OUT/source" "$OUT/supabase/database" "$OUT/supabase/functions" "$OUT/expo" "$OUT/cloudflare" "$OUT/livekit" "$OUT/restore" "$OUT/private"
+          mkdir -p "$OUT/source" "$OUT/apps" "$OUT/supabase/database" "$OUT/supabase/functions" "$OUT/expo" "$OUT/cloudflare" "$OUT/livekit" "$OUT/restore" "$OUT/private"
           python -m pip install --disable-pip-version-check pyzipper
           git fetch --no-tags origin feature/guftin-20-feature-upgrade:refs/remotes/origin/feature/guftin-20-feature-upgrade
           git bundle create "$OUT/source/Guftin-all-branches.bundle" --all
@@ -70,6 +70,31 @@ jobs:
           cp handover/TRANSFER-SECRETS-TEMPLATE.json "$OUT/private/TRANSFER-SECRETS-TEMPLATE.json"
           cp "$OUT/source/README_WEB.md" "$OUT/cloudflare/README_WEB.md" 2>/dev/null || true
           cp "$OUT/source/.github/workflows/package-cloudflare-zip.yml" "$OUT/cloudflare/" 2>/dev/null || true
+
+      - name: Include latest signed Android APK and Cloudflare Pages package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPO="$GITHUB_REPOSITORY"
+          APK_ID="$(gh api "repos/$REPO/actions/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "Guftin-1.6.5-Signed-Production-APK" and .expired == false)] | sort_by(.created_at) | last | .id')"
+          if [ -n "$APK_ID" ] && [ "$APK_ID" != "null" ]; then
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/actions/artifacts/$APK_ID/zip" -o "$RUNNER_TEMP/guftin-apk-artifact.zip"
+            mkdir -p "$RUNNER_TEMP/guftin-apk-extract"
+            unzip -q "$RUNNER_TEMP/guftin-apk-artifact.zip" -d "$RUNNER_TEMP/guftin-apk-extract"
+            APK_FILE="$(find "$RUNNER_TEMP/guftin-apk-extract" -type f -iname '*.apk' -print -quit)"
+            if [ -n "$APK_FILE" ]; then cp "$APK_FILE" "$RUNNER_TEMP/guftin-master-transfer/apps/Guftin-1.6.5-Signed-Production.apk"; fi
+          else
+            echo "No non-expired Guftin 1.6.5 signed APK artifact found; source/build config will still be packaged."
+          fi
+
+          WEB_ID="$(gh api "repos/$REPO/actions/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "GUFTIN-Cloudflare-Pages" and .expired == false)] | sort_by(.created_at) | last | .id')"
+          if [ -n "$WEB_ID" ] && [ "$WEB_ID" != "null" ]; then
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/actions/artifacts/$WEB_ID/zip" -o "$RUNNER_TEMP/guftin-master-transfer/cloudflare/GUFTIN-Cloudflare-Pages-artifact.zip"
+          else
+            echo "No non-expired Cloudflare Pages artifact found; repository source will still be packaged."
+          fi
 
       - name: Export Supabase roles and schema
         shell: bash
