@@ -1,0 +1,62 @@
+name: Guftin GitHub Source and Bundle Export
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Branch, tag, or commit to export"
+        required: true
+        default: "feature/guftin-20-feature-upgrade"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guftin-source-export
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout full repository history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Create source snapshot and Git bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/guftin-github-source"
+          mkdir -p "$OUT"
+          git bundle create "$OUT/Guftin-all-branches-and-tags.bundle" --all
+          git archive --format=zip --prefix=Guftin-source/ HEAD -o "$OUT/Guftin-source-snapshot.zip"
+          git log -1 --format='Commit: %H%nDate: %cI%nSubject: %s' > "$OUT/SOURCE-COMMIT.txt"
+          git branch -a > "$OUT/BRANCHES.txt"
+          git tag --list > "$OUT/TAGS.txt"
+          (
+            cd "$OUT"
+            sha256sum Guftin-all-branches-and-tags.bundle Guftin-source-snapshot.zip SOURCE-COMMIT.txt BRANCHES.txt TAGS.txt > SHA256SUMS.txt
+          )
+          cd "$RUNNER_TEMP"
+          zip -qr Guftin-GitHub-Source-and-Bundle.zip guftin-github-source
+
+      - name: Verify ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -t "$RUNNER_TEMP/Guftin-GitHub-Source-and-Bundle.zip"
+          test -s "$RUNNER_TEMP/Guftin-GitHub-Source-and-Bundle.zip"
+
+      - name: Upload GitHub source and bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Guftin-GitHub-Source-and-Bundle
+          path: ${{ runner.temp }}/Guftin-GitHub-Source-and-Bundle.zip
+          if-no-files-found: error
+          retention-days: 30
