@@ -1,0 +1,180 @@
+name: Guftin Master Transfer Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_live_user_data:
+        description: "Include live user records, messages, Auth user metadata and Storage files. Only enable with legal authority and appropriate user consent."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: guftin-master-transfer
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SUPABASE_PROJECT_REF: oyjemlbsmffvofefgxvd
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      TRANSFER_SECRETS_BUNDLE: ${{ secrets.TRANSFER_SECRETS_BUNDLE }}
+      INCLUDE_LIVE_USER_DATA: ${{ inputs.include_live_user_data }}
+    steps:
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_DB_URL" || { echo "::error::Add SUPABASE_DB_URL in repository Actions secrets."; exit 1; }
+          test -n "$BACKUP_PASSPHRASE" || { echo "::error::Add BACKUP_PASSPHRASE in repository Actions secrets."; exit 1; }
+          python -c 'import os,sys; sys.exit(0 if len(os.environ["BACKUP_PASSPHRASE"]) >= 20 else 1)' || { echo "::error::BACKUP_PASSPHRASE must be at least 20 characters."; exit 1; }
+          if [ "$INCLUDE_LIVE_USER_DATA" = "true" ] && [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::SUPABASE_SERVICE_ROLE_KEY is required when live user data is selected."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/guftin-20-feature-upgrade
+          fetch-depth: 0
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Prepare transfer workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/guftin-master-transfer"
+          mkdir -p "$OUT/source" "$OUT/supabase/database" "$OUT/supabase/functions" "$OUT/expo" "$OUT/cloudflare" "$OUT/livekit" "$OUT/restore" "$OUT/private"
+          python -m pip install --disable-pip-version-check pyzipper
+          git bundle create "$OUT/source/Guftin-all-branches.bundle" --all
+          git archive HEAD | tar -x -C "$OUT/source"
+          cp apps/kingchat/app.config.js apps/kingchat/app.json apps/kingchat/eas.json "$OUT/expo/"
+          cp apps/kingchat/.env.example "$OUT/expo/env.example"
+          cp -R handover/supabase-live-functions "$OUT/supabase/functions/live-snapshot"
+          cp handover/service-inventory.json "$OUT/SERVICE-INVENTORY.json"
+          cp handover/MASTER-TRANSFER-README.md "$OUT/README-FIRST.md"
+          cp handover/RESTORE-CHECKLIST.md "$OUT/restore/RESTORE-CHECKLIST.md"
+          cp handover/TRANSFER-SECRETS-TEMPLATE.json "$OUT/private/TRANSFER-SECRETS-TEMPLATE.json"
+          cp README_WEB.md "$OUT/cloudflare/README_WEB.md" 2>/dev/null || true
+          cp .github/workflows/package-cloudflare-zip.yml "$OUT/cloudflare/" 2>/dev/null || true
+
+      - name: Export Supabase roles and schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/guftin-master-transfer/supabase/database"
+          supabase db dump --remote="$SUPABASE_DB_URL" --role-only -f "$OUT/roles.sql"
+          supabase db dump --remote="$SUPABASE_DB_URL" -f "$OUT/schema.sql"
+          test -s "$OUT/roles.sql"
+          test -s "$OUT/schema.sql"
+
+      - name: Export live application data, Auth metadata and Storage files
+        if: ${{ inputs.include_live_user_data }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/guftin-master-transfer/supabase/database"
+          supabase db dump --remote="$SUPABASE_DB_URL" --data-only --use-copy -f "$OUT/data.sql"
+          test -s "$OUT/data.sql"
+          python scripts/backup_supabase_rest.py "$RUNNER_TEMP/guftin-master-transfer/supabase-rest"
+          cp -R "$RUNNER_TEMP/guftin-master-transfer/supabase-rest/." "$RUNNER_TEMP/guftin-master-transfer/supabase/"
+
+      - name: Mark live data omitted when privacy option is off
+        if: ${{ !inputs.include_live_user_data }}
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/guftin-master-transfer/supabase/LIVE-DATA-NOT-INCLUDED.txt" <<'EOF'
+          Live user data was intentionally excluded from this package.
+          No live chat messages, user records, Auth records, or Storage object contents were exported.
+          To include them, rerun with include_live_user_data=true only with legal authority and appropriate user consent.
+          EOF
+
+      - name: Add optional owner-provided transfer credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$TRANSFER_SECRETS_BUNDLE" ]; then
+            printf '%s' "$TRANSFER_SECRETS_BUNDLE" | python -c 'import json,sys; json.load(sys.stdin)'
+            printf '%s' "$TRANSFER_SECRETS_BUNDLE" > "$RUNNER_TEMP/guftin-master-transfer/private/owner-provided-transfer-secrets.json"
+            chmod 600 "$RUNNER_TEMP/guftin-master-transfer/private/owner-provided-transfer-secrets.json"
+          fi
+
+      - name: Write transfer scope and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/guftin-master-transfer/TRANSFER-SCOPE.txt" <<EOF
+          Guftin Master Transfer Package
+          GitHub repository: guftinofficle-arch/Guftin-
+          Source branch: feature/guftin-20-feature-upgrade
+          Supabase project ref: oyjemlbsmffvofefgxvd
+          Live user data included: $INCLUDE_LIVE_USER_DATA
+
+          Included:
+          - Git bundle of available branches/tags/history and a source snapshot
+          - Expo app configuration and EAS build profiles
+          - Supabase database roles and schema dump
+          - Live Supabase Edge Function source snapshots archived from the project
+          - Cloudflare Pages deployment source/configuration present in Git
+          - Restore checklist and service inventory
+
+          If live user data was selected, also included:
+          - Application database data dump
+          - Auth user metadata (password hashes and active sessions intentionally excluded)
+          - Storage bucket metadata and downloaded object files
+
+          Not automatically exportable:
+          - Supabase platform root keys, project-level secret values, active sessions and password hashes
+          - GitHub Actions secret values
+          - Expo/EAS account ownership and managed signing credentials unless owner supplies them separately
+          - LiveKit account ownership and API secrets unless owner supplies them separately
+          - Cloudflare account ownership, DNS registrar ownership, and private account tokens
+          - External OAuth, Firebase/FCM, SMTP, AdMob or other vendor account ownership/credentials
+
+          The ZIP is encrypted with AES-256. The passphrase is NOT stored in this archive.
+          Keep the passphrase separate and deliver it through a secure channel.
+          EOF
+          find "$RUNNER_TEMP/guftin-master-transfer" -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/guftin-master-transfer/SHA256SUMS.txt"
+
+      - name: Create and verify AES-256 encrypted master ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import pyzipper
+          root = Path(os.environ["RUNNER_TEMP"]) / "guftin-master-transfer"
+          archive = Path(os.environ["RUNNER_TEMP"]) / "Guftin-Master-Transfer.zip"
+          password = os.environ["BACKUP_PASSPHRASE"].encode("utf-8")
+          with pyzipper.AESZipFile(archive, "w", compression=pyzipper.ZIP_DEFLATED, encryption=pyzipper.WZ_AES) as zf:
+              zf.setpassword(password)
+              for path in root.rglob("*"):
+                  if path.is_file():
+                      zf.write(path, path.relative_to(root.parent))
+          with pyzipper.AESZipFile(archive) as zf:
+              zf.setpassword(password)
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP integrity check failed: {bad}")
+          print(f"Encrypted transfer ZIP verified; bytes={archive.stat().st_size}")
+          PY
+
+      - name: Upload one master transfer ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Guftin-Master-Transfer
+          path: ${{ runner.temp }}/Guftin-Master-Transfer.zip
+          if-no-files-found: error
+          retention-days: 30
