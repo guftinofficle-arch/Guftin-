@@ -4,6 +4,7 @@ This workflow creates an **AES-256 encrypted ZIP** from the Supabase project con
 
 ## What the archive includes
 
+- A source snapshot of the Guftin Git repository at the workflow commit.
 - PostgreSQL custom roles, schema, and application data dumps (roles.sql, schema.sql, data.sql).
 - All Edge Function source that the Supabase CLI can download.
 - Auth Admin API user records and profile metadata, with ephemeral tokens and password hashes removed.
